@@ -1,0 +1,462 @@
+using System;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+[DefaultExecutionOrder(-100)]
+public class PauseMenu : MonoBehaviour
+{
+    public static PauseMenu instance;
+    public static bool isOpen;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void DomainReset()
+    {
+        instance = null;
+        isOpen = false;
+    }
+
+    GameObject panel;
+    GameObject hotkeyBtn;
+    Text volumeValueText;
+    Slider volumeSlider;
+    Font uiFont;
+    Sprite whiteSprite;
+    bool built;
+
+    int lastEscFrame = -1;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        EnsureExists();
+    }
+
+    public static void EnsureExists()
+    {
+        if (instance != null)
+            return;
+
+        var go = new GameObject("PauseMenu");
+        instance = go.AddComponent<PauseMenu>();
+    }
+
+    void Awake()
+    {
+        if (instance != null && instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        instance = this;
+        isOpen = false;
+        TryBuild();
+    }
+
+    void Update()
+    {
+        if (!built)
+            TryBuild();
+
+        if (PressedEsc())
+            HandleEsc();
+
+        if (hotkeyBtn != null)
+            hotkeyBtn.SetActive(!isOpen && CanPause());
+    }
+
+    void OnGUI()
+    {
+        Event e = Event.current;
+        if (e == null || e.type != EventType.KeyDown)
+            return;
+
+        if (e.keyCode == KeyCode.Escape || e.keyCode == KeyCode.BackQuote)
+        {
+            HandleEsc();
+            e.Use();
+        }
+    }
+
+    bool PressedEsc()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape))
+            return true;
+        if (Input.GetKeyDown(KeyCode.BackQuote))
+            return true;
+        try
+        {
+            if (Input.GetButtonDown("Cancel"))
+                return true;
+        }
+        catch (ArgumentException)
+        {
+        }
+        return false;
+    }
+
+    void HandleEsc()
+    {
+        if (Time.frameCount == lastEscFrame)
+            return;
+        lastEscFrame = Time.frameCount;
+
+        if (!built)
+            TryBuild();
+        if (!built)
+            return;
+
+        if (isOpen)
+            Resume();
+        else if (CanPause())
+            Pause();
+    }
+
+    bool CanPause()
+    {
+        if (CoverUI.IsShowing || GunSelectUI.IsShowing)
+            return false;
+
+        var player = FindObjectOfType<playerh>();
+        if (player == null || player.ispd)
+            return false;
+
+        if (BuffRuntime.uiOpen)
+            return false;
+
+        if (UpgradeManager.instance != null)
+        {
+            if (UpgradeManager.instance.chooseGunPanel != null &&
+                UpgradeManager.instance.chooseGunPanel.activeInHierarchy)
+                return false;
+            if (UpgradeManager.instance.secondSelectPanel != null &&
+                UpgradeManager.instance.secondSelectPanel.activeInHierarchy)
+                return false;
+        }
+
+        return true;
+    }
+
+    void TryBuild()
+    {
+        if (built)
+            return;
+
+        uiFont = LoadChineseFont();
+        whiteSprite = MakeWhiteSprite();
+        SetupOwnCanvas();
+        Build();
+        built = true;
+        if (panel != null)
+            panel.SetActive(false);
+    }
+
+    void SetupOwnCanvas()
+    {
+        var canvas = gameObject.GetComponent<Canvas>();
+        if (canvas == null)
+            canvas = gameObject.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = 5000;
+        canvas.pixelPerfect = false;
+
+        var scaler = gameObject.GetComponent<CanvasScaler>();
+        if (scaler == null)
+            scaler = gameObject.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1600f, 900f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+
+        if (gameObject.GetComponent<GraphicRaycaster>() == null)
+            gameObject.AddComponent<GraphicRaycaster>();
+    }
+
+    void Build()
+    {
+        panel = CreateUI("PausePanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+        var dim = panel.AddComponent<Image>();
+        dim.sprite = whiteSprite;
+        dim.color = new Color(0f, 0f, 0f, 0.72f);
+        dim.raycastTarget = true;
+
+        var card = CreateUI("PauseCard", panel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(560f, 520f));
+        var cardImg = card.AddComponent<Image>();
+        cardImg.sprite = whiteSprite;
+        cardImg.color = new Color(0.14f, 0.14f, 0.16f, 0.98f);
+
+        var outline = card.AddComponent<Outline>();
+        outline.effectColor = new Color(0.85f, 0.42f, 0.12f, 0.7f);
+        outline.effectDistance = new Vector2(2f, -2f);
+
+        var title = CreateLabel(card.transform, "Title", "暂停", 40, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+        SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -48f), new Vector2(400f, 50f));
+
+        var volLabel = CreateLabel(card.transform, "VolumeLabel", "音量", 24, FontStyle.Normal,
+            new Color(0.9f, 0.9f, 0.9f), TextAnchor.MiddleLeft);
+        SetRect(volLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(130f, -118f), new Vector2(120f, 36f));
+
+        volumeValueText = CreateLabel(card.transform, "VolumeValue", "100%", 24, FontStyle.Bold,
+            new Color(0.95f, 0.72f, 0.35f), TextAnchor.MiddleRight);
+        SetRect(volumeValueText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-60f, -118f), new Vector2(100f, 36f));
+
+        volumeSlider = CreateVolumeSlider(card.transform);
+        RefreshVolumeLabel(GameAudio.Volume);
+
+        CreateMenuButton(card.transform, "继续", new Vector2(0f, 214f),
+            new Color(0.72f, 0.28f, 0.08f, 0.95f), Resume);
+        CreateMenuButton(card.transform, "重新开始", new Vector2(0f, 132f),
+            new Color(0.28f, 0.28f, 0.3f, 0.95f), Restart);
+        CreateMenuButton(card.transform, "返回初始界面", new Vector2(0f, 50f),
+            new Color(0.22f, 0.22f, 0.24f, 0.95f), ReturnToCover);
+
+        hotkeyBtn = CreateHotkeyButton();
+        hotkeyBtn.SetActive(false);
+    }
+
+    GameObject CreateHotkeyButton()
+    {
+        var go = CreateUI("PauseHotkey", transform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-90f, -40f), new Vector2(150f, 48f));
+        var img = go.AddComponent<Image>();
+        img.sprite = whiteSprite;
+        img.color = new Color(0.12f, 0.12f, 0.14f, 0.85f);
+
+        var btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        btn.onClick.AddListener(() =>
+        {
+            if (CanPause())
+                Pause();
+        });
+
+        var text = CreateLabel(go.transform, "Text", "暂停 Esc", 20, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+        SetRect(text.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        text.rectTransform.offsetMin = Vector2.zero;
+        text.rectTransform.offsetMax = Vector2.zero;
+        return go;
+    }
+
+    Slider CreateVolumeSlider(Transform parent)
+    {
+        var root = CreateUI("VolumeSlider", parent, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -168f), new Vector2(440f, 28f));
+
+        var bg = CreateUI("Background", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Stretch(bg.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+        var bgImg = bg.AddComponent<Image>();
+        bgImg.sprite = whiteSprite;
+        bgImg.color = new Color(0.08f, 0.08f, 0.09f, 1f);
+
+        var fillArea = CreateUI("Fill Area", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Stretch(fillArea.GetComponent<RectTransform>(), 8f, 8f, 6f, 6f);
+        var fill = CreateUI("Fill", fillArea.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Stretch(fill.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+        var fillImg = fill.AddComponent<Image>();
+        fillImg.sprite = whiteSprite;
+        fillImg.color = new Color(0.85f, 0.42f, 0.12f, 1f);
+
+        var handleArea = CreateUI("Handle Slide Area", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Stretch(handleArea.GetComponent<RectTransform>(), 8f, 8f, 0f, 0f);
+        var handle = CreateUI("Handle", handleArea.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+            Vector2.zero, new Vector2(22f, 36f));
+        var handleImg = handle.AddComponent<Image>();
+        handleImg.sprite = whiteSprite;
+        handleImg.color = new Color(0.96f, 0.9f, 0.82f, 1f);
+
+        var slider = root.AddComponent<Slider>();
+        slider.fillRect = fill.GetComponent<RectTransform>();
+        slider.handleRect = handle.GetComponent<RectTransform>();
+        slider.targetGraphic = handleImg;
+        slider.minValue = 0f;
+        slider.maxValue = 1f;
+        slider.wholeNumbers = false;
+        slider.value = GameAudio.Volume;
+        slider.onValueChanged.AddListener(OnVolumeChanged);
+        return slider;
+    }
+
+    void OnVolumeChanged(float value)
+    {
+        GameAudio.SetVolume(value);
+        RefreshVolumeLabel(value);
+    }
+
+    void RefreshVolumeLabel(float value)
+    {
+        if (volumeValueText != null)
+            volumeValueText.text = Mathf.RoundToInt(value * 100f) + "%";
+    }
+
+    public void Pause()
+    {
+        if (panel == null)
+            return;
+
+        isOpen = true;
+        if (hotkeyBtn != null)
+            hotkeyBtn.SetActive(false);
+        if (volumeSlider != null)
+            volumeSlider.value = GameAudio.Volume;
+        RefreshVolumeLabel(GameAudio.Volume);
+        panel.transform.SetAsLastSibling();
+        panel.SetActive(true);
+        Time.timeScale = 0f;
+    }
+
+    public void Resume()
+    {
+        GameAudio.Save();
+        isOpen = false;
+        if (panel != null)
+            panel.SetActive(false);
+        Time.timeScale = 1f;
+    }
+
+    void Restart()
+    {
+        GameAudio.Save();
+        isOpen = false;
+        CoverUI.skipToGunSelect = true;
+        myMaterial.mat = 25;
+        myscroe.scroes = 0;
+        BuffRuntime.Reset();
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(0);
+    }
+
+    void ReturnToCover()
+    {
+        GameAudio.Save();
+        isOpen = false;
+        CoverUI.skipToGunSelect = false;
+        myMaterial.mat = 25;
+        myscroe.scroes = 0;
+        BuffRuntime.Reset();
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(0);
+    }
+
+    Button CreateMenuButton(Transform parent, string label, Vector2 anchored, Color color, UnityEngine.Events.UnityAction onClick)
+    {
+        var go = CreateUI(label, parent, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            anchored, new Vector2(360f, 64f));
+        var img = go.AddComponent<Image>();
+        img.sprite = whiteSprite;
+        img.color = color;
+
+        var outline = go.AddComponent<Outline>();
+        outline.effectColor = new Color(0.95f, 0.72f, 0.28f, 0.55f);
+        outline.effectDistance = new Vector2(2f, -2f);
+
+        var btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        var colors = btn.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(0.92f, 0.9f, 0.85f, 1f);
+        colors.pressedColor = new Color(0.7f, 0.68f, 0.64f, 1f);
+        btn.colors = colors;
+        btn.onClick.AddListener(onClick);
+
+        var text = CreateLabel(go.transform, "Text", label, 28, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+        SetRect(text.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        text.rectTransform.offsetMin = Vector2.zero;
+        text.rectTransform.offsetMax = Vector2.zero;
+        return btn;
+    }
+
+    Font LoadChineseFont()
+    {
+        string[] preferred =
+        {
+            "Microsoft YaHei",
+            "微软雅黑",
+            "Microsoft YaHei UI",
+            "SimHei"
+        };
+
+        var installed = Font.GetOSInstalledFontNames();
+        for (int i = 0; i < preferred.Length; i++)
+        {
+            for (int j = 0; j < installed.Length; j++)
+            {
+                if (string.Equals(installed[j], preferred[i], StringComparison.OrdinalIgnoreCase))
+                    return Font.CreateDynamicFontFromOSFont(preferred[i], 32);
+            }
+        }
+
+        return Resources.GetBuiltinResource<Font>("Arial.ttf");
+    }
+
+    static Sprite MakeWhiteSprite()
+    {
+        var tex = Texture2D.whiteTexture;
+        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    GameObject CreateUI(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchored, Vector2 size)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.layer = 5;
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = anchorMin;
+        rt.anchorMax = anchorMax;
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = anchored;
+        rt.sizeDelta = size;
+        return go;
+    }
+
+    static void Stretch(RectTransform rt, float left, float right, float top, float bottom)
+    {
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.offsetMin = new Vector2(left, bottom);
+        rt.offsetMax = new Vector2(-right, -top);
+    }
+
+    void SetRect(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchored, Vector2 size)
+    {
+        rt.anchorMin = anchorMin;
+        rt.anchorMax = anchorMax;
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = anchored;
+        rt.sizeDelta = size;
+    }
+
+    Text CreateLabel(Transform parent, string name, string content, int size, FontStyle style, Color color, TextAnchor align)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.layer = 5;
+        go.transform.SetParent(parent, false);
+        var text = go.AddComponent<Text>();
+        text.text = content;
+        text.font = uiFont;
+        text.fontSize = size;
+        text.fontStyle = style;
+        text.color = color;
+        text.alignment = align;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    void OnDestroy()
+    {
+        if (instance == this)
+        {
+            instance = null;
+            isOpen = false;
+        }
+    }
+}

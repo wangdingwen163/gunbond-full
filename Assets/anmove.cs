@@ -1,0 +1,66 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+public class anmove : MonoBehaviour
+{
+    private GameObject player;
+    private NavMeshAgent nav;
+    private enh enemyHealth;
+    private playerh myph;
+    private float baseSpeed;
+    private float cloneUnfrozenSpeed;
+    private bool capturedCloneSpeed;
+
+    private void Awake()
+    {
+        player = GameObject.FindGameObjectWithTag("Player");
+        nav = GetComponent<NavMeshAgent>();
+        enemyHealth = GetComponent<enh>();
+        if (player != null)
+            myph = player.GetComponent<playerh>();
+        if (nav != null)
+            baseSpeed = nav.speed;
+    }
+
+    void Update()
+    {
+        if (myph == null || enemyHealth == null || nav == null)
+            return;
+
+        if (enemyHealth.isdead == false && !myph.ispd)
+        {
+            nav.speed = CurrentSpeed();
+            nav.SetDestination(player.transform.position);
+        }
+        else
+            nav.enabled = false;
+    }
+
+    float CurrentSpeed()
+    {
+        float speed;
+        if (!enemyHealth.isClone)
+        {
+            speed = baseSpeed * BuffRuntime.Get(enemyHealth.kind).speedMul;
+        }
+        else
+        {
+            if (!capturedCloneSpeed)
+            {
+                cloneUnfrozenSpeed = nav.speed;
+                float freeze = BuffRuntime.Player.freezeSlow;
+                if (enemyHealth.frozen && freeze > 0.001f && freeze < 0.999f)
+                    cloneUnfrozenSpeed /= (1f - freeze);
+                capturedCloneSpeed = true;
+            }
+            speed = cloneUnfrozenSpeed;
+        }
+
+        if (enemyHealth.frozen)
+            speed *= Mathf.Max(0.2f, 1f - BuffRuntime.Player.freezeSlow);
+
+        return speed;
+    }
+}
