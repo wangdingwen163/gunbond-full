@@ -21,8 +21,53 @@ public class GunSelectUI : MonoBehaviour
     Font uiFont;
     Sprite whiteSprite;
     bool built;
-    CanvasGroup inputGroup;
-    float inputUnlockAt;
+    // ---- 输入护栏（刻意不碰 GraphicRaycaster / CanvasGroup）----
+    float openedAt = -999f;
+    bool mouseArmed;
+
+    void ArmPanel()
+    {
+        openedAt = Time.unscaledTime;
+        mouseArmed = !Input.GetButton("Fire1") && !Input.GetMouseButton(0);
+    }
+
+    void ArmMouseIfNeeded()
+    {
+        if (mouseArmed)
+            return;
+        if (Time.unscaledTime > openedAt + 0.12f && Input.GetMouseButtonDown(0))
+            mouseArmed = true;
+    }
+
+    bool CanClick()
+    {
+        return mouseArmed && Time.unscaledTime > openedAt + 0.12f;
+    }
+
+    void HandleKeys()
+    {
+        int n = -1;
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) n = 0;
+        else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) n = 1;
+        else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) n = 2;
+        else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) n = 3;
+
+        if (n < 0)
+            return;
+
+        if (fusionPanel != null && fusionPanel.activeSelf)
+        {
+            int gun = UpgradeManager.instance != null ? UpgradeManager.instance.selectedGun : 0;
+            var options = FusionOptions(gun);
+            if (n < options.Length)
+                PickFusionDirect(options[n].code);
+        }
+        else if (firstPanel != null && firstPanel.activeSelf)
+        {
+            PickFirstDirect(n);
+        }
+    }
+
 
     public static void EnsureExists()
     {
@@ -51,58 +96,8 @@ public class GunSelectUI : MonoBehaviour
         if (root == null || !root.activeSelf)
             return;
 
-        UpdateInputGate();
+        ArmMouseIfNeeded();
         HandleKeys();
-    }
-
-    void LockInput()
-    {
-        inputUnlockAt = Time.unscaledTime + 0.25f;
-        if (inputGroup != null)
-        {
-            inputGroup.interactable = false;
-            inputGroup.blocksRaycasts = false;
-        }
-    }
-
-    void UpdateInputGate()
-    {
-        if (inputGroup == null)
-            return;
-
-        bool locked = Time.unscaledTime < inputUnlockAt
-                      || Input.GetButton("Fire1")
-                      || Input.GetMouseButton(0);
-
-        inputGroup.interactable = !locked;
-        inputGroup.blocksRaycasts = !locked;
-    }
-
-    void HandleKeys()
-    {
-        if (Time.unscaledTime < inputUnlockAt)
-            return;
-
-        int n = -1;
-        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) n = 0;
-        else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) n = 1;
-        else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) n = 2;
-        else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) n = 3;
-
-        if (n < 0)
-            return;
-
-        if (fusionPanel != null && fusionPanel.activeSelf)
-        {
-            int gun = UpgradeManager.instance != null ? UpgradeManager.instance.selectedGun : 0;
-            var options = FusionOptions(gun);
-            if (n < options.Length)
-                PickFusion(options[n].code);
-        }
-        else if (firstPanel != null && firstPanel.activeSelf)
-        {
-            PickFirst(n);
-        }
     }
 
     void TryBuild()
@@ -126,7 +121,6 @@ public class GunSelectUI : MonoBehaviour
         nested.overrideSorting = true;
         nested.sortingOrder = 320;
         root.AddComponent<GraphicRaycaster>();
-        inputGroup = root.AddComponent<CanvasGroup>();
 
         var dim = root.AddComponent<Image>();
         dim.sprite = whiteSprite;
@@ -184,7 +178,7 @@ public class GunSelectUI : MonoBehaviour
         firstPanel.SetActive(true);
         fusionPanel.SetActive(false);
         Time.timeScale = 0f;
-        LockInput();
+        ArmPanel();
     }
 
     public void ShowFusion()
@@ -199,7 +193,7 @@ public class GunSelectUI : MonoBehaviour
         firstPanel.SetActive(false);
         fusionPanel.SetActive(true);
         Time.timeScale = 0f;
-        LockInput();
+        ArmPanel();
     }
 
     public void Hide()
@@ -210,12 +204,26 @@ public class GunSelectUI : MonoBehaviour
 
     void PickFirst(int id)
     {
+        if (!CanClick())
+            return;
+        PickFirstDirect(id);
+    }
+
+    void PickFirstDirect(int id)
+    {
         if (UpgradeManager.instance != null)
             UpgradeManager.instance.ChooseGun(id);
         Hide();
     }
 
     void PickFusion(string code)
+    {
+        if (!CanClick())
+            return;
+        PickFusionDirect(code);
+    }
+
+    void PickFusionDirect(string code)
     {
         if (UpgradeManager.instance != null)
             UpgradeManager.instance.SecondSelect(code);
