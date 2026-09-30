@@ -1,0 +1,266 @@
+﻿using System.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+public class playerh : MonoBehaviour
+{
+    public AudioClip playeraudioClip;
+    private AudioSource playaudio;
+    public int starthealth = 100;
+    public int maxHealth = 100;
+    public int fullMax = 100;
+    public int armor;
+    public int regenCurrent;
+    public int regenMax;
+    public bool ispd = false;
+    private Animator animator;
+    private PlayerMovement playerMovement;
+    private float lastHurtTime = -999f;
+    private float regenAccumulator;
+    private myshoot myshoot;
+    private shootboom shootboom;
+    private myshootPierce myshootPierce;
+    private gun狙榴弹 gun;
+    private gun狙突击 Gun;
+    private gun突击榴弹 GetGun;
+
+    public Text playerhealth;
+    public Text hujiaText;
+    public Text huixueText;
+    public Image damageimage;
+    private bool damage = false;
+    public Color flashcolor = new Color(1f, 0f, 0f, 0.1f);
+
+    private void Awake()
+    {
+        playaudio = GetComponent<AudioSource>();
+        animator = GetComponent<Animator>();
+        playerMovement = GetComponent<PlayerMovement>();
+        myshoot = GetComponentInChildren<myshoot>();
+        gun = GetComponentInChildren<gun狙榴弹>();
+        GetGun = GetComponentInChildren<gun突击榴弹>();
+        Gun = GetComponentInChildren<gun狙突击>();
+        myshootPierce = GetComponentInChildren<myshootPierce>();
+        shootboom = GetComponentInChildren<shootboom>();
+
+        fullMax = starthealth;
+        maxHealth = starthealth;
+        BindHudTexts();
+        RefreshHealthUI();
+
+        if (playaudio == null)
+            playaudio = gameObject.AddComponent<AudioSource>();
+    }
+
+    void BindHudTexts()
+    {
+        Transform root = playerhealth != null ? playerhealth.transform.parent : null;
+        if (root == null)
+            return;
+
+        if (hujiaText == null)
+            hujiaText = FindNamedText(root, "hujia");
+        if (huixueText == null)
+            huixueText = FindNamedText(root, "huixue");
+    }
+
+    static Text FindNamedText(Transform root, string name)
+    {
+        Transform t = root.Find(name);
+        if (t != null)
+            return t.GetComponent<Text>();
+
+        for (int i = 0; i < root.childCount; i++)
+        {
+            Transform child = root.GetChild(i);
+            if (child.name == name)
+                return child.GetComponent<Text>();
+        }
+        return null;
+    }
+
+    void Update()
+    {
+        if (damageimage != null)
+        {
+            if (damage)
+                damageimage.color = flashcolor;
+            else
+                damageimage.color = Color.Lerp(damageimage.color, Color.clear, 5f * Time.deltaTime);
+        }
+
+        damage = false;
+        TickRegen();
+    }
+
+    public void AddMaxHealth(int amount)
+    {
+        fullMax += Mathf.Max(0, amount);
+        ConvertHpToRegen();
+        starthealth = maxHealth;
+        regenCurrent = regenMax;
+        RefreshHealthUI();
+    }
+
+    public void AddArmor(int amount)
+    {
+        armor += Mathf.Max(0, amount);
+        RefreshHealthUI();
+    }
+
+    public void AddRegenFraction(float fraction)
+    {
+        ConvertHpToRegen();
+        RefreshHealthUI();
+    }
+
+    void ConvertHpToRegen()
+    {
+        int total = starthealth + regenCurrent;
+        regenMax = Mathf.Clamp(
+            Mathf.RoundToInt(fullMax * Mathf.Max(0f, BuffRuntime.Player.regenFraction)),
+            0,
+            fullMax);
+        maxHealth = Mathf.Max(0, fullMax - regenMax);
+
+        starthealth = Mathf.Min(maxHealth, total);
+        regenCurrent = total - starthealth;
+        if (regenCurrent > regenMax)
+        {
+            starthealth = Mathf.Min(maxHealth, starthealth + (regenCurrent - regenMax));
+            regenCurrent = regenMax;
+        }
+        starthealth = Mathf.Clamp(starthealth, 0, maxHealth);
+        regenCurrent = Mathf.Clamp(regenCurrent, 0, regenMax);
+    }
+
+    void TickRegen()
+    {
+        if (ispd || regenMax <= 0 || regenCurrent >= regenMax)
+            return;
+        if (Time.time - lastHurtTime < 3f)
+            return;
+
+        regenAccumulator += Time.deltaTime;
+        while (regenAccumulator >= 1f)
+        {
+            regenAccumulator -= 1f;
+            int missing = regenMax - regenCurrent;
+            if (missing <= 0)
+                break;
+
+            regenCurrent += Mathf.Min(5, missing);
+            RefreshHealthUI();
+        }
+    }
+
+    void RefreshHealthUI()
+    {
+        if (playerhealth != null)
+            playerhealth.text = starthealth.ToString();
+        if (hujiaText != null)
+            hujiaText.text = armor.ToString();
+        if (huixueText != null)
+            huixueText.text = regenCurrent.ToString();
+    }
+
+    public void Heal(int amount)
+    {
+        if (ispd || amount <= 0)
+            return;
+
+        int remain = amount;
+        int hpRoom = Mathf.Max(0, maxHealth - starthealth);
+        if (hpRoom > 0)
+        {
+            int add = Mathf.Min(hpRoom, remain);
+            starthealth += add;
+            remain -= add;
+        }
+
+        if (remain > 0 && regenMax > 0)
+        {
+            int regenRoom = Mathf.Max(0, regenMax - regenCurrent);
+            if (regenRoom > 0)
+                regenCurrent += Mathf.Min(regenRoom, remain);
+        }
+
+        RefreshHealthUI();
+    }
+
+    public void takedamage(int amount)
+    {
+        if (ispd)
+            return;
+
+        damage = true;
+        lastHurtTime = Time.time;
+        regenAccumulator = 0f;
+        playaudio.Play();
+
+        int dmg = amount;
+        if (armor > 0 && dmg > 0)
+        {
+            int absorbed = Mathf.Min(armor, dmg);
+            armor -= absorbed;
+            dmg -= absorbed;
+        }
+        if (regenCurrent > 0 && dmg > 0)
+        {
+            int absorbed = Mathf.Min(regenCurrent, dmg);
+            regenCurrent -= absorbed;
+            dmg -= absorbed;
+        }
+        if (starthealth > 0 && dmg > 0)
+        {
+            int absorbed = Mathf.Min(starthealth, dmg);
+            starthealth -= absorbed;
+        }
+
+        RefreshHealthUI();
+
+        if (starthealth <= 0 && regenCurrent <= 0)
+            death();
+    }
+
+    void death()
+    {
+        if (ispd)
+            return;
+        ispd = true;
+
+        playaudio.clip = playeraudioClip;
+        playaudio.Play();
+        animator.SetTrigger("die");
+
+        DisablePlayerComponents();
+
+        GameOverManager.instance?.ShowGameOver();
+        myMaterial.mat = 25;
+        myscroe.scroes = 0;
+        if (BuffChoiceUI.instance != null)
+            BuffChoiceUI.instance.HideImmediate();
+        BuffRuntime.Reset();
+        Time.timeScale = 1f;
+
+        StartCoroutine(RestartAfterDelay(2f));
+    }
+
+    private void DisablePlayerComponents()
+    {
+        if (playerMovement != null) playerMovement.enabled = false;
+        gunmanager.instance?.DisableAll();
+    }
+
+    IEnumerator RestartAfterDelay(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        SceneManager.LoadScene(0);
+    }
+
+    public void RestartLevel()
+    {
+        SceneManager.LoadScene(0);
+    }
+}

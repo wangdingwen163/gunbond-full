@@ -1,0 +1,89 @@
+using UnityEngine;
+
+public class EnemyBurn : MonoBehaviour
+{
+    public float dps = 3f;
+    public bool explodeOnKill;
+    public float explodeRadius = 3f;
+    public int explodeDamage = 7;
+
+    enh enemy;
+    ParticleSystem fire;
+    float endTime;
+    float tick;
+
+    public static void Apply(enh target, float burnDps, bool explodeOnBurnKill, float duration = 3.5f)
+    {
+        if (target == null || target.isdead)
+            return;
+
+        var burn = target.GetComponent<EnemyBurn>();
+        if (burn == null)
+            burn = target.gameObject.AddComponent<EnemyBurn>();
+
+        burn.dps = burnDps;
+        burn.explodeOnKill = explodeOnBurnKill || burn.explodeOnKill;
+        burn.endTime = Time.time + duration;
+        burn.EnsureFire();
+    }
+
+    void Awake()
+    {
+        enemy = GetComponent<enh>();
+        tick = 0f;
+    }
+
+    void EnsureFire()
+    {
+        if (fire != null)
+            return;
+        fire = FlameFx.CreateHeadFire(transform);
+    }
+
+    void Update()
+    {
+        if (enemy == null || enemy.isdead)
+        {
+            Clear();
+            return;
+        }
+
+        if (Time.time >= endTime)
+        {
+            Clear();
+            Destroy(this);
+            return;
+        }
+
+        tick += Time.deltaTime;
+        if (tick < 1f)
+            return;
+
+        tick -= 1f;
+        int amount = CombatUtil.PlayerDamage(dps);
+        bool lethal = enemy.starth <= amount;
+        Vector3 p = transform.position + Vector3.up * 0.8f;
+        enemy.takedamage(amount, p);
+
+        if (lethal && explodeOnKill)
+        {
+            Vector3 pos = transform.position;
+            CombatUtil.HurtEnemiesInSphere(pos, explodeRadius, explodeDamage);
+            FlameFx.PlayExplosion(pos);
+        }
+    }
+
+    void Clear()
+    {
+        if (fire != null)
+        {
+            Destroy(fire.gameObject);
+            fire = null;
+        }
+    }
+
+    void OnDestroy()
+    {
+        Clear();
+    }
+}
