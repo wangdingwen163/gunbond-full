@@ -15,6 +15,8 @@ public class BuffChoiceUI : MonoBehaviour
     Font uiFont;
     Sprite whiteSprite;
     bool built;
+    CanvasGroup inputGroup;
+    float inputUnlockAt;
 
     public static void EnsureExists()
     {
@@ -45,7 +47,11 @@ public class BuffChoiceUI : MonoBehaviour
             return;
 
         if (panel.activeSelf)
+        {
+            UpdateInputGate();
+            HandleKeys();
             return;
+        }
 
         if (BuffRuntime.pendingOffers <= 0)
             return;
@@ -145,6 +151,7 @@ public class BuffChoiceUI : MonoBehaviour
         nestedCanvas.overrideSorting = true;
         nestedCanvas.sortingOrder = 200;
         panel.AddComponent<GraphicRaycaster>();
+        inputGroup = panel.AddComponent<CanvasGroup>();
 
         var title = CreateLabel(panel.transform, "Title", "选择一项增益", 40, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
         SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(900f, 56f));
@@ -307,6 +314,47 @@ public class BuffChoiceUI : MonoBehaviour
         panel.SetActive(true);
         BuffRuntime.uiOpen = true;
         Time.timeScale = 0f;
+        LockInput();
+    }
+
+    // 面板弹出的那一瞬间，玩家往往正按着 Fire1（鼠标左键）
+    // 如果不管，抬手/下一次点击会直接点中光标下的卡片 -> 误触。
+    void LockInput()
+    {
+        inputUnlockAt = Time.unscaledTime + 0.25f;
+        if (inputGroup != null)
+        {
+            inputGroup.interactable = false;
+            inputGroup.blocksRaycasts = false;
+        }
+    }
+
+    void UpdateInputGate()
+    {
+        if (inputGroup == null)
+            return;
+
+        bool locked = Time.unscaledTime < inputUnlockAt
+                      || Input.GetButton("Fire1")
+                      || Input.GetMouseButton(0);
+
+        inputGroup.interactable = !locked;
+        inputGroup.blocksRaycasts = !locked;
+    }
+
+    void HandleKeys()
+    {
+        if (Time.unscaledTime < inputUnlockAt)
+            return;
+
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))
+            Choose(0);
+        else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2))
+            Choose(1);
+        else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3))
+            Choose(2);
+        else if (Input.GetKeyDown(KeyCode.Space))
+            Skip();
     }
 
     void Choose(int index)

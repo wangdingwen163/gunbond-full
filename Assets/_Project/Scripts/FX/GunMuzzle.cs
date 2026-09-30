@@ -81,7 +81,8 @@ public class GunMuzzle : MonoBehaviour
             }
         }
 
-        Object.Destroy(go, Mathf.Max(0.05f, duration));
+        var life = go.AddComponent<TracerLife>();
+        life.seconds = Mathf.Max(0.05f, duration);
     }
 
     public static GunMuzzle Ensure(Component host)
@@ -99,5 +100,21 @@ public class GunMuzzle : MonoBehaviour
         if (fx == null)
             fx = host.AddComponent<GunMuzzle>();
         return fx;
+    }
+}
+
+
+// 用真实时间回收弹道线：Time.timeScale = 0（面板弹出）时 Destroy(go, t) 永不触发，
+// 会导致 ShotTracer 无限堆积。
+public class TracerLife : MonoBehaviour
+{
+    public float seconds = 0.08f;
+    float t;
+
+    void Update()
+    {
+        t += Time.unscaledDeltaTime;
+        if (t >= seconds)
+            Destroy(gameObject);
     }
 }

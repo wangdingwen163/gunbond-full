@@ -35,6 +35,9 @@ public class myshoot : MonoBehaviour
     void Update()
     {
         time = time + Time.deltaTime;
+        if (!CombatUtil.CanFire())
+            return;
+
         if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && myMaterial.mat > 0)
             {
             shoot();

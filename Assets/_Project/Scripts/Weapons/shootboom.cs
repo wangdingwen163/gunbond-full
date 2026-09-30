@@ -81,6 +81,9 @@ public class shootboom : MonoBehaviour
         }
 
         // 触发射击
+        if (!CombatUtil.CanFire())
+            return;
+
         if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && myMaterial.mat > 0)
             Shoot();
     }
