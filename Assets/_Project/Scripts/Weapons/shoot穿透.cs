@@ -9,7 +9,7 @@ public class myshootPierce : MonoBehaviour
     public float timebetween = 0.15f;
 
     private AudioSource audioSource;
-    private Light light;
+    private Light muzzleLight;
     private LineRenderer line;
     private ParticleSystem particle;
     private int mask;
@@ -25,7 +25,7 @@ public class myshootPierce : MonoBehaviour
     void Awake()
     {
         audioSource = GetComponent<AudioSource>();
-        light = GetComponent<Light>();
+        muzzleLight = GetComponent<Light>();
         line = GetComponent<LineRenderer>();
         particle = GetComponent<ParticleSystem>();
 
@@ -33,27 +33,27 @@ public class myshootPierce : MonoBehaviour
 
         if (line != null)
             line.enabled = false;
-        if (light != null)
-            light.enabled = false;
+        if (muzzleLight != null)
+            muzzleLight.enabled = false;
     }
 
     void OnDisable()
     {
         if (line != null)
             line.enabled = false;
-        if (light != null)
-            light.enabled = false;
+        if (muzzleLight != null)
+            muzzleLight.enabled = false;
     }
 
     void Update()
     {
         time += Time.deltaTime;
 
-        if (light != null && light.enabled)
+        if (muzzleLight != null && muzzleLight.enabled)
         {
             lightTimer += Time.deltaTime;
             if (lightTimer >= lightDuration)
-                light.enabled = false;
+                muzzleLight.enabled = false;
         }
 
         if (line != null && line.enabled)
@@ -93,9 +93,9 @@ public class myshootPierce : MonoBehaviour
 
         if (particle != null)
             particle.Play();
-        if (light != null)
+        if (muzzleLight != null)
         {
-            light.enabled = true;
+            muzzleLight.enabled = true;
             lightTimer = 0f;
         }
         CombatUtil.PlayGunShot(audioSource);

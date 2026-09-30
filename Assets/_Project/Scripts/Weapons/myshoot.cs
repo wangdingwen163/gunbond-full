@@ -8,7 +8,7 @@ public class myshoot : MonoBehaviour
     float time = 0f;
     public float timebetween = 0.15f;
     private AudioSource audioSource;
-    private Light light;
+    private Light muzzleLight;
     private float eff = 0.2f;
     private LineRenderer line;
     private ParticleSystem particle;
@@ -19,7 +19,7 @@ public class myshoot : MonoBehaviour
     private void Awake()
     {
         audioSource = GetComponent<AudioSource>();
-        light = GetComponent<Light>();
+        muzzleLight = GetComponent<Light>();
         line = GetComponent<LineRenderer>();
         particle = GetComponent<ParticleSystem>();
         mask = LayerMask.GetMask("shootable");
@@ -42,8 +42,8 @@ public class myshoot : MonoBehaviour
         }
         if (time >= CombatUtil.FireInterval(timebetween) *eff)
         {
-            if (light != null)
-                light.enabled = false;
+            if (muzzleLight != null)
+                muzzleLight.enabled = false;
         }
 
 
@@ -55,7 +55,7 @@ public class myshoot : MonoBehaviour
         CombatUtil.SpendAmmo(0.1m);
         particle.Play();
         
-        light.enabled = true;
+        muzzleLight.enabled = true;
         time = 0;
         CombatUtil.PlayGunShot(audioSource);
         shootray.origin = transform.position;

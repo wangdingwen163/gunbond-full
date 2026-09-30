@@ -8,7 +8,7 @@ public class gun狙突击 : MonoBehaviour
     float time = 0f;
     public float timebetween = 0.15f;
     private AudioSource audioSource;
-    private Light light;
+    private Light muzzleLight;
     private float eff = 0.2f;
     private LineRenderer line;
     private ParticleSystem particle;
@@ -22,7 +22,7 @@ public class gun狙突击 : MonoBehaviour
     void Awake()
     {
         audioSource = GetComponent<AudioSource>();
-        light = GetComponent<Light>();
+        muzzleLight = GetComponent<Light>();
         line = GetComponent<LineRenderer>();
         particle = GetComponent<ParticleSystem>();
 
@@ -30,16 +30,16 @@ public class gun狙突击 : MonoBehaviour
 
         if (line != null)
             line.enabled = false;
-        if (light != null)
-            light.enabled = false;
+        if (muzzleLight != null)
+            muzzleLight.enabled = false;
     }
 
     void OnDisable()
     {
         if (line != null)
             line.enabled = false;
-        if (light != null)
-            light.enabled = false;
+        if (muzzleLight != null)
+            muzzleLight.enabled = false;
     }
 
     void Update()
@@ -51,8 +51,8 @@ public class gun狙突击 : MonoBehaviour
 
         if (time >= CombatUtil.FireInterval(timebetween) * eff)
         {
-            if (light != null)
-                light.enabled = false;
+            if (muzzleLight != null)
+                muzzleLight.enabled = false;
             if (line != null)
                 line.enabled = false;
         }
@@ -84,8 +84,8 @@ public class gun狙突击 : MonoBehaviour
 
         if (particle != null)
             particle.Play();
-        if (light != null)
-            light.enabled = true;
+        if (muzzleLight != null)
+            muzzleLight.enabled = true;
         CombatUtil.PlayGunShot(audioSource);
 
         Vector3 origin = transform.position;

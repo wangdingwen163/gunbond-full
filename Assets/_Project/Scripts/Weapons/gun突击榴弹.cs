@@ -7,7 +7,7 @@ public class gun突击榴弹 : MonoBehaviour
     float time = 0f;
     public float timebetween = 0.15f;
     private AudioSource audioSource;
-    private Light light;
+    private Light muzzleLight;
     private float eff = 0.2f;
     private LineRenderer line;
     private ParticleSystem muzzlePS;  // 枪口粒子
@@ -28,7 +28,7 @@ public class gun突击榴弹 : MonoBehaviour
     private void Awake()
     {
         audioSource = GetComponent<AudioSource>();
-        light = GetComponent<Light>();
+        muzzleLight = GetComponent<Light>();
         line = GetComponent<LineRenderer>();
         muzzlePS = GetComponent<ParticleSystem>();
 
@@ -46,7 +46,7 @@ public class gun突击榴弹 : MonoBehaviour
 
         if (time >= CombatUtil.FireInterval(timebetween) * eff)
         {
-            light.enabled = false;
+            muzzleLight.enabled = false;
             line.enabled = false;
         }
     }
@@ -56,8 +56,8 @@ public class gun突击榴弹 : MonoBehaviour
         CombatUtil.SpendAmmo(0.6m);
         if (muzzlePS != null)
             muzzlePS.Play();
-        if (light != null)
-            light.enabled = true;
+        if (muzzleLight != null)
+            muzzleLight.enabled = true;
         CombatUtil.PlayGunShot(audioSource);
 
         time = 0;

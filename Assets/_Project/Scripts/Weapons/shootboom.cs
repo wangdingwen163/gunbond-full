@@ -8,7 +8,7 @@ public class shootboom : MonoBehaviour
     public float timebetween = 0.15f;
 
     private AudioSource audioSource;
-    private Light light;
+    private Light muzzleLight;
     private LineRenderer line;
     private ParticleSystem muzzlePS;
     private Ray shootray;
@@ -45,7 +45,7 @@ public class shootboom : MonoBehaviour
     private void Awake()
     {
         audioSource = GetComponent<AudioSource>();
-        light = GetComponent<Light>();
+        muzzleLight = GetComponent<Light>();
         line = GetComponent<LineRenderer>();
         muzzlePS = GetComponent<ParticleSystem>();
 
@@ -53,7 +53,7 @@ public class shootboom : MonoBehaviour
 
         // 初始关闭激光
         line.enabled = false;
-        light.enabled = false;
+        muzzleLight.enabled = false;
     }
 
     void Update()
@@ -63,11 +63,11 @@ public class shootboom : MonoBehaviour
         // ----------------------------
         // 自动关闭 LIGHT
         // ----------------------------
-        if (light.enabled)
+        if (muzzleLight.enabled)
         {
             lightTimer += Time.deltaTime;
             if (lightTimer >= lightDuration)
-                light.enabled = false;
+                muzzleLight.enabled = false;
         }
 
         // ----------------------------
@@ -97,7 +97,7 @@ public class shootboom : MonoBehaviour
         // ----------------------------
         // Light 开启
         // ----------------------------
-        light.enabled = true;
+        muzzleLight.enabled = true;
         lightTimer = 0f;
 
         // ----------------------------
