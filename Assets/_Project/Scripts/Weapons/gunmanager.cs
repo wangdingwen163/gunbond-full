@@ -33,9 +33,6 @@ public class gunmanager : MonoBehaviour
             }
         }
         GunMuzzle.Ensure(Host());
-        var legacy = GetComponentInChildren<PlayerShooting>(true);
-        if (legacy != null)
-            legacy.enabled = false;
     }
 
     void Start()

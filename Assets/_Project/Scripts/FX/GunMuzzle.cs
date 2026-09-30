@@ -9,7 +9,6 @@ public class GunMuzzle : MonoBehaviour
     {
         builtIn = GetComponent<LineRenderer>();
         SuppressBuiltIn();
-        DisableLegacyShooter();
     }
 
     void OnEnable()
@@ -38,15 +37,6 @@ public class GunMuzzle : MonoBehaviour
         }
     }
 
-    static void DisableLegacyShooter()
-    {
-        var legacy = Object.FindObjectsOfType<PlayerShooting>();
-        for (int i = 0; i < legacy.Length; i++)
-        {
-            if (legacy[i] != null)
-                legacy[i].enabled = false;
-        }
-    }
 
     public void HideNow()
     {
