@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.GraphicsBuffer;
 
-public class camfollow : MonoBehaviour
+public class CameraFollow : MonoBehaviour
 {
     private GameObject player;
     private Vector3 offset;

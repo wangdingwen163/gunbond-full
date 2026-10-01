@@ -70,7 +70,7 @@ public class UpgradeManager : MonoBehaviour
                 gunmanager.instance?.Equip<myshoot>();
                 break;
             case 3:
-                gunmanager.instance?.EquipNamed("gun\u706b\u7130\u55b7\u5c04\u5668");
+                gunmanager.instance?.EquipNamed("WeaponFlamethrower");
                 break;
         }
 

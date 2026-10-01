@@ -9,8 +9,8 @@ public class gunmanager : MonoBehaviour
     public MonoBehaviour[] allWeapons;
     public MonoBehaviour currentWeapon;
 
-    // Unicode escapes keep this file ASCII-safe on Windows.
-    const string FlameThrower = "gun\u706b\u7130\u55b7\u5c04\u5668";
+    // Weapon type names are resolved reflectively by GunManager.FindType().
+    const string FlameThrower = "WeaponFlamethrower";
     const string FlameMG = "WeaponFlameMG";
     const string FlameSniper = "WeaponFlameSniper";
     const string FlameNade = "WeaponFlameNade";
