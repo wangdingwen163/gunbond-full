@@ -2499,7 +2499,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 935483217}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 02c7a4e419bc46d459555490b0102360, type: 3}
+  m_Script: {fileID: 11500000, guid: 4ef87124571bbe74da779a76a87d4c5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   enemy: {fileID: 100000, guid: ffdde77c7de2ec246907b187471ed7d0, type: 3}
@@ -2514,7 +2514,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 935483217}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: da6364b6763db5346a4f21c8bbb16303, type: 3}
+  m_Script: {fileID: 11500000, guid: 4ef87124571bbe74da779a76a87d4c5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   enemy: {fileID: 104722, guid: 2f8e5dcb17eda3542bf9cd4ef63425e3, type: 3}

@@ -1,0 +1,45 @@
+using UnityEngine;
+
+/// <summary>
+/// 敌人出生器：每 spawnInterval 秒在 point 处生成一次 enemy 预制体。
+///
+/// 同一 GameObject 上可挂多份、各自独立计时（当前 enemymanager 上挂 3 份：
+/// 兔 Zombunny 2s / 熊 ZomBear 5s / 象 Hellephant 10s）。
+/// 实际间隔会被动态平衡系统的 spawnMul 缩放，下限 0.2s。
+///
+/// 合并自 P1 前的 man.cs / man1.cs / man2.cs（三份除类名和默认间隔外完全相同）。
+/// </summary>
+public class EnemySpawner : MonoBehaviour
+{
+    [Tooltip("要生成的敌人预制体")]
+    public GameObject enemy;
+
+    [Tooltip("出生位置的参考物体")]
+    public GameObject point;
+
+    [Tooltip("基础出生间隔（秒）；实际间隔 = 本值 / spawnMul")]
+    public float spawnInterval = 2f;
+
+    private float elapsed = 0f;
+    private EnemyKind kind;
+
+    private void Start()
+    {
+        kind = BuffRuntime.DetectKind(enemy);
+        Spawn();
+    }
+
+    private void Update()
+    {
+        elapsed += Time.deltaTime;
+        float interval = spawnInterval / Mathf.Max(0.2f, BuffRuntime.Get(kind).spawnMul);
+        if (elapsed >= interval)
+            Spawn();
+    }
+
+    private void Spawn()
+    {
+        elapsed = 0f;
+        Instantiate(enemy, point.transform.position, point.transform.rotation);
+    }
+}
