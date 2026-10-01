@@ -164,7 +164,7 @@ public static class CombatUtil
             pos = src.transform.position;
 
         if (clip != null)
-            AudioSource.PlayClipAtPoint(clip, pos, 1f);
+            AudioManager.PlayOneShotAt(clip, pos, 1f);
         else if (src != null)
             src.Play();
     }

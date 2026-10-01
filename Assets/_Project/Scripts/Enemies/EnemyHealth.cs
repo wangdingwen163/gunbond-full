@@ -193,6 +193,7 @@ public class EnemyHealth : MonoBehaviour
         // 原有：计分与死亡状态逻辑（保留不变）
         ScoreBoard.scroes += 10;
         BuffRuntime.NotifyEnemyKilled();
+        GameManager.NotifyKill();
         if (UnityEngine.Random.Range(0, 10) == 0)
             HeartPickup.Spawn(transform.position + Vector3.up * dropHeightOffset);
 

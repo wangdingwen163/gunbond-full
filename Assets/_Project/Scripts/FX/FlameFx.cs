@@ -173,7 +173,7 @@ public static class FlameFx
             Object.Destroy(exp.gameObject, Mathf.Max(0.2f, t));
 
             if (boom.ExplosionSound != null)
-                AudioSource.PlayClipAtPoint(boom.ExplosionSound, pos, 1f);
+                AudioManager.PlayOneShotAt(boom.ExplosionSound, pos, 1f);
         }
         else
         {

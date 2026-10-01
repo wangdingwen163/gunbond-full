@@ -100,7 +100,7 @@ public class WeaponAssaultNade : MonoBehaviour
             if (ExplosionSound != null)
             {
                 Vector3 soundPos = shootHit.point + Vector3.up * explosionYOffset;
-                AudioSource.PlayClipAtPoint(ExplosionSound, soundPos, 1f);
+                AudioManager.PlayOneShotAt(ExplosionSound, soundPos, 1f);
             }
         }
 

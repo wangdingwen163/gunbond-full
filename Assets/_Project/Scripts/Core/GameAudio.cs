@@ -14,8 +14,9 @@ public static class GameAudio
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Init()
     {
-        // 读进来也要夹一遍：老存档里可能已经存着 0
-        Volume = Mathf.Clamp(PlayerPrefs.GetFloat(PrefKey, 1f), MinAudible, 1f);
+        // 音量统一存在 SaveSystem 的 JSON 里（不再用 PlayerPrefs）
+        // 读进来也要夹一遍：老存档里可能存着 0
+        Volume = Mathf.Clamp(SaveSystem.Data.masterVolume, MinAudible, 1f);
         AudioListener.volume = Volume;
     }
 
@@ -27,7 +28,7 @@ public static class GameAudio
 
     public static void Save()
     {
-        PlayerPrefs.SetFloat(PrefKey, Volume);
-        PlayerPrefs.Save();
+        SaveSystem.Data.masterVolume = Volume;
+        SaveSystem.Save();
     }
 }
