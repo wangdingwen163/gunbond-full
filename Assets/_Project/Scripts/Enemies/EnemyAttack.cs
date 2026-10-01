@@ -57,10 +57,15 @@ public class EnemyAttack : MonoBehaviour
         int damage = Mathf.Max(1, Mathf.RoundToInt(enedamage * BuffRuntime.Get(kind).dmgMul));
         myheal.takedamage(damage);
 
+        decimal before = MaterialWallet.mat;
         if (MaterialWallet.mat >= materialLossPerAttack)
             MaterialWallet.mat -= materialLossPerAttack;
         else
             MaterialWallet.mat = 0;
+
+        int lost = (int)System.Math.Round(before - MaterialWallet.mat);
+        if (lost > 0)
+            MaterialWallet.NotifyMaterialLoss(lost);
     }
 
     private void OnTriggerEnter(Collider other)

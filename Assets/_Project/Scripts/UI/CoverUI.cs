@@ -270,7 +270,7 @@ public class CoverUI : MonoBehaviour
     void OnVolumeChanged(float value)
     {
         GameAudio.SetVolume(value);
-        RefreshVolumeLabel(value);
+        RefreshVolumeLabel(GameAudio.Volume);
     }
 
     void RefreshVolumeLabel(float value)

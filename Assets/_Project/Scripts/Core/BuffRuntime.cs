@@ -167,17 +167,43 @@ public static class BuffRuntime
         }
     }
 
+    /// <summary>
+    /// 这项玩家增益是否已经吃满（再抽也没有收益）。
+    /// 目前只有「自动回复」有上限（RegenFractionCap），到顶后必须从池子里剔除，
+    /// 否则玩家会抽到一张完全没有效果的废卡。
+    /// </summary>
+    public static bool IsPlayerBuffSaturated(PlayerBuffId id)
+    {
+        switch (id)
+        {
+            case PlayerBuffId.Regen:
+                return Player.regenFraction >= RegenFractionCap - 0.0001f;
+            default:
+                return false;
+        }
+    }
+
     public static BuffOffer[] RollThreeOffers()
     {
-        var ids = (PlayerBuffId[])Enum.GetValues(typeof(PlayerBuffId));
-        Shuffle(ids);
+        var all = (PlayerBuffId[])Enum.GetValues(typeof(PlayerBuffId));
 
+        // 先把已经吃满的项剔出去
+        var pool = new System.Collections.Generic.List<PlayerBuffId>(all.Length);
+        for (int i = 0; i < all.Length; i++)
+            if (!IsPlayerBuffSaturated(all[i]))
+                pool.Add(all[i]);
+
+        // 兜底：万一全被剔光了（正常不会）
+        if (pool.Count == 0)
+            for (int i = 0; i < all.Length; i++)
+                pool.Add(all[i]);
+
+        Shuffle(pool);
+
+        // 始终返回 3 个，避免调用方（BuffChoiceUI）按固定 3 张渲染时越界
         var offers = new BuffOffer[3];
-        int count = Mathf.Min(3, ids.Length);
-        for (int i = 0; i < count; i++)
-        {
-            offers[i] = RollOffer(ids[i]);
-        }
+        for (int i = 0; i < 3; i++)
+            offers[i] = RollOffer(pool[i % pool.Count]);
         return offers;
     }
 
@@ -417,6 +443,17 @@ public static class BuffRuntime
     static void Shuffle<T>(T[] arr)
     {
         for (int i = arr.Length - 1; i > 0; i--)
+        {
+            int j = UnityEngine.Random.Range(0, i + 1);
+            T tmp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = tmp;
+        }
+    }
+
+    static void Shuffle<T>(System.Collections.Generic.List<T> arr)
+    {
+        for (int i = arr.Count - 1; i > 0; i--)
         {
             int j = UnityEngine.Random.Range(0, i + 1);
             T tmp = arr[i];

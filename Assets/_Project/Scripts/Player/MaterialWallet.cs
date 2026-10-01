@@ -6,11 +6,29 @@ using UnityEngine.UI;
 public class MaterialWallet : MonoBehaviour
 {
     public static decimal mat = 25;
+    public static MaterialWallet instance;
+
     public Text mattext;
     public int buffEvery = 20;
 
+    // 被敌人咬掉材料时的 HUD 提示（红色闪烁 + "-N"）
+    static float lossFlashUntil;
+    static int lossAmount;
+
+    Color baseColor = Color.white;
+    bool colorCaptured;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void DomainReset()
+    {
+        instance = null;
+        lossFlashUntil = 0f;
+        lossAmount = 0;
+    }
+
     void Awake()
     {
+        instance = this;
         BuffRuntime.Reset();
         BuffRuntime.collectInterval = Mathf.Max(1, buffEvery);
         BuffRuntime.nextThreshold = BuffRuntime.collectInterval;
@@ -22,14 +40,39 @@ public class MaterialWallet : MonoBehaviour
 
     void Update()
     {
-        // ???????
         if (mattext != null)
-            mattext.text = $"material:{mat}";
+        {
+            if (!colorCaptured)
+            {
+                baseColor = mattext.color;
+                colorCaptured = true;
+            }
 
-        // ?????????? UpgradeManager
+            // 材料按整数显示（以前是 3 位小数，如 38.515）
+            bool flashing = Time.unscaledTime < lossFlashUntil;
+            mattext.text = flashing
+                ? "material:" + (long)decimal.Truncate(mat) + "  -" + lossAmount
+                : "material:" + (long)decimal.Truncate(mat);
+
+            mattext.color = flashing
+                ? Color.Lerp(Color.white, new Color(1f, 0.3f, 0.25f, 1f),
+                             0.5f + 0.5f * Mathf.PingPong(Time.unscaledTime * 10f, 1f))
+                : baseColor;
+        }
+
+        // 同步给 UpgradeManager
         if (UpgradeManager.instance != null)
         {
             UpgradeManager.instance.material = (int)mat;
         }
+    }
+
+    /// <summary>被敌人攻击扣材料时调用（见 EnemyAttack.attak）</summary>
+    public static void NotifyMaterialLoss(int amount)
+    {
+        if (amount <= 0)
+            return;
+        lossAmount = amount;
+        lossFlashUntil = Time.unscaledTime + 0.45f;
     }
 }
