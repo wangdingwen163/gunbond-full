@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 71f9cc87024b0484ca91c6a4e8c36220
+guid: 7473dab3447ff5946918d82086137179
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Microsoft YaHei
+  - Noto Sans SC
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

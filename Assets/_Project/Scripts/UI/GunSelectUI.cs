@@ -351,17 +351,7 @@ public class GunSelectUI : MonoBehaviour
 
     Font LoadChineseFont()
     {
-        string[] preferred = { "Microsoft YaHei", "微软雅黑", "Microsoft YaHei UI", "SimHei" };
-        var installed = Font.GetOSInstalledFontNames();
-        for (int i = 0; i < preferred.Length; i++)
-        {
-            for (int j = 0; j < installed.Length; j++)
-            {
-                if (string.Equals(installed[j], preferred[i], StringComparison.OrdinalIgnoreCase))
-                    return Font.CreateDynamicFontFromOSFont(preferred[i], 28);
-            }
-        }
-        return Resources.GetBuiltinResource<Font>("Arial.ttf");
+        return CjkFont.Get();
     }
 
     static Sprite MakeWhiteSprite()

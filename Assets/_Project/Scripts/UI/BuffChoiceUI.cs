@@ -132,38 +132,7 @@ public class BuffChoiceUI : MonoBehaviour
 
     Font LoadChineseFont()
     {
-        string[] preferred =
-        {
-            "Microsoft YaHei",
-            "微软雅黑",
-            "Microsoft YaHei UI",
-            "SimHei",
-            "Noto Sans CJK SC"
-        };
-
-        var installed = Font.GetOSInstalledFontNames();
-        for (int i = 0; i < preferred.Length; i++)
-        {
-            for (int j = 0; j < installed.Length; j++)
-            {
-                if (string.Equals(installed[j], preferred[i], StringComparison.OrdinalIgnoreCase))
-                    return Font.CreateDynamicFontFromOSFont(preferred[i], 24);
-            }
-        }
-
-        Text[] texts = FindObjectsOfType<Text>(true);
-        for (int i = 0; i < texts.Length; i++)
-        {
-            if (texts[i] != null && texts[i].font != null &&
-                texts[i].font.name.IndexOf("MSYH", StringComparison.OrdinalIgnoreCase) >= 0)
-                return texts[i].font;
-        }
-
-        Font res = Resources.Load<Font>("Fonts & Materials/MSYH");
-        if (res != null)
-            return res;
-
-        return Resources.GetBuiltinResource<Font>("Arial.ttf");
+        return CjkFont.Get();
     }
 
     static Sprite MakeWhiteSprite()
