@@ -47,3 +47,6 @@ crashlytics-build.properties
 /_backup/
 *.zip
 *.rar
+/Build/
+/Logs/
+*.log
