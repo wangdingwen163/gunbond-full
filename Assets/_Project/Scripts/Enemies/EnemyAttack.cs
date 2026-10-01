@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class enemyatt : MonoBehaviour
+public class EnemyAttack : MonoBehaviour
 {
     public int enedamage = 10;
     private float timer = 0;

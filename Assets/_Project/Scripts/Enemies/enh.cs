@@ -173,7 +173,7 @@ public class enh : MonoBehaviour
         if (isdead) return;
         isdead = true;
 
-        var attack = GetComponent<enemyatt>();
+        var attack = GetComponent<EnemyAttack>();
         if (attack != null)
             attack.enabled = false;
 

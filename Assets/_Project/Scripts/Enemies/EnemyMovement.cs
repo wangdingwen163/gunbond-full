@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-public class anmove : MonoBehaviour
+public class EnemyMovement : MonoBehaviour
 {
     private GameObject player;
     private NavMeshAgent nav;

@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class gun突击榴弹 : MonoBehaviour
+public class WeaponAssaultNade : MonoBehaviour
 {
     float time = 0f;
     public float timebetween = 0.15f;

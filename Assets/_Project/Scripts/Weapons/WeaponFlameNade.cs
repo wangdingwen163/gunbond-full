@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public class gun喷火榴弹 : MonoBehaviour
+public class WeaponFlameNade : MonoBehaviour
 {
     [Header("Flame Grenade")]
     public float timebetween = 0.1f;

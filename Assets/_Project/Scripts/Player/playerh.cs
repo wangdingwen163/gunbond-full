@@ -21,9 +21,9 @@ public class playerh : MonoBehaviour
     private myshoot myshoot;
     private shootboom shootboom;
     private myshootPierce myshootPierce;
-    private gun狙榴弹 gun;
-    private gun狙突击 Gun;
-    private gun突击榴弹 GetGun;
+    private WeaponSniperNade gun;
+    private WeaponSniperAssault Gun;
+    private WeaponAssaultNade GetGun;
 
     public Text playerhealth;
     public Text hujiaText;
@@ -38,9 +38,9 @@ public class playerh : MonoBehaviour
         animator = GetComponent<Animator>();
         playerMovement = GetComponent<PlayerMovement>();
         myshoot = GetComponentInChildren<myshoot>();
-        gun = GetComponentInChildren<gun狙榴弹>();
-        GetGun = GetComponentInChildren<gun突击榴弹>();
-        Gun = GetComponentInChildren<gun狙突击>();
+        gun = GetComponentInChildren<WeaponSniperNade>();
+        GetGun = GetComponentInChildren<WeaponAssaultNade>();
+        Gun = GetComponentInChildren<WeaponSniperAssault>();
         myshootPierce = GetComponentInChildren<myshootPierce>();
         shootboom = GetComponentInChildren<shootboom>();
 

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class gun火焰机枪 : MonoBehaviour
+public class WeaponFlameMG : MonoBehaviour
 {
     public float timebetween = 0.2f;
     public float damage = 7f;

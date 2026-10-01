@@ -11,12 +11,12 @@ public class gunmanager : MonoBehaviour
 
     // Unicode escapes keep this file ASCII-safe on Windows.
     const string FlameThrower = "gun\u706b\u7130\u55b7\u5c04\u5668";
-    const string FlameMG = "gun\u706b\u7130\u673a\u67aa";
-    const string FlameSniper = "gun\u706b\u7130\u72d9\u51fb";
-    const string FlameNade = "gun\u55b7\u706b\u69b4\u5f39";
-    const string SniperNade = "gun\u72d9\u69b4\u5f39";
-    const string AssaultNade = "gun\u7a81\u51fb\u69b4\u5f39";
-    const string SniperAssault = "gun\u72d9\u7a81\u51fb";
+    const string FlameMG = "WeaponFlameMG";
+    const string FlameSniper = "WeaponFlameSniper";
+    const string FlameNade = "WeaponFlameNade";
+    const string SniperNade = "WeaponSniperNade";
+    const string AssaultNade = "WeaponAssaultNade";
+    const string SniperAssault = "WeaponSniperAssault";
 
     readonly List<MonoBehaviour> weapons = new List<MonoBehaviour>();
 

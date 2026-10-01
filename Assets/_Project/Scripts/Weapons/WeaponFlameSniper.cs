@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public class gun火焰狙击 : MonoBehaviour
+public class WeaponFlameSniper : MonoBehaviour
 {
     public float timebetween = 0.25f;
     public float hitDamage = 12f;
