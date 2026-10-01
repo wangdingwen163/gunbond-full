@@ -83,6 +83,11 @@ public static class BuffRuntime
 {
     public const int DefaultCollectInterval = 20;
 
+    // 自动回复(Regen)最多把多少比例的生命改成可回复池。
+    // 必须有上限：regenFraction >= 1 时 maxHealth = fullMax - regenMax 会变成 0，
+    // 血条常年显示 0（看似已死），而 death() 又要求两池同时归零 —— 游戏就失去失败条件了。
+    public const float RegenFractionCap = 0.6f;
+
     public static PlayerBuffStats Player = new PlayerBuffStats();
     public static readonly EnemyKindStats[] Enemies = new EnemyKindStats[3];
     public static readonly System.Collections.Generic.List<LifestealStack> Lifesteals =
@@ -323,7 +328,9 @@ public static class BuffRuntime
                 Player.projectileMul *= 1f + value / 100f;
                 break;
             case PlayerBuffId.Regen:
-                Player.regenFraction += value / 100f;
+                // 封顶（见 RegenFractionCap 注释）。到顶后这张卡就不再有收益，
+                // 后续应在 RollThreeOffers 里把已满项排除，别让玩家抽到废卡。
+                Player.regenFraction = Mathf.Min(RegenFractionCap, Player.regenFraction + value / 100f);
                 FindPlayer()?.AddRegenFraction(value / 100f);
                 break;
             case PlayerBuffId.Armor:

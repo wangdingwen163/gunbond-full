@@ -118,10 +118,8 @@ public class PlayerHealth : MonoBehaviour
     void ConvertHpToRegen()
     {
         int total = starthealth + regenCurrent;
-        regenMax = Mathf.Clamp(
-            Mathf.RoundToInt(fullMax * Mathf.Max(0f, BuffRuntime.Player.regenFraction)),
-            0,
-            fullMax);
+        float frac = Mathf.Clamp(BuffRuntime.Player.regenFraction, 0f, BuffRuntime.RegenFractionCap);
+        regenMax = Mathf.Clamp(Mathf.RoundToInt(fullMax * frac), 0, fullMax);
         maxHealth = Mathf.Max(0, fullMax - regenMax);
 
         starthealth = Mathf.Min(maxHealth, total);
@@ -220,7 +218,8 @@ public class PlayerHealth : MonoBehaviour
 
         RefreshHealthUI();
 
-        if (starthealth <= 0 && regenCurrent <= 0)
+        // 死亡判的是「总血量池」：伤害先扣回血池再扣普通血，两池同时见底才算真死。
+        if (starthealth + regenCurrent <= 0)
             death();
     }
 
