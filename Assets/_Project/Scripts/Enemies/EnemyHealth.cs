@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-public class enh : MonoBehaviour
+public class EnemyHealth : MonoBehaviour
 {
     public AudioClip Deaclip;
     public int starth = 100;
@@ -191,7 +191,7 @@ public class enh : MonoBehaviour
         }
 
         // 原有：计分与死亡状态逻辑（保留不变）
-        myscroe.scroes += 10;
+        ScoreBoard.scroes += 10;
         BuffRuntime.NotifyEnemyKilled();
         if (UnityEngine.Random.Range(0, 10) == 0)
             HeartPickup.Spawn(transform.position + Vector3.up * dropHeightOffset);

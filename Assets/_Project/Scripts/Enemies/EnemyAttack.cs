@@ -7,8 +7,8 @@ public class EnemyAttack : MonoBehaviour
     private GameObject player;
     private bool playerran = false;
     private Animator eneanim;
-    private playerh myheal;
-    private enh selfHealth;
+    private PlayerHealth myheal;
+    private EnemyHealth selfHealth;
     private EnemyKind kind;
 
     [Header("Material Loss Settings")]
@@ -19,10 +19,10 @@ public class EnemyAttack : MonoBehaviour
         player = GameObject.FindGameObjectWithTag("Player");
 
         if (player != null)
-            myheal = player.GetComponent<playerh>();
+            myheal = player.GetComponent<PlayerHealth>();
 
         eneanim = GetComponent<Animator>();
-        selfHealth = GetComponent<enh>();
+        selfHealth = GetComponent<EnemyHealth>();
 
         kind = BuffRuntime.DetectKind(gameObject);
     }
@@ -57,10 +57,10 @@ public class EnemyAttack : MonoBehaviour
         int damage = Mathf.Max(1, Mathf.RoundToInt(enedamage * BuffRuntime.Get(kind).dmgMul));
         myheal.takedamage(damage);
 
-        if (myMaterial.mat >= materialLossPerAttack)
-            myMaterial.mat -= materialLossPerAttack;
+        if (MaterialWallet.mat >= materialLossPerAttack)
+            MaterialWallet.mat -= materialLossPerAttack;
         else
-            myMaterial.mat = 0;
+            MaterialWallet.mat = 0;
     }
 
     private void OnTriggerEnter(Collider other)

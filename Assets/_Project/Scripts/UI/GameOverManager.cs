@@ -20,13 +20,13 @@ public class GameOverManager : MonoBehaviour
         gameOverPanel.SetActive(true);
 
         // �� ��ȷ��ȡ��ķ����ű�
-        int scores= myscroe.scroes;
+        int scores= ScoreBoard.scroes;
         gameOverScoreText.text = $"score : {scores}";
     }
 
     public void RestartGame()
     {
-        myscroe.scroes = 0;    // �� ���÷���
+        ScoreBoard.scroes = 0;    // �� ���÷���
         BuffRuntime.Reset();
         SceneManager.LoadScene(0);
     }

@@ -49,7 +49,7 @@ public class WeaponSniperAssault : MonoBehaviour
         if (!CombatUtil.CanFire())
             return;
 
-        if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && myMaterial.mat > 0)
+        if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && MaterialWallet.mat > 0)
             Shoot();
 
         if (time >= CombatUtil.FireInterval(timebetween) * eff)

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class myMaterial : MonoBehaviour
+public class MaterialWallet : MonoBehaviour
 {
     public static decimal mat = 25;
     public Text mattext;

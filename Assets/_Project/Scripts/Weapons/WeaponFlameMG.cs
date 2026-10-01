@@ -44,7 +44,7 @@ public class WeaponFlameMG : MonoBehaviour
         if (!CombatUtil.CanFire())
             return;
 
-        if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && myMaterial.mat > 0)
+        if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && MaterialWallet.mat > 0)
             Shoot();
     }
 
@@ -69,7 +69,7 @@ public class WeaponFlameMG : MonoBehaviour
         {
             end = hit.point;
             CombatUtil.HurtEnemy(hit.collider, damage, hit.point);
-            enh enemy = hit.collider.GetComponent<enh>() ?? hit.collider.GetComponentInParent<enh>();
+            EnemyHealth enemy = hit.collider.GetComponent<EnemyHealth>() ?? hit.collider.GetComponentInParent<EnemyHealth>();
             EnemyBurn.Apply(enemy, burnDps, false);
         }
 

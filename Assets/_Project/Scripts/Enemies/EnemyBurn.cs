@@ -7,12 +7,12 @@ public class EnemyBurn : MonoBehaviour
     public float explodeRadius = 3f;
     public int explodeDamage = 7;
 
-    enh enemy;
+    EnemyHealth enemy;
     ParticleSystem fire;
     float endTime;
     float tick;
 
-    public static void Apply(enh target, float burnDps, bool explodeOnBurnKill, float duration = 3.5f)
+    public static void Apply(EnemyHealth target, float burnDps, bool explodeOnBurnKill, float duration = 3.5f)
     {
         if (target == null || target.isdead)
             return;
@@ -29,7 +29,7 @@ public class EnemyBurn : MonoBehaviour
 
     void Awake()
     {
-        enemy = GetComponent<enh>();
+        enemy = GetComponent<EnemyHealth>();
         tick = 0f;
     }
 

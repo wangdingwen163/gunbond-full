@@ -59,7 +59,7 @@ public class WeaponFlameNade : MonoBehaviour
             return;
         }
 
-        bool hold = Input.GetButton("Fire1") && myMaterial.mat > 0;
+        bool hold = Input.GetButton("Fire1") && MaterialWallet.mat > 0;
         SetJet(hold);
 
         if (hold && time >= CombatUtil.FireInterval(timebetween))
@@ -79,7 +79,7 @@ public class WeaponFlameNade : MonoBehaviour
         time = 0f;
         CombatUtil.SpendAmmo(ammoCost);
 
-        var seen = new HashSet<enh>();
+        var seen = new HashSet<EnemyHealth>();
         Vector3 origin = transform.position;
         Vector3 dir = transform.forward;
         RaycastHit[] hits = Physics.SphereCastAll(origin, CombatUtil.ScaleRadius(jetRadius), dir, range, mask);
@@ -91,9 +91,9 @@ public class WeaponFlameNade : MonoBehaviour
             HitOnce(seen, close[i], close[i].ClosestPoint(origin));
     }
 
-    void HitOnce(HashSet<enh> seen, Collider col, Vector3 point)
+    void HitOnce(HashSet<EnemyHealth> seen, Collider col, Vector3 point)
     {
-        enh enemy = col.GetComponent<enh>() ?? col.GetComponentInParent<enh>();
+        EnemyHealth enemy = col.GetComponent<EnemyHealth>() ?? col.GetComponentInParent<EnemyHealth>();
         if (enemy == null || enemy.isdead || !seen.Add(enemy))
             return;
 
@@ -109,7 +109,7 @@ public class WeaponFlameNade : MonoBehaviour
         Collider[] blast = Physics.OverlapSphere(pos, CombatUtil.ScaleRadius(explodeRadius), mask);
         for (int i = 0; i < blast.Length; i++)
         {
-            enh other = blast[i].GetComponent<enh>() ?? blast[i].GetComponentInParent<enh>();
+            EnemyHealth other = blast[i].GetComponent<EnemyHealth>() ?? blast[i].GetComponentInParent<EnemyHealth>();
             if (other == null || other.isdead)
                 continue;
 

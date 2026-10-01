@@ -92,7 +92,7 @@ public class BuffChoiceUI : MonoBehaviour
         if (OtherMenuOpen())
             return;
 
-        var player = FindObjectOfType<playerh>();
+        var player = FindObjectOfType<PlayerHealth>();
         if (player != null && player.ispd)
             return;
 

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class gunmanager : MonoBehaviour
+public class GunManager : MonoBehaviour
 {
-    public static gunmanager instance;
+    public static GunManager instance;
 
     public MonoBehaviour[] allWeapons;
     public MonoBehaviour currentWeapon;
@@ -44,7 +44,7 @@ public class gunmanager : MonoBehaviour
 
     GameObject Host()
     {
-        var shoot = GetComponentInChildren<myshoot>(true);
+        var shoot = GetComponentInChildren<AssaultRifle>(true);
         if (shoot != null)
             return shoot.gameObject;
         return gameObject;

@@ -64,14 +64,14 @@ public class DropItem : MonoBehaviour
             var p = GameObject.FindGameObjectWithTag("Player");
             if (p != null)
             {
-                var hp = p.GetComponent<playerh>();
+                var hp = p.GetComponent<PlayerHealth>();
                 if (hp != null)
                     hp.Heal(healAmount);
             }
         }
         else
         {
-            myMaterial.mat += 1;
+            MaterialWallet.mat += 1;
             BuffRuntime.AddCollected(1);
         }
         Destroy(gameObject);

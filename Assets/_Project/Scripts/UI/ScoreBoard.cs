@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class myscroe : MonoBehaviour
+public class ScoreBoard : MonoBehaviour
 {
-    public static myscroe instance;   // ★ 新增单例
+    public static ScoreBoard instance;   // ★ 新增单例
     public static int scroes = 0;     // ★ 原本变量保持不变
     public Text scroestext;           // ★ 保持原样
 

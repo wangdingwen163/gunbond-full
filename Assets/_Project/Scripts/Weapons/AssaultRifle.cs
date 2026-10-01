@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class myshoot : MonoBehaviour
+public class AssaultRifle : MonoBehaviour
 {
     public int dam;
     float time = 0f;
@@ -38,7 +38,7 @@ public class myshoot : MonoBehaviour
         if (!CombatUtil.CanFire())
             return;
 
-        if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && myMaterial.mat > 0)
+        if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && MaterialWallet.mat > 0)
             {
             shoot();
           

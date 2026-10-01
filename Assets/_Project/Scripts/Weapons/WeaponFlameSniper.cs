@@ -47,7 +47,7 @@ public class WeaponFlameSniper : MonoBehaviour
         if (!CombatUtil.CanFire())
             return;
 
-        if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && myMaterial.mat > 0)
+        if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && MaterialWallet.mat > 0)
             Shoot();
     }
 
@@ -72,13 +72,13 @@ public class WeaponFlameSniper : MonoBehaviour
         int limit = Mathf.Max(1, pierceCount);
         Vector3 end = aim;
         int pierced = 0;
-        var seen = new HashSet<enh>();
+        var seen = new HashSet<EnemyHealth>();
 
         RaycastHit[] hits = CombatUtil.HitscanAll(origin, dir, dist, mask);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
         for (int i = 0; i < hits.Length; i++)
         {
-            enh enemy = hits[i].collider.GetComponent<enh>() ?? hits[i].collider.GetComponentInParent<enh>();
+            EnemyHealth enemy = hits[i].collider.GetComponent<EnemyHealth>() ?? hits[i].collider.GetComponentInParent<EnemyHealth>();
             if (enemy == null || enemy.isdead || !seen.Add(enemy))
                 continue;
 

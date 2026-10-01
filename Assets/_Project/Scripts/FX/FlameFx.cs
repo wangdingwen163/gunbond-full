@@ -161,7 +161,7 @@ public static class FlameFx
 
     public static void PlayExplosion(Vector3 point)
     {
-        var boom = Object.FindObjectOfType<shootboom>();
+        var boom = Object.FindObjectOfType<GrenadeLauncher>();
         if (boom != null && boom.ExplosionFX != null)
         {
             Vector3 pos = point + Vector3.up * 0.45f;

@@ -7,8 +7,8 @@ public class EnemyMovement : MonoBehaviour
 {
     private GameObject player;
     private NavMeshAgent nav;
-    private enh enemyHealth;
-    private playerh myph;
+    private EnemyHealth enemyHealth;
+    private PlayerHealth myph;
     private float baseSpeed;
     private float cloneUnfrozenSpeed;
     private bool capturedCloneSpeed;
@@ -17,9 +17,9 @@ public class EnemyMovement : MonoBehaviour
     {
         player = GameObject.FindGameObjectWithTag("Player");
         nav = GetComponent<NavMeshAgent>();
-        enemyHealth = GetComponent<enh>();
+        enemyHealth = GetComponent<EnemyHealth>();
         if (player != null)
-            myph = player.GetComponent<playerh>();
+            myph = player.GetComponent<PlayerHealth>();
         if (nav != null)
             baseSpeed = nav.speed;
     }

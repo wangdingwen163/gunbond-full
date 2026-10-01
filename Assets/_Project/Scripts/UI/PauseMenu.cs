@@ -118,7 +118,7 @@ public class PauseMenu : MonoBehaviour
         if (CoverUI.IsShowing || GunSelectUI.IsShowing)
             return false;
 
-        var player = FindObjectOfType<playerh>();
+        var player = FindObjectOfType<PlayerHealth>();
         if (player == null || player.ispd)
             return false;
 
@@ -325,8 +325,8 @@ public class PauseMenu : MonoBehaviour
         GameAudio.Save();
         isOpen = false;
         CoverUI.skipToGunSelect = true;
-        myMaterial.mat = 25;
-        myscroe.scroes = 0;
+        MaterialWallet.mat = 25;
+        ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
         Time.timeScale = 1f;
         SceneManager.LoadScene(0);
@@ -337,8 +337,8 @@ public class PauseMenu : MonoBehaviour
         GameAudio.Save();
         isOpen = false;
         CoverUI.skipToGunSelect = false;
-        myMaterial.mat = 25;
-        myscroe.scroes = 0;
+        MaterialWallet.mat = 25;
+        ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
         Time.timeScale = 1f;
         SceneManager.LoadScene(0);

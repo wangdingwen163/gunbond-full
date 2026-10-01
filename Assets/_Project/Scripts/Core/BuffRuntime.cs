@@ -355,7 +355,7 @@ public static class BuffRuntime
         if (Lifesteals.Count == 0)
             return;
 
-        playerh p = FindPlayer();
+        PlayerHealth p = FindPlayer();
         if (p == null || p.ispd)
             return;
 
@@ -402,9 +402,9 @@ public static class BuffRuntime
         }
     }
 
-    static playerh FindPlayer()
+    static PlayerHealth FindPlayer()
     {
-        return UnityEngine.Object.FindObjectOfType<playerh>();
+        return UnityEngine.Object.FindObjectOfType<PlayerHealth>();
     }
 
     static void Shuffle<T>(T[] arr)

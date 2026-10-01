@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class myshootPierce : MonoBehaviour
+public class SniperRifle : MonoBehaviour
 {
     public int dam = 10;
     float time = 0f;
@@ -65,7 +65,7 @@ public class myshootPierce : MonoBehaviour
         if (!CombatUtil.CanFire())
             return;
 
-        if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && myMaterial.mat > 0)
+        if (Input.GetButton("Fire1") && time >= CombatUtil.FireInterval(timebetween) && MaterialWallet.mat > 0)
             Shoot();
     }
 

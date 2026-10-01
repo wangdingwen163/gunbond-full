@@ -105,11 +105,11 @@ public class FlameTrail : MonoBehaviour
         RaycastHit[] hits = Physics.SphereCastAll(a, CombatUtil.ScaleRadius(0.7f), dir, dist, mask);
         System.Array.Sort(hits, (x, y) => x.distance.CompareTo(y.distance));
 
-        var seen = new HashSet<enh>();
+        var seen = new HashSet<EnemyHealth>();
         int n = 0;
         for (int i = 0; i < hits.Length; i++)
         {
-            enh enemy = hits[i].collider.GetComponent<enh>() ?? hits[i].collider.GetComponentInParent<enh>();
+            EnemyHealth enemy = hits[i].collider.GetComponent<EnemyHealth>() ?? hits[i].collider.GetComponentInParent<EnemyHealth>();
             if (enemy == null || enemy.isdead || !seen.Add(enemy))
                 continue;
             EnemyBurn.Apply(enemy, dps, false, 1.25f);

@@ -61,16 +61,16 @@ public class UpgradeManager : MonoBehaviour
         switch (id)
         {
             case 0:
-                gunmanager.instance?.Equip<shootboom>();
+                GunManager.instance?.Equip<GrenadeLauncher>();
                 break;
             case 1:
-                gunmanager.instance?.Equip<myshootPierce>();
+                GunManager.instance?.Equip<SniperRifle>();
                 break;
             case 2:
-                gunmanager.instance?.Equip<myshoot>();
+                GunManager.instance?.Equip<AssaultRifle>();
                 break;
             case 3:
-                gunmanager.instance?.EquipNamed("WeaponFlamethrower");
+                GunManager.instance?.EquipNamed("WeaponFlamethrower");
                 break;
         }
 
@@ -81,7 +81,7 @@ public class UpgradeManager : MonoBehaviour
 
     void ShowSecondSelect()
     {
-        myMaterial.mat = material - 35;
+        MaterialWallet.mat = material - 35;
         Time.timeScale = 0f;
         if (secondSelectPanel != null)
             secondSelectPanel.SetActive(false);
@@ -91,7 +91,7 @@ public class UpgradeManager : MonoBehaviour
 
     public void SecondSelect(string upgradeID)
     {
-        gunmanager.instance?.EquipCombo(upgradeID);
+        GunManager.instance?.EquipCombo(upgradeID);
         if (secondSelectPanel != null)
             secondSelectPanel.SetActive(false);
         Time.timeScale = 1f;

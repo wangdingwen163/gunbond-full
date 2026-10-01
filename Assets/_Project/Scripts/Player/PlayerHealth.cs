@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class playerh : MonoBehaviour
+public class PlayerHealth : MonoBehaviour
 {
     public AudioClip playeraudioClip;
     private AudioSource playaudio;
@@ -18,9 +18,9 @@ public class playerh : MonoBehaviour
     private PlayerMovement playerMovement;
     private float lastHurtTime = -999f;
     private float regenAccumulator;
-    private myshoot myshoot;
-    private shootboom shootboom;
-    private myshootPierce myshootPierce;
+    private AssaultRifle AssaultRifle;
+    private GrenadeLauncher GrenadeLauncher;
+    private SniperRifle SniperRifle;
     private WeaponSniperNade gun;
     private WeaponSniperAssault Gun;
     private WeaponAssaultNade GetGun;
@@ -37,12 +37,12 @@ public class playerh : MonoBehaviour
         playaudio = GetComponent<AudioSource>();
         animator = GetComponent<Animator>();
         playerMovement = GetComponent<PlayerMovement>();
-        myshoot = GetComponentInChildren<myshoot>();
+        AssaultRifle = GetComponentInChildren<AssaultRifle>();
         gun = GetComponentInChildren<WeaponSniperNade>();
         GetGun = GetComponentInChildren<WeaponAssaultNade>();
         Gun = GetComponentInChildren<WeaponSniperAssault>();
-        myshootPierce = GetComponentInChildren<myshootPierce>();
-        shootboom = GetComponentInChildren<shootboom>();
+        SniperRifle = GetComponentInChildren<SniperRifle>();
+        GrenadeLauncher = GetComponentInChildren<GrenadeLauncher>();
 
         fullMax = starthealth;
         maxHealth = starthealth;
@@ -237,8 +237,8 @@ public class playerh : MonoBehaviour
         DisablePlayerComponents();
 
         GameOverManager.instance?.ShowGameOver();
-        myMaterial.mat = 25;
-        myscroe.scroes = 0;
+        MaterialWallet.mat = 25;
+        ScoreBoard.scroes = 0;
         if (BuffChoiceUI.instance != null)
             BuffChoiceUI.instance.HideImmediate();
         BuffRuntime.Reset();
@@ -250,7 +250,7 @@ public class playerh : MonoBehaviour
     private void DisablePlayerComponents()
     {
         if (playerMovement != null) playerMovement.enabled = false;
-        gunmanager.instance?.DisableAll();
+        GunManager.instance?.DisableAll();
     }
 
     IEnumerator RestartAfterDelay(float delay)

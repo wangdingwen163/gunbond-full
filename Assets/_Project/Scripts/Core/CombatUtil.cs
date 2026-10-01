@@ -23,9 +23,9 @@ public static class CombatUtil
 
     public static void SpendAmmo(decimal baseCost)
     {
-        myMaterial.mat -= AmmoCost(baseCost);
-        if (myMaterial.mat < 0)
-            myMaterial.mat = 0;
+        MaterialWallet.mat -= AmmoCost(baseCost);
+        if (MaterialWallet.mat < 0)
+            MaterialWallet.mat = 0;
     }
 
     static float damageCarry;
@@ -81,9 +81,9 @@ public static class CombatUtil
         if (col == null)
             return false;
 
-        enh enemy = col.GetComponent<enh>();
+        EnemyHealth enemy = col.GetComponent<EnemyHealth>();
         if (enemy == null)
-            enemy = col.GetComponentInParent<enh>();
+            enemy = col.GetComponentInParent<EnemyHealth>();
         if (enemy == null || enemy.isdead)
             return false;
 
@@ -96,9 +96,9 @@ public static class CombatUtil
         if (col == null)
             return false;
 
-        enh enemy = col.GetComponent<enh>();
+        EnemyHealth enemy = col.GetComponent<EnemyHealth>();
         if (enemy == null)
-            enemy = col.GetComponentInParent<enh>();
+            enemy = col.GetComponentInParent<EnemyHealth>();
         if (enemy == null || enemy.isdead)
             return false;
 
