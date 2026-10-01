@@ -10796,7 +10796,7 @@ MonoBehaviour:
   dam: 10
   timebetween: 1
   lightDuration: 0.3
-  crosshair: {fileID: 6546493311795053121, guid: 62ee2ba7694c3d7428ea53366ba74f50, type: 3}
+  crosshair: {fileID: 0}
   crosshairHeight: 0.2
 --- !u!114 &1893149005
 MonoBehaviour:
@@ -10833,7 +10833,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   dam: 15
   timebetween: 0.8
-  crosshair: {fileID: 6546493311795053121, guid: 62ee2ba7694c3d7428ea53366ba74f50, type: 3}
+  crosshair: {fileID: 0}
   crosshairHeight: 0.2
 --- !u!114 &1893149008
 MonoBehaviour:
@@ -10867,7 +10867,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   timebetween: 2
-  crosshair: {fileID: 6546493311795053121, guid: 62ee2ba7694c3d7428ea53366ba74f50, type: 3}
+  crosshair: {fileID: 0}
   crosshairHeight: 0.1
   explosionPrefab: {fileID: 1137210093971800029, guid: 48a2338d5210ccd4b8c42030f6e0356e, type: 3}
   explosionRadius: 4
