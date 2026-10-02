@@ -37,6 +37,7 @@ public class MaterialWallet : MonoBehaviour
         BuffChoiceUI.EnsureExists();
         GunSelectUI.EnsureExists();
         EnemyHealthBarUI.EnsureExists();   // 【P2-A2】敌人头顶血条
+        DamageNumberUI.EnsureExists();     // 【P2-A2-③】受击伤害数字
     }
 
     void Update()

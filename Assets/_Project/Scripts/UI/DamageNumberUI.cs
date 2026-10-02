@@ -1,0 +1,211 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// 【P2-A2-③ · 2026-10-02】受击伤害数字。
+///
+/// 目的（接着 A2-①② 的两条通道）：
+///   * 让「伤害」类强化可感知 —— 敌人伤害变高时，玩家自己掉血更狠
+///   * 让「首击减伤」可感知 —— 第一次打只掉一点点数字，一眼看出
+///   * 让 A3b 的「冰冻易伤」可感知 —— 冻结中的敌人用青色数字区分
+///   * 顺带白送打击感（这是最便宜的"打击感"来源）
+///
+/// 做法：一个 Screen-Space Overlay Canvas（sortingOrder = -4，压在血条 -5 之上、主 HUD 之下）
+///   + Text 池。每次受击把世界坐标投影到屏幕，飘字上升 + 淡出。
+/// 字体走工程自带的 CjkFont.Get()（随包分发的 Noto Sans SC，不依赖系统字体）。
+/// </summary>
+public class DamageNumberUI : MonoBehaviour
+{
+    public static DamageNumberUI instance;
+
+    [Header("外观")]
+    public float fontSize = 26f;
+    public Color normalColor = new Color(1f, 0.92f, 0.55f, 1f);        // 普通：暖黄
+    public Color vulnerableColor = new Color(0.55f, 0.88f, 1f, 1f);    // 易伤（冰冻中）：青
+    public Vector2 riseDistance = new Vector2(0f, 58f);
+    public float lifetime = 0.75f;
+    [Tooltip("同一时刻多个数字之间的横向随机抖动（像素），避免叠在一起")]
+    public float spreadPx = 14f;
+
+    [Header("行为")]
+    public int maxNumbers = 96;
+    public bool showNumbers = true;
+
+    Canvas canvas;
+    Camera cam;
+    Font font;
+
+    class Num
+    {
+        public GameObject go;
+        public RectTransform rt;
+        public Text text;
+        public float bornAt;
+        public Vector2 startPos;
+        public Vector2 rise;
+    }
+
+    readonly List<Num> pool = new List<Num>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void DomainReset()
+    {
+        instance = null;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void AutoBoot()
+    {
+        EnsureExists();
+    }
+
+    public static void EnsureExists()
+    {
+        if (instance != null)
+            return;
+        var go = new GameObject("DamageNumberUI");
+        DontDestroyOnLoad(go);
+        instance = go.AddComponent<DamageNumberUI>();
+    }
+
+    void Awake()
+    {
+        if (instance != null && instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        instance = this;
+        font = CjkFont.Get();
+        BuildCanvas();
+    }
+
+    void BuildCanvas()
+    {
+        var cgo = new GameObject("DamageCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        cgo.transform.SetParent(transform, false);
+
+        canvas = cgo.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = -4;    // 血条是 -5，主 HUD 默认 0
+
+        var scaler = cgo.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+    }
+
+    Num Create()
+    {
+        var n = new Num();
+        n.go = new GameObject("Dmg" + pool.Count, typeof(RectTransform), typeof(Text), typeof(Outline));
+        n.go.transform.SetParent(canvas.transform, false);
+
+        n.rt = n.go.GetComponent<RectTransform>();
+        n.rt.anchorMin = Vector2.zero;
+        n.rt.anchorMax = Vector2.zero;
+        n.rt.pivot = new Vector2(0.5f, 0.5f);
+        n.rt.sizeDelta = new Vector2(160f, 44f);
+
+        n.text = n.go.GetComponent<Text>();
+        n.text.font = font;
+        n.text.fontSize = Mathf.RoundToInt(fontSize);
+        n.text.fontStyle = FontStyle.Bold;
+        n.text.alignment = TextAnchor.MiddleCenter;
+        n.text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        n.text.verticalOverflow = VerticalWrapMode.Overflow;
+        n.text.raycastTarget = false;
+
+        var outline = n.go.GetComponent<Outline>();
+        outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+        outline.effectDistance = new Vector2(1.6f, -1.6f);
+
+        n.go.SetActive(false);
+        pool.Add(n);
+        return n;
+    }
+
+    Num GetFree()
+    {
+        for (int i = 0; i < pool.Count; i++)
+        {
+            if (pool[i].go != null && !pool[i].go.activeSelf)
+                return pool[i];
+        }
+        if (pool.Count < maxNumbers)
+            return Create();
+
+        // 池满了：抢最老的那个
+        int oldest = 0;
+        float best = float.MaxValue;
+        for (int i = 0; i < pool.Count; i++)
+        {
+            if (pool[i].bornAt < best)
+            {
+                best = pool[i].bornAt;
+                oldest = i;
+            }
+        }
+        return pool[oldest];
+    }
+
+    /// <summary>在世界坐标 worldPos 处弹一个伤害数字。vulnerable = 是否吃到「冰冻易伤」。</summary>
+    public void Show(Vector3 worldPos, int amount, bool vulnerable)
+    {
+        if (!showNumbers || canvas == null)
+            return;
+        if (cam == null)
+            cam = Camera.main;
+        if (cam == null)
+            return;
+
+        Vector3 sp = cam.WorldToScreenPoint(worldPos);
+        if (sp.z <= 0f)      // 在相机身后
+            return;
+
+        Num n = GetFree();
+        if (!n.go.activeSelf)
+            n.go.SetActive(true);
+
+        n.text.text = amount.ToString();
+        Color c = vulnerable ? vulnerableColor : normalColor;
+        c.a = 1f;
+        n.text.color = c;
+
+        n.startPos = new Vector2(sp.x + Random.Range(-spreadPx, spreadPx), sp.y);
+        n.rise = riseDistance;
+        n.rt.position = new Vector3(n.startPos.x, n.startPos.y, 0f);
+        n.bornAt = Time.unscaledTime;
+    }
+
+    void LateUpdate()
+    {
+        if (canvas == null)
+            return;
+
+        float now = Time.unscaledTime;
+        float life = Mathf.Max(0.05f, lifetime);
+
+        for (int i = 0; i < pool.Count; i++)
+        {
+            Num n = pool[i];
+            if (n.go == null || !n.go.activeSelf)
+                continue;
+
+            float t = (now - n.bornAt) / life;
+            if (t >= 1f)
+            {
+                n.go.SetActive(false);
+                continue;
+            }
+
+            float e = 1f - (1f - t) * (1f - t);   // ease-out
+            n.rt.position = new Vector3(n.startPos.x + n.rise.x * e, n.startPos.y + n.rise.y * e, 0f);
+
+            Color c = n.text.color;
+            c.a = 1f - t;
+            n.text.color = c;
+        }
+    }
+}

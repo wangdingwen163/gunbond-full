@@ -304,11 +304,19 @@ public class EnemyHealth : MonoBehaviour
         // 原冰冻只有减速，而小怪 2~3 枪就死 -> 减速窗口根本用不上，等于废卡。
         // 加易伤后，冰冻立刻对**所有**敌人有价值（可控的增伤 debuff）。
         // 注：本帧刚刚触发冻结的那一下**不**吃加成（frozen 在下面才置位）。
+        bool vulnerableHit = false;
         if (frozen && frozenVulnerability > 0f)
+        {
             amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f + frozenVulnerability)));
+            vulnerableHit = true;
+        }
 
         if (BuffRuntime.Player.freezeSlow > 0.001f)
             ApplyFrozen();
+
+        // 【P2-A2-③ · 2026-10-02】受击伤害数字：
+        // 让「伤害强化 / 首击减伤 / 冰冻易伤」都能被看见（之前只存在于面板文字里）
+        DamageNumberUI.instance?.Show(hitpoint, amount, vulnerableHit);
 
         starth -= amount;
         if (starth <= 0)
