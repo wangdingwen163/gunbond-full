@@ -13,6 +13,15 @@ public class EnemyHealth : MonoBehaviour
     public EnemyKind kind = EnemyKind.Bunny;
     public bool isClone;
     public bool frozen;
+
+    [Header("Frozen / 冰冻（P2-A3 2026-10-02）")]
+    [Tooltip("冰冻持续时长上限（秒）。原实现是永久的，已修。")]
+    public float frozenDuration = 3f;
+    private float frozenUntil;
+    private Renderer[] frozenRends;
+    private MaterialPropertyBlock frozenMpb;
+    private bool frozenVisualOn;
+
     private bool firstHitDone;
     private float splitTimer;
     private float splitDelay = -1f;
@@ -76,6 +85,55 @@ public class EnemyHealth : MonoBehaviour
         }
 
         TickSplit();
+        TickFrozen();
+    }
+
+    /// <summary>
+    /// 【P2-A3 · 2026-10-02】冰冻改为「有时长上限」。
+    /// 原实现：`if (freezeSlow > 0.001f) frozen = true;` —— 全文没有任何置回 false，
+    /// 一旦被打中就永久减速（最高 −80%）且玩家看不出来。
+    /// </summary>
+    void TickFrozen()
+    {
+        if (!frozen)
+            return;
+        if (Time.time >= frozenUntil)
+        {
+            frozen = false;
+            SetFrozenVisual(false);
+        }
+    }
+
+    void ApplyFrozen()
+    {
+        frozen = true;
+        frozenUntil = Time.time + Mathf.Max(0.5f, frozenDuration);
+        SetFrozenVisual(true);
+    }
+
+    /// <summary>冰冻可视：给所有渲染器加蓝色调。用 MaterialPropertyBlock，不改共享材质。</summary>
+    void SetFrozenVisual(bool on)
+    {
+        if (frozenVisualOn == on)
+            return;
+        frozenVisualOn = on;
+
+        if (frozenRends == null)
+            frozenRends = GetComponentsInChildren<Renderer>(true);
+        if (frozenMpb == null)
+            frozenMpb = new MaterialPropertyBlock();
+
+        Color c = on ? new Color(0.45f, 0.78f, 1f, 1f) : Color.white;
+        for (int i = 0; i < frozenRends.Length; i++)
+        {
+            Renderer r = frozenRends[i];
+            if (r == null)
+                continue;
+            r.GetPropertyBlock(frozenMpb);
+            frozenMpb.SetColor("_Color", c);      // Standard
+            frozenMpb.SetColor("_BaseColor", c);  // URP/Lit
+            r.SetPropertyBlock(frozenMpb);
+        }
     }
 
     void TickSplit()
@@ -160,7 +218,7 @@ public class EnemyHealth : MonoBehaviour
         }
 
         if (BuffRuntime.Player.freezeSlow > 0.001f)
-            frozen = true;
+            ApplyFrozen();
 
         starth -= amount;
         if (starth <= 0)
