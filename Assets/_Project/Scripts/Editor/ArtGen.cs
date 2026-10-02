@@ -443,53 +443,86 @@ public static class ArtGen
         // 脸部浅色地盘（内收，不做凸块）
         Sphere(mb, new Vector3(0, z + 0.02f, -r * 0.22f), r * 0.78f, C_BEAN_FACE, 0f,
                new Vector3(0.84f, 0.5f, 0.88f), 14, 10);
-        // 眼睛
+        // ---------- 🾠 眼睛（R2：放大，1:1 下要看得见）----------
         if (p.eyes == 1)
         {
-            Sphere(mb, new Vector3(0, z + 0.06f, -r * 0.86f), r * 0.52f, C_EYE_WHITE, 0.75f, null, 16, 12);
-            Sphere(mb, new Vector3(0, z + 0.06f, -r * 1.02f), r * 0.30f, C_EYE_DARK, 0f, null, 14, 10);
-            Sphere(mb, new Vector3(-r * 0.10f, z + 0.15f, -r * 1.10f), r * 0.10f, Color.white, 1f, null, 8, 6);
+            Sphere(mb, new Vector3(0, z + 0.07f, -r * 0.84f), r * 0.62f, C_EYE_WHITE, 0.75f, null, 16, 12);
+            Sphere(mb, new Vector3(0, z + 0.06f, -r * 1.04f), r * 0.37f, C_EYE_DARK, 0f, null, 14, 10);
+            Sphere(mb, new Vector3(-r * 0.13f, z + 0.17f, -r * 1.14f), r * 0.13f, Color.white, 1f, null, 8, 6);
         }
         else
         {
             for (int s = -1; s <= 1; s += 2)
             {
-                Sphere(mb, new Vector3(r * 0.46f * s, z + 0.06f, -r * 0.74f), r * 0.46f, C_EYE_WHITE, 0.75f, null, 14, 10);
-                Sphere(mb, new Vector3(r * 0.46f * s, z + 0.05f, -r * 0.92f), r * 0.26f, C_EYE_DARK, 0f, null, 12, 9);
-                Sphere(mb, new Vector3(r * 0.46f * s - r * 0.10f, z + 0.14f, -r * 0.99f), r * 0.09f, Color.white, 1f, null, 8, 6);
+                Sphere(mb, new Vector3(r * 0.50f * s, z + 0.07f, -r * 0.72f), r * 0.55f, C_EYE_WHITE, 0.75f, null, 14, 10);
+                Sphere(mb, new Vector3(r * 0.50f * s, z + 0.06f, -r * 0.94f), r * 0.33f, C_EYE_DARK, 0f, null, 12, 9);
+                Sphere(mb, new Vector3(r * 0.50f * s - r * 0.12f, z + 0.16f, -r * 1.02f), r * 0.12f, Color.white, 1f, null, 8, 6);
             }
         }
-        // 头顶装饰
+        // ---------- 📢 头顶 / 专属剪影件（R2：三种完全不同的轮廓语言）----------
+        float bh = r * p.squash;   // 身体半高
         switch (p.horns)
         {
-            case 1: // 单尖刺
-                Cone(mb, new Vector3(0, z + r * p.squash * 0.92f, 0), r * 0.30f, r * 0.85f, p.stripe, p.hornGlow);
-                break;
-            case 2: // 双角
+            case 1: // 甲·跳豆：头顶单尖刺 + 左右横向长刺 + 后刺
+                Cone(mb, new Vector3(0, z + bh * 0.95f, 0), r * 0.26f, r * 0.72f, p.stripe, p.hornGlow);
                 for (int s = -1; s <= 1; s += 2)
-                    Cone(mb, new Vector3(r * 0.42f * s, z + r * p.squash * 0.80f, 0), r * 0.22f, r * 0.62f,
-                         C_ROCK, p.hornGlow, new Vector3(0, 0, -20f * s));
+                    Cone(mb, new Vector3(r * 1.30f * s, z + r * 0.10f, 0f), r * 0.23f, r * 0.98f, p.stripe, p.hornGlow,
+                         new Vector3(0f, 0f, -90f * s));
+                Cone(mb, new Vector3(0f, z + r * 0.12f, r * 1.22f), r * 0.20f, r * 0.80f, p.stripe, p.hornGlow,
+                     new Vector3(90f, 0f, 0f));
                 break;
-            case 3: // 发光触角
-                Cyl(mb, new Vector3(0, z + r * 0.92f + 0.14f, 0), r * 0.10f, 0.28f, p.stripe, p.hornGlow);
-                Sphere(mb, new Vector3(0, z + r * 0.92f + 0.31f, 0), r * 0.20f, p.stripe, 1.0f, null, 14, 10);
+            case 2: // 乙·胖墩：两只外倾角 + 左右方形护甲板
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Cone(mb, new Vector3(r * 0.46f * s, z + bh * 0.84f, 0f), r * 0.25f, r * 0.66f, C_ROCK, p.hornGlow,
+                         new Vector3(0f, 0f, -22f * s));
+                    Box(mb, new Vector3(r * 1.12f * s, z - r * 0.08f, 0f),
+                        new Vector3(r * 0.30f, r * 0.98f, r * 1.20f), C_ROCK, 0f,
+                        new Vector3(0f, 0f, 13f * s));
+                }
+                break;
+            case 3: // 丙·喷吐者：发光触角
+                Cyl(mb, new Vector3(0, z + bh * 0.95f + 0.14f, 0), r * 0.10f, 0.28f, p.stripe, p.hornGlow);
+                Sphere(mb, new Vector3(0, z + bh * 0.95f + 0.31f, 0), r * 0.21f, p.stripe, 1.0f, null, 14, 10);
                 break;
         }
-        // 腿 / 悬浮
+        // ---------- 🦵 支撑结构（R2：三种完全不同的「底座」）----------
         if (p.legs == 1)
         {
-            Cyl(mb, new Vector3(0, z * 0.45f, 0), r * 0.20f, z * 0.9f, p.bodyB, 0f, Vector3.zero, 12);
-            Sphere(mb, new Vector3(0, 0.045f, 0), r * 0.30f, p.bodyB, 0f, new Vector3(1f, 0.6f, 1f), 12, 8);
+            // 甲·弹簧腿：带膝盖折角，两段式
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Vector3 hip = new Vector3(r * 0.50f * s, z - bh * 0.50f, 0.02f);
+                Vector3 knee = new Vector3(r * 0.86f * s, z * 0.52f, 0.12f);
+                Vector3 foot = new Vector3(r * 0.74f * s, 0.035f, -0.04f);
+                Seg(mb, hip, knee, r * 0.14f, p.bodyB, 0f, 10);
+                Seg(mb, knee, foot, r * 0.11f, p.bodyB, 0f, 10);
+                Sphere(mb, foot, r * 0.16f, p.bodyB, 0f, new Vector3(1f, 0.7f, 1.2f), 10, 8);
+            }
         }
         else if (p.legs == 2)
         {
+            // 乙·粗短腿：柱状 + 扁脚
             for (int s = -1; s <= 1; s += 2)
-                Cyl(mb, new Vector3(r * 0.42f * s, z * 0.40f, 0), r * 0.16f, z * 0.8f, p.bodyB, 0f, Vector3.zero, 12);
+            {
+                Vector3 hip = new Vector3(r * 0.54f * s, z - bh * 0.42f, 0f);
+                Vector3 foot = new Vector3(r * 0.62f * s, 0.045f, 0f);
+                Seg(mb, hip, foot, r * 0.21f, p.bodyB, 0f, 10);
+                Sphere(mb, foot, r * 0.23f, p.bodyB, 0f, new Vector3(1f, 0.62f, 1.15f), 10, 8);
+            }
         }
         else
         {
-            // 悬浮：底下一圈发光环
-            Cyl(mb, new Vector3(0, z - r * p.squash * 0.92f, 0), r * 0.42f, 0.05f, p.stripe, 0.9f);
+            // 丙·悬浮：三根垂到地面的长触须（俯角下的「竖线」语言，很独特）
+            for (int k = 0; k < 3; k++)
+            {
+                float a = (k * 120f + 30f) * Mathf.Deg2Rad;
+                Vector3 top = new Vector3(Mathf.Cos(a) * r * 0.60f, z - bh * 0.70f, Mathf.Sin(a) * r * 0.60f);
+                Vector3 bot = new Vector3(Mathf.Cos(a) * r * 1.30f, 0.02f, Mathf.Sin(a) * r * 1.30f);
+                Seg(mb, top, bot, r * 0.075f, p.bodyB, 0f, 8);
+                Sphere(mb, bot, r * 0.11f, p.stripe, 0.85f, null, 10, 8);
+            }
+            Cyl(mb, new Vector3(0, z - bh * 0.92f, 0), r * 0.46f, 0.05f, p.stripe, 0.9f);
         }
         return mb.ToMesh(p.name);
     }
@@ -1038,10 +1071,46 @@ public static class ArtGen
         Debug.Log("[ArtGen] T1 出图完成");
     }
 
+    // ============================================================ R2 · 敌人三骨架对比
+    static readonly string[] ENEMY_MESH = { "GUNBOND_Bean_Dash", "GUNBOND_Bean_Tank", "GUNBOND_Bean_Spitter" };
+    static readonly string[] ENEMY_MAT  = { "M_Bean_Dash", "M_Bean_Tank", "M_Bean_Spitter" };
+
+    [MenuItem("GUNBOND/⑪ 敌人三骨架对比 (R2)")]
+    public static void RenderEnemiesR2()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        SetupPreviewEnv();
+        const string G = GenDir;
+
+        // 区 A（z=0）：纯色地面 → 特写
+        Spawn(G + "/Meshes/GUNBOND_Ground_Plain.asset", G + "/Materials/M_Ground.mat", Vector3.zero, 1f, 0f);
+        var rsA = new List<Renderer>();
+        for (int i = 0; i < 3; i++)
+            rsA.Add(Spawn(G + "/Meshes/" + ENEMY_MESH[i] + ".asset", G + "/Materials/" + ENEMY_MAT[i] + ".mat",
+                          new Vector3((i - 1) * 2.6f, 0f, 0f), 1.0f, 0f).GetComponent<Renderer>());
+        var camA = MakeCam("CamR2A", new Vector3(0f, 5f, -8.66f), 3.4f);
+        Snap(camA, "R2_A_closeup.png", 1920, 1080);
+        SnapFlat(rsA, camA, "R2_A_closeup_sil.png", 1920, 1080);
+
+        // 区 B（z=60）：真实地面 → 真机尺度 1:1
+        const float zB = 60f;
+        Spawn(G + "/Meshes/GUNBOND_Ground.asset", G + "/Materials/M_Ground.mat", new Vector3(0f, 0f, zB), 1f, 0f);
+        var rsB = new List<Renderer>();
+        for (int i = 0; i < 3; i++)
+            rsB.Add(Spawn(G + "/Meshes/" + ENEMY_MESH[i] + ".asset", G + "/Materials/" + ENEMY_MAT[i] + ".mat",
+                          new Vector3((i - 1) * 3.2f, 0f, zB), 1.0f, 0f).GetComponent<Renderer>());
+        var camB = MakeCam("CamR2B", new Vector3(0f, 15f, zB - 25.98f), 6.75f);
+        Snap(camB, "R2_B_ingame.png", 1280, 720);
+        SnapFlat(rsB, camB, "R2_B_ingame_sil.png", 1280, 720);
+
+        Debug.Log("[ArtGen] R2 出图完成");
+    }
+
     // ============================================================ CLI 入口
     public static void GenerateCLI() { GenerateAll(); }
     public static void PreviewCLI() { GenerateAll(); RenderPreviews(); }
     public static void HeroR1CLI() { GenerateAll(); RenderHeroR1(); }
     public static void T1CLI() { GenerateAll(); RenderT1(); }
     public static void T2CLI() { GenerateAll(); RenderT2(); }
+    public static void R2CLI() { GenerateAll(); RenderEnemiesR2(); }
 }
