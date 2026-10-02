@@ -14,7 +14,6 @@ Material:
   m_ValidKeywords:
   - _EMISSION
   - _NORMALMAP
-  - _SPECGLOSSMAP
   m_InvalidKeywords:
   - _LIGHTMAPPING_DYNAMIC_LIGHTMAPS
   - _LIGHTMAPPING_REALTIME
