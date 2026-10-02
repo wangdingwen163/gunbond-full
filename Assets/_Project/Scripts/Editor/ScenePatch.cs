@@ -158,6 +158,24 @@ public static class ScenePatch
         Debug.Log("[ScenePatch] 试调出图完成");
     }
 
+    // 快速构建一个 Mono 版，用于真机验证后处理到底有没有生效
+    [MenuItem("GUNBOND/⑩ 快速构建（Mono）")]
+    public static void BuildMonoCLI()
+    {
+        string dir = "E:/GUNBOND_Builds/_check";
+        Directory.CreateDirectory(dir);
+        var opts = new UnityEditor.BuildPlayerOptions
+        {
+            scenes = new[] { ScenePath },
+            locationPathName = dir + "/GUNBOND_check.exe",
+            target = BuildTarget.StandaloneWindows64,
+            options = UnityEditor.BuildOptions.None,
+        };
+        var rep = UnityEditor.BuildPipeline.BuildPlayer(opts);
+        Debug.Log("[Build] 结果=" + rep.summary.result + " 大小=" + rep.summary.totalSize
+                  + " 耗时=" + rep.summary.totalTime.TotalSeconds.ToString("F1") + "s");
+    }
+
     static void Shoot(Camera cam, string file, int w, int h)
     {
         // ⚠️ 必须用 ARGB32（sRGB）。工程是 Linear 色彩空间：

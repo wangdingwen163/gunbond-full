@@ -25,7 +25,23 @@ public class PostFxCamera : MonoBehaviour
     [Range(0f, 1f)] public float shadowDesat = 0.50f;
     [Range(0f, 1f)] public float shadowDarken = 0.10f;
 
+    [Header("调试")]
+    [Tooltip("运行时按快捷键切换后处理开/关（默认 F9）")]
+    public bool hotkeyEnabled = true;
+    public KeyCode hotkey = KeyCode.F9;
+    [Tooltip("取消勾选 = 效果关闭（等价于原样）")]
+    public bool effectOn = true;
+
     Material mat;
+
+    void Update()
+    {
+        if (hotkeyEnabled && Input.GetKeyDown(hotkey))
+        {
+            effectOn = !effectOn;
+            Debug.Log("[PostFx] 后处理 " + (effectOn ? "开" : "关") + "（按 " + hotkey + " 切换）");
+        }
+    }
 
     static readonly int ID_Tex = Shader.PropertyToID("_MainTex");
     static readonly int ID_Bloom = Shader.PropertyToID("_BloomTex");
@@ -37,6 +53,7 @@ public class PostFxCamera : MonoBehaviour
 
     void OnRenderImage(RenderTexture src, RenderTexture dst)
     {
+        if (!effectOn) { Graphics.Blit(src, dst); return; }
         if (mat == null)
         {
             var sh = Shader.Find("GUNBOND/PostFx");
