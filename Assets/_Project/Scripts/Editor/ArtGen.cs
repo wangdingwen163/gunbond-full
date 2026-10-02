@@ -283,9 +283,9 @@ public static class ArtGen
         outline = 0.042f, eyeStyle = 1,
     };
 
-    // 枪相对角色的固定摆位（偏航 -58° + 抬平 16°，抬到胸/肩高）
-    const float GX = 0.34f;
-    static Matrix4x4 GunXf() => Matrix4x4.TRS(new Vector3(GX, 0.66f, -0.12f),
+    // 枪相对角色的固定摆位（R3 补修：整体前移到身体前方，彻底消除枪托与躯干穿模）
+    const float GX = 0.36f;
+    static Matrix4x4 GunXf() => Matrix4x4.TRS(new Vector3(GX, 0.70f, -0.38f),
                                               Quaternion.Euler(16f, -58f, 0f), Vector3.one);
 
     // 枪口位置（角色局部坐标）—— 用于放枪口火光
@@ -319,15 +319,15 @@ public static class ArtGen
     // ---- 身体（腿/躯干/头/睡帽/五官/手臂；不含枪）----
     static void AddBodyMB(MB mb, HeroParams p)
     {
-        // ① 腿：两根短柱（概念图里就是「两根短短粗粗的小柱子」）
+        // ① 腿：两根短柱（R3 补修：加长 + 外移，1:1 下要读得出是“腿”而不是“底座”）
         for (int s = -1; s <= 1; s += 2)
-            Cyl(mb, new Vector3(0.130f * s, 0.145f, 0f), 0.082f, 0.290f, p.body2, 0f, Vector3.zero, 12);
-        // ② 躯干：蛋形（比头略大）
-        Sphere(mb, new Vector3(0f, 0.565f, 0f), 0.285f, p.body, 0f, new Vector3(1f, 1.06f, 0.95f));
+            Cyl(mb, new Vector3(0.165f * s, 0.168f, 0f), 0.078f, 0.336f, p.body2, 0f, Vector3.zero, 12);
+        // ② 躯干：蛋形（抬高 0.04 → 露出更多腿）
+        Sphere(mb, new Vector3(0f, 0.605f, 0f), 0.285f, p.body, 0f, new Vector3(1f, 1.06f, 0.95f));
         // ③ 头：圆球，坐在躯干上
-        Sphere(mb, new Vector3(0f, 1.085f, 0f), 0.235f, p.body, 0f, new Vector3(1f, 1.02f, 1f));
-        // ④ 睡帽：帽檐抬到 1.190，只盖住头顶约 30%，让头露出来
-        const float hatBase = 1.190f;
+        Sphere(mb, new Vector3(0f, 1.125f, 0f), 0.235f, p.body, 0f, new Vector3(1f, 1.02f, 1f));
+        // ④ 睡帽：帽檐只盖头顶约 30%，让头露出来
+        const float hatBase = 1.230f;
         var hatRot = Quaternion.Euler(p.hatTilt, 0f, 0f);
         Vector3 hatC = new Vector3(0f, hatBase + p.hatH * 0.5f, 0f);
         Cone(mb, hatC, p.hatR, p.hatH, p.hat, 0f, new Vector3(p.hatTilt, 0f, 0f));
@@ -337,28 +337,28 @@ public static class ArtGen
         Vector3 pom = tip + new Vector3(-p.pomLen * 0.80f, -p.pomLen * 0.30f, p.pomLen * 0.52f);
         Seg(mb, tip, pom, p.pomR * 0.34f, p.hat, 0f, 10);
         Sphere(mb, pom, p.pomR, p.pom, 0.30f, null, 14, 10);
-        // ⑤ 五官（长在【头】上）
+        // ⑤ 五官（R3 补修：眼睛放大，1:1 下要看得见）
         for (int s = -1; s <= 1; s += 2)
         {
             if (p.eyeStyle == 1)
-                Sphere(mb, new Vector3(0.088f * s, 1.105f, -0.204f), 0.048f, C_EYE_DARK, 0f,
-                       new Vector3(1f, 1.28f, 0.7f), 12, 9);
+                Sphere(mb, new Vector3(0.100f * s, 1.142f, -0.198f), 0.063f, C_EYE_DARK, 0f,
+                       new Vector3(1f, 1.30f, 0.7f), 14, 10);
             else
             {
-                Sphere(mb, new Vector3(0.091f * s, 1.100f, -0.196f), 0.065f, C_EYE_WHITE, 0.55f, null, 14, 10);
-                Sphere(mb, new Vector3(0.091f * s, 1.090f, -0.228f), 0.039f, C_EYE_DARK, 0f, null, 12, 9);
+                Sphere(mb, new Vector3(0.103f * s, 1.137f, -0.190f), 0.084f, C_EYE_WHITE, 0.55f, null, 14, 10);
+                Sphere(mb, new Vector3(0.103f * s, 1.126f, -0.228f), 0.051f, C_EYE_DARK, 0f, null, 12, 9);
             }
         }
         // 腮红（在脸颊）
         for (int s = -1; s <= 1; s += 2)
-            Sphere(mb, new Vector3(0.165f * s, 1.015f, -0.163f), 0.039f, C_HERO_BAND, 0.30f,
+            Sphere(mb, new Vector3(0.178f * s, 1.055f, -0.160f), 0.042f, C_HERO_BAND, 0.30f,
                    new Vector3(1f, 0.45f, 0.6f), 10, 8);
         // ⑥ 两条短手臂：从躯干两侧伸出，双手托在握把上
         var gunXf = GunXf();
         Vector3 hR = gunXf.MultiplyPoint3x4(new Vector3(0f, -0.21f, -0.02f));
-        Vector3 hL = gunXf.MultiplyPoint3x4(new Vector3(0f, -0.30f, 0.06f));
-        Seg(mb, new Vector3(0.245f, 0.685f, -0.05f), hR, 0.078f, p.body2, 0f, 10);
-        Seg(mb, new Vector3(-0.245f, 0.685f, -0.05f), hL, 0.078f, p.body2, 0f, 10);
+        Vector3 hL = gunXf.MultiplyPoint3x4(new Vector3(0f, -0.26f, 0.02f));
+        Seg(mb, new Vector3(0.245f, 0.725f, -0.05f), hR, 0.078f, p.body2, 0f, 10);
+        Seg(mb, new Vector3(-0.245f, 0.725f, -0.05f), hL, 0.078f, p.body2, 0f, 10);
         Sphere(mb, hR, 0.092f, p.body2, 0f, null, 12, 9);
         Sphere(mb, hL, 0.086f, p.body2, 0f, null, 12, 9);
     }
@@ -399,7 +399,7 @@ public static class ArtGen
 
     static readonly BeanParams P_DASH = new BeanParams   // 甲 · 快（品红）
     {
-        name = "GUNBOND_Bean_Dash", bodyR = 0.30f, bodyH = 0f, bodyZ = 0.34f, squash = 0.78f,
+        name = "GUNBOND_Bean_Dash", bodyR = 0.30f, bodyH = 0f, bodyZ = 0.34f, squash = 0.88f,
         legs = 1, horns = 1, eyes = 1,
         bodyA = new Color(0.929f, 0.286f, 0.600f), bodyB = new Color(0.745f, 0.180f, 0.451f),
         stripe = new Color(1.000f, 0.847f, 0.353f), stripeGlow = 0.7f, hornGlow = 0.9f, rockSkin = false,
@@ -413,7 +413,7 @@ public static class ArtGen
     };
     static readonly BeanParams P_SPIT = new BeanParams   // 丙 · 远程（青绿）
     {
-        name = "GUNBOND_Bean_Spitter", bodyR = 0.28f, bodyH = 0f, bodyZ = 0.62f, squash = 1.06f,
+        name = "GUNBOND_Bean_Spitter", bodyR = 0.38f, bodyH = 0f, bodyZ = 0.50f, squash = 1.00f,
         legs = 0, horns = 3, eyes = 2,
         bodyA = new Color(0.165f, 0.702f, 0.639f), bodyB = new Color(0.098f, 0.522f, 0.478f),
         stripe = new Color(0.400f, 0.941f, 1.000f), stripeGlow = 0.9f, hornGlow = 1.0f, rockSkin = false,
@@ -463,12 +463,12 @@ public static class ArtGen
         float bh = r * p.squash;   // 身体半高
         switch (p.horns)
         {
-            case 1: // 甲·跳豆：头顶单尖刺 + 左右横向长刺 + 后刺
-                Cone(mb, new Vector3(0, z + bh * 0.95f, 0), r * 0.26f, r * 0.72f, p.stripe, p.hornGlow);
+            case 1: // 甲·跳豆：头顶单尖刺 + 左右横向长刺 + 后刺（R2b：刺加粗）
+                Cone(mb, new Vector3(0, z + bh * 0.95f, 0), r * 0.32f, r * 0.72f, p.stripe, p.hornGlow);
                 for (int s = -1; s <= 1; s += 2)
-                    Cone(mb, new Vector3(r * 1.30f * s, z + r * 0.10f, 0f), r * 0.23f, r * 0.98f, p.stripe, p.hornGlow,
+                    Cone(mb, new Vector3(r * 1.26f * s, z + r * 0.10f, 0f), r * 0.30f, r * 0.98f, p.stripe, p.hornGlow,
                          new Vector3(0f, 0f, -90f * s));
-                Cone(mb, new Vector3(0f, z + r * 0.12f, r * 1.22f), r * 0.20f, r * 0.80f, p.stripe, p.hornGlow,
+                Cone(mb, new Vector3(0f, z + r * 0.12f, r * 1.18f), r * 0.27f, r * 0.80f, p.stripe, p.hornGlow,
                      new Vector3(90f, 0f, 0f));
                 break;
             case 2: // 乙·胖墩：两只外倾角 + 左右方形护甲板
@@ -481,9 +481,9 @@ public static class ArtGen
                         new Vector3(0f, 0f, 13f * s));
                 }
                 break;
-            case 3: // 丙·喷吐者：发光触角
-                Cyl(mb, new Vector3(0, z + bh * 0.95f + 0.14f, 0), r * 0.10f, 0.28f, p.stripe, p.hornGlow);
-                Sphere(mb, new Vector3(0, z + bh * 0.95f + 0.31f, 0), r * 0.21f, p.stripe, 1.0f, null, 14, 10);
+            case 3: // 丙·喷吐者：发光触角（R2b：加粗 + 顶球加大，纯黑剪影里不能变成一根头发丝）
+                Cyl(mb, new Vector3(0, z + bh * 0.95f + 0.14f, 0), r * 0.16f, 0.30f, p.stripe, p.hornGlow);
+                Sphere(mb, new Vector3(0, z + bh * 0.95f + 0.33f, 0), r * 0.30f, p.stripe, 1.0f, null, 16, 12);
                 break;
         }
         // ---------- 🦵 支撑结构（R2：三种完全不同的「底座」）----------
@@ -513,16 +513,16 @@ public static class ArtGen
         }
         else
         {
-            // 丙·悬浮：三根垂到地面的长触须（俯角下的「竖线」语言，很独特）
+            // 丙·悬浮：三根垂到地面的长触须（R2b：加粗，剪影里要看得见）
             for (int k = 0; k < 3; k++)
             {
                 float a = (k * 120f + 30f) * Mathf.Deg2Rad;
                 Vector3 top = new Vector3(Mathf.Cos(a) * r * 0.60f, z - bh * 0.70f, Mathf.Sin(a) * r * 0.60f);
-                Vector3 bot = new Vector3(Mathf.Cos(a) * r * 1.30f, 0.02f, Mathf.Sin(a) * r * 1.30f);
-                Seg(mb, top, bot, r * 0.075f, p.bodyB, 0f, 8);
-                Sphere(mb, bot, r * 0.11f, p.stripe, 0.85f, null, 10, 8);
+                Vector3 bot = new Vector3(Mathf.Cos(a) * r * 1.15f, 0.02f, Mathf.Sin(a) * r * 1.15f);
+                Seg(mb, top, bot, r * 0.22f, p.bodyB, 0f, 8);
+                Sphere(mb, bot, r * 0.20f, p.stripe, 0.85f, null, 10, 8);
             }
-            Cyl(mb, new Vector3(0, z - bh * 0.92f, 0), r * 0.46f, 0.05f, p.stripe, 0.9f);
+            Cyl(mb, new Vector3(0, z - bh * 0.92f, 0), r * 0.50f, 0.06f, p.stripe, 0.9f);
         }
         return mb.ToMesh(p.name);
     }
