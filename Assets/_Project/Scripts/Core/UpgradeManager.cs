@@ -27,9 +27,24 @@ public class UpgradeManager : MonoBehaviour
 
     public int selectedGun = -1;
 
-    private bool secondSelectDone = false;
+    // 【P2-A4 · 2026-10-02】原先的 secondSelectDone 门闩（一局只能合成一次）已移除 ——
+    // 材料够就能再来一次，合成次数不再受限制。
 
     public int material = 25;
+
+    [Header("Fusion / 合成（P2-A4 · 2026-10-02）")]
+    [Tooltip("材料达到此值才解锁合成入口")]
+    public int fusionThreshold = 50;
+    [Tooltip("每次合成消耗的材料")]
+    public int fusionCost = 35;
+    [Tooltip("打开合成面板的按键")]
+    public KeyCode fusionKey = KeyCode.E;
+
+    /// <summary>【P2-A4】合成入口是否已解锁（HUD 用它显示提示）</summary>
+    public bool FusionUnlocked
+    {
+        get { return material >= fusionThreshold; }
+    }
 
     void Start()
     {
@@ -48,11 +63,10 @@ public class UpgradeManager : MonoBehaviour
         if (BuffRuntime.uiOpen || PauseMenu.isOpen || GunSelectUI.IsShowing)
             return;
 
-        if (!secondSelectDone && material >= 50)
-        {
-            secondSelectDone = true;
-            ShowSecondSelect();
-        }
+        // 【P2-A4 · 2026-10-02】不再自动弹窗、不再"一局只能一次"。
+        // 材料够了就解锁入口，由玩家按 fusionKey 自己开 —— 把时机还给玩家。
+        if (FusionUnlocked && Input.GetKeyDown(fusionKey))
+            OpenFusion();
     }
 
     public void ChooseGun(int id)
@@ -79,10 +93,20 @@ public class UpgradeManager : MonoBehaviour
         Time.timeScale = 1f;
     }
 
-    void ShowSecondSelect()
+    /// <summary>
+    /// 【P2-A4 · 2026-10-02】打开合成面板。
+    /// 原实现 ShowSecondSelect() 是"自动弹出 + 弹出即扣 35"，本方法改为：
+    ///   * 只打开面板，**不扣料**（扣料在真正选完时，见 SecondSelect）
+    ///   * 可重复调用（不再有 secondSelectDone 门闩）
+    /// </summary>
+    public void OpenFusion()
     {
-        MaterialWallet.mat = material - 35;
+        if (!FusionUnlocked)
+            return;
+
         Time.timeScale = 0f;
+        if (chooseGunPanel != null)
+            chooseGunPanel.SetActive(false);
         if (secondSelectPanel != null)
             secondSelectPanel.SetActive(false);
         GunSelectUI.EnsureExists();
@@ -91,6 +115,9 @@ public class UpgradeManager : MonoBehaviour
 
     public void SecondSelect(string upgradeID)
     {
+        // 【P2-A4】扣料改到"选完才扣"。原来面板弹出时就先扣了，
+        // 而界面写着"消耗 35 材料"（将来时）→ 玩家以为还要再付一次。
+        MaterialWallet.mat = System.Math.Max(0m, MaterialWallet.mat - fusionCost);
         GunManager.instance?.EquipCombo(upgradeID);
         if (secondSelectPanel != null)
             secondSelectPanel.SetActive(false);

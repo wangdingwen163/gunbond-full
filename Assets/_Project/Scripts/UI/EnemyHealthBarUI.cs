@@ -36,8 +36,10 @@ public class EnemyHealthBarUI : MonoBehaviour
     public Color buffedFillColor = new Color(1f, 0.12f, 0.06f, 1f);
 
     [Header("行为")]
-    [Tooltip("true = 一直显示；false = 只在掉血后显示")]
-    public bool alwaysVisible = true;
+    [Tooltip("满血时也显示血条（默认关：小杂兵一枪就死，挂条太杂乱）")]
+    public bool showWhenFull = false;
+    [Tooltip("被强化过的敌人即使满血也显示（它是风险标签，值得提示）")]
+    public bool alwaysShowIfBuffed = true;
     public int maxBars = 128;
 
     Canvas canvas;
@@ -173,7 +175,11 @@ public class EnemyHealthBarUI : MonoBehaviour
                 continue;
 
             float ratio = e.HpRatio;
-            if (!alwaysVisible && ratio >= 0.999f)
+
+            // 【2026-10-02 鼎文反馈】满血的小杂兵不挂条（一枪就死，挂了太杂乱）；
+            // 但"被强化过"的敌人例外 —— 它是风险标签，要能看见。
+            bool buffed = e.BuffLayers > 0;
+            if (!showWhenFull && ratio >= 0.999f && !(alwaysShowIfBuffed && buffed))
                 continue;
 
             Vector3 sp = cam.WorldToScreenPoint(e.transform.position + worldOffset);
@@ -193,7 +199,7 @@ public class EnemyHealthBarUI : MonoBehaviour
             b.rt.position = new Vector3(sp.x, sp.y, 0f);
 
             b.fillRt.sizeDelta = new Vector2(Mathf.Max(0f, w * ratio), barHeight);
-            b.fill.color = e.BuffLayers > 0 ? buffedFillColor : fillColor;
+            b.fill.color = buffed ? buffedFillColor : fillColor;
 
             used++;
         }

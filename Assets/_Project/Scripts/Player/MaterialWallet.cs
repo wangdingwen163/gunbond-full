@@ -51,9 +51,12 @@ public class MaterialWallet : MonoBehaviour
 
             // 材料按整数显示（以前是 3 位小数，如 38.515）
             bool flashing = Time.unscaledTime < lossFlashUntil;
-            mattext.text = flashing
-                ? "material:" + (long)decimal.Truncate(mat) + "  -" + lossAmount
-                : "material:" + (long)decimal.Truncate(mat);
+            string text = "material:" + (long)decimal.Truncate(mat);
+            if (flashing)
+                text += "  -" + lossAmount;
+            else if (UpgradeManager.instance != null && UpgradeManager.instance.FusionUnlocked)
+                text += "   [E 合成]";   // 【P2-A4】合成入口还给玩家（材料够了才提示）
+            mattext.text = text;
 
             mattext.color = flashing
                 ? Color.Lerp(Color.white, new Color(1f, 0.3f, 0.25f, 1f),
