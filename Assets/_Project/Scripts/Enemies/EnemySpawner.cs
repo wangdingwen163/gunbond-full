@@ -40,6 +40,8 @@ public class EnemySpawner : MonoBehaviour
     private void Spawn()
     {
         elapsed = 0f;
-        Instantiate(enemy, point.transform.position, point.transform.rotation);
+        var go = Instantiate(enemy, point.transform.position, point.transform.rotation);
+        // R4：把教程素材外观换成自制的梦魇豆子（只换视觉，不动任何玩法组件）
+        ArtSwap.ApplyEnemy(go);
     }
 }

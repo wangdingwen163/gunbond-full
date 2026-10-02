@@ -6,6 +6,7 @@
 // CLI：
 //   ScenePatch.ApplyCLI / ScenePatch.ShotCLI
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -174,6 +175,64 @@ public static class ScenePatch
         var rep = UnityEditor.BuildPipeline.BuildPlayer(opts);
         Debug.Log("[Build] 结果=" + rep.summary.result + " 大小=" + rep.summary.totalSize
                   + " 耗时=" + rep.summary.totalTime.TotalSeconds.ToString("F1") + "s");
+    }
+
+    static GameObject FindPlayer()
+    {
+        var go = GameObject.Find("Player");
+        if (go != null) return go;
+        foreach (var h in UnityEngine.Object.FindObjectsOfType<PlayerHealth>())
+            return h.gameObject;
+        return null;
+    }
+
+    [MenuItem("GUNBOND/⑫ R4 换装进真实场景")]
+    public static void ApplyR4CLI()
+    {
+        var sc = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        var player = FindPlayer();
+        if (player == null) throw new Exception("[R4] 场景里找不到 Player");
+
+        if (player.GetComponent<PlayerArtBootstrap>() == null)
+            player.AddComponent<PlayerArtBootstrap>();
+
+        EditorSceneManager.MarkSceneDirty(sc);
+        bool ok = EditorSceneManager.SaveScene(sc, ScenePath);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[R4] PlayerArtBootstrap 已挂到 " + player.name + "  保存=" + ok);
+    }
+
+    [MenuItem("GUNBOND/⑬ R4 真实场景对比出图")]
+    public static void ShotR4CLI()
+    {
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        var cam = MainCam();
+        if (cam == null) throw new Exception("场景里找不到相机");
+        var player = FindPlayer();
+        var fx = cam.GetComponent<PostFxCamera>();
+        if (fx != null) fx.enabled = false;
+
+        const int W = 1280, H = 720;
+        Shoot(cam, "R4B_换装前.png", W, H);
+        ArtGen.SnapPostPreset(cam, "R4B_换装前_后处理.png", W, H);
+
+        // 内存里换装（用于出图，不保存场景）
+        var made = new List<GameObject>();
+        if (player != null)
+        {
+            var before = new List<Renderer>();
+            foreach (var r in player.GetComponentsInChildren<Renderer>()) { before.Add(r); r.enabled = false; }
+            ArtSwap.ApplyPlayer(player);
+            var art = player.transform.Find("ART_Hero");
+            if (art != null) made.Add(art.gameObject);
+            Shoot(cam, "R4B_换装后.png", W, H);
+            ArtGen.SnapPostPreset(cam, "R4B_换装后_后处理.png", W, H);
+            // 还原（不保存场景）
+            foreach (var a in made) UnityEngine.Object.DestroyImmediate(a);
+            foreach (var r in before) r.enabled = true;
+        }
+        if (fx != null) fx.enabled = true;
+        Debug.Log("[R4] 对比出图完成（Player=" + (player != null) + "）");
     }
 
     static void Shoot(Camera cam, string file, int w, int h)

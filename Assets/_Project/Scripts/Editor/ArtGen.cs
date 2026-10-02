@@ -627,6 +627,32 @@ public static class ArtGen
         }
     }
 
+    const string ResDir = "Assets/Resources/GUNBOND";
+
+    // 把运行时需要的网格/材质镜像到 Resources（ArtSwap 通过 Resources.Load 取，免去 Inspector 接线）
+    static void MirrorResources()
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+            AssetDatabase.CreateFolder("Assets", "Resources");
+        if (!AssetDatabase.IsValidFolder(ResDir))
+            AssetDatabase.CreateFolder("Assets/Resources", "GUNBOND");
+
+        var files = new[]{
+            "Meshes/GUNBOND_Hero_Body.asset", "Meshes/GUNBOND_Hero_Gun.asset",
+            "Meshes/GUNBOND_Bean_Dash.asset", "Meshes/GUNBOND_Bean_Tank.asset", "Meshes/GUNBOND_Bean_Spitter.asset",
+            "Materials/M_Hero.mat", "Materials/M_Bean_Dash.mat", "Materials/M_Bean_Tank.mat", "Materials/M_Bean_Spitter.mat" };
+        foreach (var f in files)
+        {
+            string src = GenDir + "/" + f;
+            string dst = ResDir + "/" + System.IO.Path.GetFileName(f);
+            if (AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(dst) != null)
+                AssetDatabase.DeleteAsset(dst);
+            if (!AssetDatabase.CopyAsset(src, dst))
+                Debug.LogWarning("[ArtGen] 镜像失败: " + src);
+        }
+        Debug.Log("[ArtGen] 已镜像到 " + ResDir);
+    }
+
     static void SaveMesh(Mesh m)
     {
         var path = MeshDir + "/" + m.name + ".asset";
@@ -681,6 +707,7 @@ public static class ArtGen
         finally { AssetDatabase.StopAssetEditing(); }
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+        MirrorResources();
         Debug.Log("[ArtGen] 生成完成 -> " + GenDir);
     }
 
