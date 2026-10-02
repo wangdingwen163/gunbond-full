@@ -203,20 +203,39 @@ public static class BuffRuntime
 
         Shuffle(pool);
 
+        // 【P2-A5-② · 2026-10-02】三张卡的"敌人代价"优先指向**不同类**敌人。
+        // 原来每张卡各自 Random.Range(0,3) -> 实测"三张全同一类"占 33%（理论 11%），
+        // 玩家根本无权选择"代价落在谁头上"，取舍形同虚设。
+        EnemyKind[] kinds = { EnemyKind.Bunny, EnemyKind.Bear, EnemyKind.Elephant };
+        for (int i = kinds.Length - 1; i > 0; i--)
+        {
+            int j = UnityEngine.Random.Range(0, i + 1);
+            EnemyKind t = kinds[i];
+            kinds[i] = kinds[j];
+            kinds[j] = t;
+        }
+
         // 始终返回 3 个，避免调用方（BuffChoiceUI）按固定 3 张渲染时越界
         var offers = new BuffOffer[3];
         for (int i = 0; i < 3; i++)
-            offers[i] = RollOffer(pool[i % pool.Count]);
+            offers[i] = RollOffer(pool[i % pool.Count], kinds[i]);
         return offers;
     }
 
+    /// <summary>随机抽一张（敌人代价也随机）—— 给单独调用方用</summary>
     public static BuffOffer RollOffer(PlayerBuffId playerId)
+    {
+        return RollOffer(playerId, (EnemyKind)UnityEngine.Random.Range(0, 3));
+    }
+
+    /// <summary>【P2-A5-②】指定"代价落在哪类敌人"（三选一界面用，保证三张指向不同敌人）</summary>
+    public static BuffOffer RollOffer(PlayerBuffId playerId, EnemyKind enemyKind)
     {
         var offer = new BuffOffer();
         offer.playerId = playerId;
         FillPlayerText(ref offer);
 
-        offer.enemyKind = (EnemyKind)UnityEngine.Random.Range(0, 3);
+        offer.enemyKind = enemyKind;
         var enemyIds = (EnemyBuffId[])Enum.GetValues(typeof(EnemyBuffId));
         offer.enemyId = enemyIds[UnityEngine.Random.Range(0, enemyIds.Length)];
         FillEnemyText(ref offer);
