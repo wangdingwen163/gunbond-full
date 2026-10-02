@@ -1,23 +1,23 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 /// <summary>
-/// 鏁屼汉鍑虹敓鍣細姣?spawnInterval 绉掑湪 point 澶勭敓鎴愪竴娆?enemy 棰勫埗浣撱€?
+/// 敌人出生器：每 spawnInterval 秒在 point 处生成一次 enemy 预制体。
 ///
-/// 鍚屼竴 GameObject 涓婂彲鎸傚浠姐€佸悇鑷嫭绔嬭鏃讹紙褰撳墠 enemymanager 涓婃寕 3 浠斤細
-/// 鍏?Zombunny 2s / 鐔?ZomBear 5s / 璞?Hellephant 10s锛夈€?
-/// 瀹為檯闂撮殧浼氳鍔ㄦ€佸钩琛＄郴缁熺殑 spawnMul 缂╂斁锛屼笅闄?0.2s銆?
+/// 同一 GameObject 上可挂多份、各自独立计时（当前 enemymanager 上挂 3 份：
+/// 兔 Zombunny 2s / 熊 ZomBear 5s / 象 Hellephant 10s）。
+/// 实际间隔会被动态平衡系统的 spawnMul 缩放，下限 0.2s。
 ///
-/// 鍚堝苟鑷?P1 鍓嶇殑 man.cs / man1.cs / man2.cs锛堜笁浠介櫎绫诲悕鍜岄粯璁ら棿闅斿瀹屽叏鐩稿悓锛夈€?
+/// 合并自 P1 前的 man.cs / man1.cs / man2.cs（三份除类名和默认间隔外完全相同）。
 /// </summary>
 public class EnemySpawner : MonoBehaviour
 {
-    [Tooltip("瑕佺敓鎴愮殑鏁屼汉棰勫埗浣?)]
+    [Tooltip("要生成的敌人预制体")]
     public GameObject enemy;
 
-    [Tooltip("鍑虹敓浣嶇疆鐨勫弬鑰冪墿浣?)]
+    [Tooltip("出生位置的参考物体")]
     public GameObject point;
 
-    [Tooltip("鍩虹鍑虹敓闂撮殧锛堢锛夛紱瀹為檯闂撮殧 = 鏈€?/ spawnMul")]
+    [Tooltip("基础出生间隔（秒）；实际间隔 = 本值 / spawnMul")]
     public float spawnInterval = 2f;
 
     private float elapsed = 0f;
@@ -41,7 +41,9 @@ public class EnemySpawner : MonoBehaviour
     {
         elapsed = 0f;
         var go = Instantiate(enemy, point.transform.position, point.transform.rotation);
-        // R4锛氭妸鏁欑▼绱犳潗澶栬鎹㈡垚鑷埗鐨勬ⅵ榄囪眴瀛愶紙鍙崲瑙嗚锛屼笉鍔ㄤ换浣曠帺娉曠粍浠讹級
-        // 【已暂时停用】ArtSwap.ApplyEnemy(go);   // 程序化外观观感不达标，改用合法专业资产包后再开
+        // ❌ 【已暂时停用 2026-10-02】程序化生成的敌人外观观感不达标，
+        //    改用「合法的专业资产包」后再开。代码保留，随时改回来：
+        // ArtSwap.ApplyEnemy(go);
+        if (go == null) return;
     }
 }

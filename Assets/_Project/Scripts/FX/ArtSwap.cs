@@ -9,6 +9,13 @@ using UnityEngine;
 
 public static class ArtSwap
 {
+    /// <summary>
+    /// 总开关。
+    /// ⚠️ 2026-10-02 关闭：程序化生成的角色外观观感不达标（鼎文反馈"跟之前的没法比"）。
+    /// 代码完整保留；购入合法专业资产包后重新接上，或改回 true 即可。
+    /// </summary>
+    public static bool Enabled = false;
+
     const string Res = "GUNBOND/";
 
     static Mesh MeshOf(string n)
@@ -44,6 +51,7 @@ public static class ArtSwap
     /// <summary>玩家：换成睡帽小勇士（身体 + 枪分开，枪可单独后坐）</summary>
     public static void ApplyPlayer(GameObject player)
     {
+        if (!Enabled) return;
         if (player == null) return;
         if (player.transform.Find("ART_Hero") != null) return;   // 幂等
 
@@ -62,6 +70,7 @@ public static class ArtSwap
     /// <summary>敌人：按预制体名字识别三种骨架，各换一种外观</summary>
     public static void ApplyEnemy(GameObject go)
     {
+        if (!Enabled) return;
         if (go == null) return;
         if (go.transform.Find("ART_Bean") != null) return;       // 幂等
 
