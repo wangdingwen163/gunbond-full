@@ -18,9 +18,13 @@ public class EnemyHealth : MonoBehaviour
     [Tooltip("冰冻持续时长上限（秒）。原实现是永久的，已修。")]
     public float frozenDuration = 3f;
     private float frozenUntil;
-    private Renderer[] frozenRends;
-    private MaterialPropertyBlock frozenMpb;
-    private bool frozenVisualOn;
+
+    [Header("Markers / 战局标记（P2-A2 2026-10-02）")]
+    [Tooltip("被强化过的敌人红色标记强度（每层）")]
+    public float buffMarkStrength = 0.25f;
+    private Renderer[] markerRends;
+    private MaterialPropertyBlock markerMpb;
+    private Color markerColor = new Color(0f, 0f, 0f, 0f);
 
     private bool firstHitDone;
     private float splitTimer;
@@ -61,6 +65,8 @@ public class EnemyHealth : MonoBehaviour
             ApplyKindStats();
         else
             firstHitDone = false;
+
+        RefreshTint();   // 【P2-A2】新刷出来的敌人也要带上"被强化"标记
     }
 
     void ApplyKindStats()
@@ -123,7 +129,7 @@ public class EnemyHealth : MonoBehaviour
         if (Time.time >= frozenUntil)
         {
             frozen = false;
-            SetFrozenVisual(false);
+            RefreshTint();
         }
     }
 
@@ -131,31 +137,46 @@ public class EnemyHealth : MonoBehaviour
     {
         frozen = true;
         frozenUntil = Time.time + Mathf.Max(0.5f, frozenDuration);
-        SetFrozenVisual(true);
+        RefreshTint();
     }
 
-    /// <summary>冰冻可视：给所有渲染器加蓝色调。用 MaterialPropertyBlock，不改共享材质。</summary>
-    void SetFrozenVisual(bool on)
+    /// <summary>
+    /// 【P2-A2 · 2026-10-02】统一染色（把「代价」变成战局里看得见的东西）：
+    ///   * 冰冻中        -> 蓝（优先级最高，因为是即时状态）
+    ///   * 该类被强化过  -> 越红越强（层数 × buffMarkStrength），兑现亮点三「敌人即风险标签」
+    ///   * 都没有        -> 白（原色）
+    /// 用 MaterialPropertyBlock，不改共享材质（因此多个同类敌人可各自不同色）。
+    /// </summary>
+    public void RefreshTint()
     {
-        if (frozenVisualOn == on)
+        int layers = BuffRuntime.Get(kind).buffLayers;
+
+        Color c;
+        if (frozen)
+            c = new Color(0.45f, 0.78f, 1f, 1f);
+        else if (layers > 0)
+            c = Color.Lerp(Color.white, new Color(1f, 0.25f, 0.15f), Mathf.Clamp01(layers * buffMarkStrength));
+        else
+            c = Color.white;
+
+        if (c == markerColor)
             return;
-        frozenVisualOn = on;
+        markerColor = c;
 
-        if (frozenRends == null)
-            frozenRends = GetComponentsInChildren<Renderer>(true);
-        if (frozenMpb == null)
-            frozenMpb = new MaterialPropertyBlock();
+        if (markerRends == null)
+            markerRends = GetComponentsInChildren<Renderer>(true);
+        if (markerMpb == null)
+            markerMpb = new MaterialPropertyBlock();
 
-        Color c = on ? new Color(0.45f, 0.78f, 1f, 1f) : Color.white;
-        for (int i = 0; i < frozenRends.Length; i++)
+        for (int i = 0; i < markerRends.Length; i++)
         {
-            Renderer r = frozenRends[i];
+            Renderer r = markerRends[i];
             if (r == null)
                 continue;
-            r.GetPropertyBlock(frozenMpb);
-            frozenMpb.SetColor("_Color", c);      // Standard
-            frozenMpb.SetColor("_BaseColor", c);  // URP/Lit
-            r.SetPropertyBlock(frozenMpb);
+            r.GetPropertyBlock(markerMpb);
+            markerMpb.SetColor("_Color", c);      // Standard
+            markerMpb.SetColor("_BaseColor", c);  // URP/Lit
+            r.SetPropertyBlock(markerMpb);
         }
     }
 

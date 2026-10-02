@@ -42,6 +42,9 @@ public class EnemyKindStats
     public float spawnMul = 1f;
     public float firstHitReduce;
     public int splitCount;
+
+    /// <summary>【P2-A2】这类敌人被强化过的层数（用于战局里的视觉标记：越红=被强化越多）</summary>
+    public int buffLayers;
 }
 
 public class PlayerBuffStats
@@ -409,6 +412,7 @@ public static class BuffRuntime
     public static void ApplyEnemy(EnemyKind kind, EnemyBuffId id, float value)
     {
         var s = Get(kind);
+        s.buffLayers++;                       // 【P2-A2】记录"这类敌人被强化过几次"
         switch (id)
         {
             case EnemyBuffId.Hp:
@@ -436,6 +440,22 @@ public static class BuffRuntime
             case EnemyBuffId.Split:
                 s.splitCount += 1;
                 break;
+        }
+
+        RefreshMarkers(kind);                 // 【P2-A2】场上同类敌人立刻刷新标记
+    }
+
+    /// 【P2-A2 · 2026-10-02】把"这类敌人被强化了"变成战局里看得见的东西
+    /// （亮点三「敌人即风险标签」的兜现：颜色越红 = 被强化越多）。
+    static void RefreshMarkers(EnemyKind kind)
+    {
+        var all = UnityEngine.Object.FindObjectsOfType<EnemyHealth>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            var e = all[i];
+            if (e == null || e.isdead || e.kind != kind)
+                continue;
+            e.RefreshTint();
         }
     }
 
