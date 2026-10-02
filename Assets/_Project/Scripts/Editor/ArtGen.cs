@@ -52,6 +52,14 @@ public static class ArtGen
     static readonly Color C_BRICK_P    = new Color(0.580f, 0.400f, 0.690f);
     // 地面改成中间调灰紫：白色主角才能从背景里跳出来（对齐概念图的「冷底 + 亮主体」）
     static readonly Color C_FLOOR      = new Color(0.470f, 0.455f, 0.545f);
+    static readonly Color C_FLASH      = new Color(1.000f, 0.860f, 0.420f);
+    static readonly Color C_SHOT       = new Color(0.450f, 0.950f, 1.000f);
+
+    static Color Desat(Color c, float k)
+    {
+        float g = c.r * 0.2126f + c.g * 0.7152f + c.b * 0.0722f;
+        return Color.Lerp(c, new Color(g, g, g), k);
+    }
 
     // ============================================================ 网格构建器
     class MB
@@ -275,11 +283,43 @@ public static class ArtGen
         outline = 0.042f, eyeStyle = 1,
     };
 
-    static Mesh BuildHero(HeroParams p)
+    // 枪相对角色的固定摆位（偏航 -58° + 抬平 16°，抬到胸/肩高）
+    const float GX = 0.34f;
+    static Matrix4x4 GunXf() => Matrix4x4.TRS(new Vector3(GX, 0.66f, -0.12f),
+                                              Quaternion.Euler(16f, -58f, 0f), Vector3.one);
+
+    // 枪口位置（角色局部坐标）—— 用于放枪口火光
+    static Vector3 MuzzleLocal(HeroParams p)
+        => GunXf().MultiplyPoint3x4(new Vector3(0f, 0.10f, -0.34f - p.gunLen - 0.20f));
+
+    // 枪管方向（角色局部坐标）—— 用于后坐位移
+    static Vector3 BarrelLocal() => GunXf().MultiplyVector(new Vector3(0f, 0f, -1f)).normalized;
+
+    // ---- 枪（单独一份；"武器融合"本来就要求枪是独立物体）----
+    static void AddGunMB(MB mb, HeroParams p)
     {
-        var mb = new MB();
+        var gun = new MB();
+        float L = p.gunLen, R = p.gunR;
+        Box(gun, new Vector3(0f, 0f, -0.14f), new Vector3(0.26f, 0.26f, 0.50f), p.gunA, 0f);        // 机匣
+        Box(gun, new Vector3(0f, -0.02f, 0.20f), new Vector3(0.21f, 0.25f, 0.30f), p.gunA, 0f);      // 枪托
+        Box(gun, new Vector3(0f, -0.22f, -0.02f), new Vector3(0.14f, 0.32f, 0.18f), p.gunA, 0f,
+            new Vector3(16f, 0f, 0f));                                                                // 握把
+        Box(gun, new Vector3(0f, -0.13f, -0.16f), new Vector3(0.065f, 0.07f, 0.18f), p.gunA, 0f);     // 扳机护圈
+        Seg(gun, new Vector3(0f, 0.10f, -0.34f), new Vector3(0f, 0.10f, -0.34f - L), R, p.gunA, 0f, 14); // 枪管
+        Box(gun, new Vector3(0f, 0.12f + R, -0.34f - L * 0.72f),
+            new Vector3(0.055f, 0.15f, 0.08f), p.gunA, 0f);                                          // 准星
+        Cyl(gun, new Vector3(0f, 0.10f, -0.34f - L - 0.05f), R * 1.35f, 0.11f, p.gunB, 0.4f,
+            new Vector3(90f, 0f, 0f), 14);                                                            // 枪口环
+        Sphere(gun, new Vector3(0.03f, -0.13f, -0.20f), 0.125f, p.gunB, 0.3f,
+               new Vector3(1f, 1f, 0.75f), 12, 9);                                                    // 橙色弹鼓
+        Sphere(gun, new Vector3(0f, 0.10f, -0.34f - L - 0.13f), 0.085f, p.gunB, 1.0f, null, 12, 9);   // 枪口发光
+        MergeInto(mb, gun, GunXf());
+    }
+
+    // ---- 身体（腿/躯干/头/睡帽/五官/手臂；不含枪）----
+    static void AddBodyMB(MB mb, HeroParams p)
+    {
         // ① 腿：两根短柱（概念图里就是「两根短短粗粗的小柱子」）
-        //    可见高度必须够 —— 上一版只有 8% 身高，完全读不出来
         for (int s = -1; s <= 1; s += 2)
             Cyl(mb, new Vector3(0.130f * s, 0.145f, 0f), 0.082f, 0.290f, p.body2, 0f, Vector3.zero, 12);
         // ② 躯干：蛋形（比头略大）
@@ -297,7 +337,7 @@ public static class ArtGen
         Vector3 pom = tip + new Vector3(-p.pomLen * 0.80f, -p.pomLen * 0.30f, p.pomLen * 0.52f);
         Seg(mb, tip, pom, p.pomR * 0.34f, p.hat, 0f, 10);
         Sphere(mb, pom, p.pomR, p.pom, 0.30f, null, 14, 10);
-        // ⑤ 五官（长在【头】上，不是躯干上）
+        // ⑤ 五官（长在【头】上）
         for (int s = -1; s <= 1; s += 2)
         {
             if (p.eyeStyle == 1)
@@ -313,40 +353,34 @@ public static class ArtGen
         for (int s = -1; s <= 1; s += 2)
             Sphere(mb, new Vector3(0.165f * s, 1.015f, -0.163f), 0.039f, C_HERO_BAND, 0.30f,
                    new Vector3(1f, 0.45f, 0.6f), 10, 8);
-        // ---- 枪：单独造一把「结构完整」的枪，再整体偏航到右手 ----
-        // 为什么这么做：枪朝 -Z（正对相机）会被 30° 俯角严重压缩，
-        // 屏幕上只剩 16×14 px 的小色块，而且枪身完全叠在身体轮廓内 → 剪影里“枪”消失。
-        // 偏航 -58° + 整体放大 1.12：枪管屏幕可见长度 × 1.9，并且明确伸出身体轮廓右侧。
-        var gun = new MB();
-        float L = p.gunLen, R = p.gunR;
-        Box(gun, new Vector3(0f, 0f, -0.14f), new Vector3(0.26f, 0.26f, 0.50f), p.gunA, 0f);        // 机匣
-        Box(gun, new Vector3(0f, -0.02f, 0.20f), new Vector3(0.21f, 0.25f, 0.30f), p.gunA, 0f);      // 枪托
-        Box(gun, new Vector3(0f, -0.22f, -0.02f), new Vector3(0.14f, 0.32f, 0.18f), p.gunA, 0f,
-            new Vector3(16f, 0f, 0f));                                                                // 握把
-        Box(gun, new Vector3(0f, -0.13f, -0.16f), new Vector3(0.065f, 0.07f, 0.18f), p.gunA, 0f);     // 扳机护圈
-        Seg(gun, new Vector3(0f, 0.10f, -0.34f), new Vector3(0f, 0.10f, -0.34f - L), R, p.gunA, 0f, 14); // 枪管
-        Box(gun, new Vector3(0f, 0.12f + R, -0.34f - L * 0.72f),
-            new Vector3(0.055f, 0.15f, 0.08f), p.gunA, 0f);                                          // 准星
-        Cyl(gun, new Vector3(0f, 0.10f, -0.34f - L - 0.05f), R * 1.35f, 0.11f, p.gunB, 0.4f,
-            new Vector3(90f, 0f, 0f), 14);                                                            // 枪口环
-        Sphere(gun, new Vector3(0.03f, -0.13f, -0.20f), 0.125f, p.gunB, 0.3f,
-               new Vector3(1f, 1f, 0.75f), 12, 9);                                                    // 橙色弹鼓
-        Sphere(gun, new Vector3(0f, 0.10f, -0.34f - L - 0.13f), 0.085f, p.gunB, 1.0f, null, 12, 9);   // 枪口发光
-
-        const float gx = 0.34f;
-        // 抬到胸/肩高 + 抬平（Euler x=+16 → 枪管在屏幕上接近水平）
-        // → 枪与身体之间出现 V 形缺口，剪影上能分开
-        var gunXf = Matrix4x4.TRS(new Vector3(gx, 0.66f, -0.12f),
-                                  Quaternion.Euler(16f, -58f, 0f), Vector3.one * 1.0f);
-        MergeInto(mb, gun, gunXf);
-        // ⑥ 两条短手臂：从躯干两侧伸出，双手托在握把上（位置由枪的变换算出）
+        // ⑥ 两条短手臂：从躯干两侧伸出，双手托在握把上
+        var gunXf = GunXf();
         Vector3 hR = gunXf.MultiplyPoint3x4(new Vector3(0f, -0.21f, -0.02f));
         Vector3 hL = gunXf.MultiplyPoint3x4(new Vector3(0f, -0.30f, 0.06f));
         Seg(mb, new Vector3(0.245f, 0.685f, -0.05f), hR, 0.078f, p.body2, 0f, 10);
         Seg(mb, new Vector3(-0.245f, 0.685f, -0.05f), hL, 0.078f, p.body2, 0f, 10);
         Sphere(mb, hR, 0.092f, p.body2, 0f, null, 12, 9);
         Sphere(mb, hL, 0.086f, p.body2, 0f, null, 12, 9);
-        return mb.ToMesh(p.name);
+    }
+
+    static Mesh BuildHero(HeroParams p)     => HeroMesh(p, true, true, p.name);
+    static Mesh BuildHeroBody(HeroParams p) => HeroMesh(p, true, false, p.name + "_Body");
+    static Mesh BuildHeroGun(HeroParams p)  => HeroMesh(p, false, true, p.name + "_Gun");
+
+    static Mesh HeroMesh(HeroParams p, bool body, bool gun, string name)
+    {
+        var mb = new MB();
+        if (body) AddBodyMB(mb, p);
+        if (gun) AddGunMB(mb, p);
+        return mb.ToMesh(name);
+    }
+
+    // ---- 小球（枪口火光 / 子弹 / 命中闪光）----
+    static Mesh BuildBall(string name, float r, Color col, float glow)
+    {
+        var mb = new MB();
+        Sphere(mb, Vector3.zero, r, col, glow, null, 14, 10);
+        return mb.ToMesh(name);
     }
 
     // ============================================================ 敌人：梦魇家族（参数化）
@@ -461,11 +495,12 @@ public static class ArtGen
     }
 
     // ============================================================ 场景道具
-    // withProps = false 时只出纯色地板，用于「干净判读」的对比图
-    static Mesh BuildGround(int nx, int ny, float tile, int seed, bool withProps)
+    // withProps = false 时只出纯色地板（干净判读）；desat > 0 把地面/道具往灰里拉（降背景对比）
+    static Mesh BuildGround(int nx, int ny, float tile, int seed, bool withProps, float desat = 0f)
     {
         var mb = new MB();
-        Box(mb, new Vector3(0, -0.06f, 0), new Vector3(nx * tile, 0.12f, ny * tile), C_FLOOR, 0f);
+        Color floorC = desat > 0f ? Desat(C_FLOOR * 0.66f, desat) : C_FLOOR;
+        Box(mb, new Vector3(0, -0.06f, 0), new Vector3(nx * tile, 0.12f, ny * tile), floorC, 0f);
         if (withProps)
         {
             var rng = new System.Random(seed);
@@ -481,14 +516,34 @@ public static class ArtGen
                 if (Mathf.Abs(cx) < 2.4f && Mathf.Abs(cz) < 2.4f) continue;
                 bool outer = Mathf.Abs(cx) > 6.5f || Mathf.Abs(cz) > 5.5f;
                 float h = outer ? 1.1f : 0.18f;
-                Box(mb, new Vector3(cx, h / 2f, cz), new Vector3(tile * 0.94f, h, tile * 0.94f),
-                    palette[rng.Next(palette.Length)], 0f);
+                Color pc = palette[rng.Next(palette.Length)];
+                if (desat > 0f) pc = Desat(pc * 0.60f, desat);
+                Box(mb, new Vector3(cx, h / 2f, cz), new Vector3(tile * 0.94f, h, tile * 0.94f), pc, 0f);
             }
         }
-        return mb.ToMesh(withProps ? "GUNBOND_Ground" : "GUNBOND_Ground_Plain");
+        string nm = withProps ? (desat > 0f ? "GUNBOND_Ground_Calm" : "GUNBOND_Ground")
+                              : "GUNBOND_Ground_Plain";
+        return mb.ToMesh(nm);
     }
 
     // ============================================================ 材质
+    static Material MakeEmissiveMat(string name, float strength)
+    {
+        var sh = Shader.Find(ShaderName);
+        if (sh == null) throw new Exception("找不到着色器 " + ShaderName);
+        var m = new Material(sh) { name = name };
+        m.SetColor("_Color", Color.white);
+        m.SetFloat("_RampSteps", 1f);
+        m.SetFloat("_RampLow", 1.25f);
+        m.SetFloat("_RampHigh", 1.25f);
+        m.SetColor("_EmissionColor", new Color(1.90f, 1.90f, 1.90f, 1f));
+        m.SetFloat("_EmissionStrength", strength);
+        m.SetColor("_RimColor", Color.white);
+        m.SetFloat("_RimStrength", 0f);
+        m.SetFloat("_OutlineWidth", 0f);
+        return m;
+    }
+
     static Material MakeToonMat(string name, bool heroStyle, float outlineWidth = -1f)
     {
         var sh = Shader.Find(ShaderName);
@@ -567,11 +622,17 @@ public static class ArtGen
             SaveMesh(BuildHero(HP_A));
             SaveMesh(BuildHero(HP_B));
             SaveMesh(BuildHero(HP_C));
+            SaveMesh(BuildHeroBody(HP_A));
+            SaveMesh(BuildHeroGun(HP_A));
             SaveMesh(BuildBean(P_DASH));
             SaveMesh(BuildBean(P_TANK));
             SaveMesh(BuildBean(P_SPIT));
             SaveMesh(BuildGround(33, 27, 1.0f, 11, true));
             SaveMesh(BuildGround(26, 26, 1.0f, 11, false));
+            SaveMesh(BuildGround(33, 27, 1.0f, 11, true, 0.85f));          // ← 降对比版
+            SaveMesh(BuildBall("GUNBOND_Ball_Flash", 0.17f, C_FLASH, 1f));
+            SaveMesh(BuildBall("GUNBOND_Ball_Shot", 0.11f, C_SHOT, 1f));
+            SaveMesh(BuildBall("GUNBOND_Ball_Hit", 0.24f, Color.white, 1f));
 
             SaveMat(MakeToonMat("M_Hero", true, HP_A.outline));
             SaveMat(MakeToonMat("M_Hero_B", true, HP_B.outline));
@@ -580,6 +641,9 @@ public static class ArtGen
             SaveMat(MakeToonMat("M_Bean_Tank", false));
             SaveMat(MakeToonMat("M_Bean_Spitter", false));
             SaveMat(MakePlainMat("M_Ground", C_FLOOR));
+            SaveMat(MakeEmissiveMat("M_Flash", 3.2f));
+            SaveMat(MakeEmissiveMat("M_Shot", 3.2f));
+            SaveMat(MakeEmissiveMat("M_Hit", 4.0f));
         }
         finally { AssetDatabase.StopAssetEditing(); }
         AssetDatabase.SaveAssets();
@@ -764,8 +828,204 @@ public static class ArtGen
         Debug.Log("[ArtGen] 预览图完成 -> " + PreviewOut);
     }
 
+    // 主角拆成 Body + Gun 两个物体（枪可单独动画 —— 后坐 / 换枪都靠它）
+    static GameObject SpawnHero(string G, string variant, Vector3 pos, float yaw, float scale, out GameObject gun)
+    {
+        var body = Spawn(G + "/Meshes/GUNBOND_Hero" + variant + "_Body.asset",
+                         G + "/Materials/M_Hero" + variant + ".mat", pos, scale, yaw);
+        gun = Spawn(G + "/Meshes/GUNBOND_Hero" + variant + "_Gun.asset",
+                    G + "/Materials/M_Hero" + variant + ".mat", pos, scale, yaw);
+        gun.transform.SetParent(body.transform, true);
+        return body;
+    }
+
+    // 自写后处理出图：HDR 渲染 → 亮部提取 → 双向模糊 → 合成（ACES + Bloom + 暗角）
+    static Material _postMat;
+    static void SnapPost(Camera cam, string file, int w, int h,
+                         float threshold, float bloom, float exposure, float vignette, float sat)
+    {
+        var sh = Shader.Find("GUNBOND/PostFx");
+        if (sh == null) throw new Exception("找不到 GUNBOND/PostFx");
+        if (_postMat == null) _postMat = new Material(sh);
+        var mat = _postMat;
+        mat.SetFloat("_Threshold", threshold);
+        mat.SetFloat("_BloomStrength", bloom);
+        mat.SetFloat("_Exposure", exposure);
+        mat.SetFloat("_Vignette", vignette);
+        mat.SetFloat("_Saturation", sat);
+
+        var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.DefaultHDR);
+        cam.targetTexture = rt;
+        cam.Render();
+
+        int bw = Mathf.Max(2, w / 2), bh = Mathf.Max(2, h / 2);
+        var a = RenderTexture.GetTemporary(bw, bh, 0, RenderTextureFormat.DefaultHDR);
+        var b = RenderTexture.GetTemporary(bw, bh, 0, RenderTextureFormat.DefaultHDR);
+        Graphics.Blit(rt, a, mat, 0);
+        for (int i = 0; i < 2; i++)
+        {
+            mat.SetVector("_BlurDir", new Vector4(1f, 0f, 0f, 0f));
+            Graphics.Blit(a, b, mat, 1);
+            mat.SetVector("_BlurDir", new Vector4(0f, 1f, 0f, 0f));
+            Graphics.Blit(b, a, mat, 2);
+        }
+        mat.SetTexture("_BloomTex", a);
+
+        var outRt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+        Graphics.Blit(rt, outRt, mat, 3);
+
+        var prev = RenderTexture.active;
+        RenderTexture.active = outRt;
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        tex.Apply();
+        cam.targetTexture = null;
+        RenderTexture.active = prev;
+
+        Directory.CreateDirectory(PreviewOut);
+        File.WriteAllBytes(Path.Combine(PreviewOut, file), tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+        RenderTexture.ReleaseTemporary(rt);
+        RenderTexture.ReleaseTemporary(a);
+        RenderTexture.ReleaseTemporary(b);
+        RenderTexture.ReleaseTemporary(outRt);
+    }
+
+    // 正交相机的世界→屏幕投影（PNG 坐标，y 向下）
+    static Vector2 ProjectOrtho(Camera cam, Vector3 world, int w, int h)
+    {
+        Vector3 rel = world - cam.transform.position;
+        float aspect = (float)w / h;
+        float nx = Vector3.Dot(rel, cam.transform.right) / (cam.orthographicSize * aspect);
+        float ny = Vector3.Dot(rel, cam.transform.up) / cam.orthographicSize;
+        return new Vector2((nx * 0.5f + 0.5f) * w, (1f - (ny * 0.5f + 0.5f)) * h);
+    }
+
+    // ============================================================ 测试 2 · 画面上限
+    [MenuItem("GUNBOND/④ 测试2 · 画面上限")]
+    public static void RenderT2()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        SetupPreviewEnv();
+        const string G = GenDir;
+
+        // 舞台 A（z=0）：当前方案
+        Spawn(G + "/Meshes/GUNBOND_Ground.asset", G + "/Materials/M_Ground.mat", Vector3.zero, 1f, 0f);
+        GameObject g0; SpawnHero(G, "", new Vector3(0f, 0f, 0.4f), 0f, 1.15f, out g0);
+        Spawn(G + "/Meshes/GUNBOND_Bean_Dash.asset", G + "/Materials/M_Bean_Dash.mat", new Vector3(-2.3f, 0, -1.2f), 1f, 25f);
+        Spawn(G + "/Meshes/GUNBOND_Bean_Tank.asset", G + "/Materials/M_Bean_Tank.mat", new Vector3(2.2f, 0, -1.6f), 1f, -30f);
+        Spawn(G + "/Meshes/GUNBOND_Bean_Spitter.asset", G + "/Materials/M_Bean_Spitter.mat", new Vector3(2.0f, 0, 1.8f), 1f, 200f);
+        var camA = MakeCam("CamT2A", new Vector3(0f, 15f, -25.98f), 6.75f);
+        Snap(camA, "T2_A_当前.png", 1280, 720);
+        SnapPost(camA, "T2_A_当前_后处理.png", 1280, 720, 0.85f, 1.10f, 1.15f, 0.42f, 1.10f);
+
+        // 舞台 B（z=60）：降背景对比 + 后处理
+        const float zB = 60f;
+        Spawn(G + "/Meshes/GUNBOND_Ground_Calm.asset", G + "/Materials/M_Ground.mat", new Vector3(0f, 0f, zB), 1f, 0f);
+        GameObject g1; SpawnHero(G, "", new Vector3(0f, 0f, zB + 0.4f), 0f, 1.15f, out g1);
+        Spawn(G + "/Meshes/GUNBOND_Bean_Dash.asset", G + "/Materials/M_Bean_Dash.mat", new Vector3(-2.3f, 0, zB - 1.2f), 1f, 25f);
+        Spawn(G + "/Meshes/GUNBOND_Bean_Tank.asset", G + "/Materials/M_Bean_Tank.mat", new Vector3(2.2f, 0, zB - 1.6f), 1f, -30f);
+        Spawn(G + "/Meshes/GUNBOND_Bean_Spitter.asset", G + "/Materials/M_Bean_Spitter.mat", new Vector3(2.0f, 0, zB + 1.8f), 1f, 200f);
+        var camB = MakeCam("CamT2B", new Vector3(0f, 15f, zB - 25.98f), 6.75f);
+        Snap(camB, "T2_B_降背景.png", 1280, 720);
+        SnapPost(camB, "T2_B_降背景_后处理.png", 1280, 720, 0.70f, 0.95f, 1.20f, 0.50f, 1.15f);
+
+        Debug.Log("[ArtGen] T2 出图完成");
+    }
+
+    // ============================================================ 测试 1 · 动态序列
+    [MenuItem("GUNBOND/⑤ 测试1 · 动态序列")]
+    public static void RenderT1()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        SetupPreviewEnv();
+        const string G = GenDir;
+        const int NF = 16;
+        const int W = 1280, H = 720;
+        Vector3 OFF = new Vector3(0f, -500f, 0f);
+
+        Spawn(G + "/Meshes/GUNBOND_Ground_Calm.asset", G + "/Materials/M_Ground.mat", Vector3.zero, 1f, 0f);
+
+        GameObject gunObj;
+        var hero = SpawnHero(G, "", Vector3.zero, 0f, 1.15f, out gunObj);
+        var dash = Spawn(G + "/Meshes/GUNBOND_Bean_Dash.asset", G + "/Materials/M_Bean_Dash.mat", new Vector3(-2.0f, 0, 3.4f), 1f, 0f);
+        var tank = Spawn(G + "/Meshes/GUNBOND_Bean_Tank.asset", G + "/Materials/M_Bean_Tank.mat", new Vector3(4.6f, 0, 0.6f), 1f, 0f);
+        var spit = Spawn(G + "/Meshes/GUNBOND_Bean_Spitter.asset", G + "/Materials/M_Bean_Spitter.mat", new Vector3(2.4f, 0, -4.2f), 1f, 0f);
+
+        var flash = Spawn(G + "/Meshes/GUNBOND_Ball_Flash.asset", G + "/Materials/M_Flash.mat", OFF, 1f, 0f);
+        var shot  = Spawn(G + "/Meshes/GUNBOND_Ball_Shot.asset",  G + "/Materials/M_Shot.mat",  OFF, 1f, 0f);
+        var hitFx = Spawn(G + "/Meshes/GUNBOND_Ball_Hit.asset",   G + "/Materials/M_Hit.mat",   OFF, 1f, 0f);
+
+        var cam = MakeCam("CamT1", new Vector3(0f, 15f, -25.98f), 6.75f);
+        var marks = new List<string>();
+
+        for (int f = 0; f < NF; f++)
+        {
+            float t = f / (float)NF;
+            float ph = t * Mathf.PI * 2f;
+
+            // 主角：左右摆动 + 上下弹跳（挤压/拉伸）+ 身体转动
+            hero.transform.position = new Vector3(Mathf.Sin(ph) * 1.5f, Mathf.Abs(Mathf.Sin(ph * 2f)) * 0.09f, 0f);
+            float bob = Mathf.Sin(ph * 2f);
+            hero.transform.localScale = new Vector3(1.15f * (1f - 0.05f * bob), 1.15f * (1f + 0.08f * bob), 1.15f * (1f - 0.05f * bob));
+            hero.transform.rotation = Quaternion.Euler(0f, Mathf.Sin(ph) * 10f, 0f);
+
+            // 射击：后坐（枪沿枪管反方向退）+ 枪口火光
+            bool bigFire = (f == 3 || f == 10);
+            bool smallFire = (f == 4 || f == 11);
+            gunObj.transform.localPosition = -BarrelLocal() * (bigFire ? 0.16f : (smallFire ? 0.07f : 0f));
+
+            Vector3 muz = hero.transform.TransformPoint(MuzzleLocal(HP_A));
+            if (bigFire || smallFire)
+            {
+                flash.transform.position = muz;
+                flash.transform.localScale = Vector3.one * (bigFire ? 1.0f : 0.55f);
+            }
+            else flash.transform.position = OFF;
+
+            // 子弹 f=4,5
+            if (f == 4 || f == 5)
+            {
+                Vector3 tg = new Vector3(dash.transform.position.x, 0.5f, dash.transform.position.z);
+                shot.transform.position = Vector3.Lerp(muz, tg, (f - 4) / 1.6f);
+            }
+            else shot.transform.position = OFF;
+
+            // 敌人
+            float dprog = Mathf.Min(1f, (f + 1) / 7f);
+            dash.transform.position = Vector3.Lerp(new Vector3(-2.0f, 0f, 3.4f), new Vector3(-0.9f, 0f, 0.2f), dprog);
+            dash.transform.localScale = new Vector3(1f, 1f + 0.20f * Mathf.Sin(ph * 3f), 1f);
+            tank.transform.position = new Vector3(4.6f - f * 0.22f, 0f, 0.6f - f * 0.05f);
+            tank.transform.localScale = new Vector3(1f + 0.06f * Mathf.Sin(ph * 2f), 1f - 0.06f * Mathf.Sin(ph * 2f), 1f);
+            spit.transform.position = new Vector3(2.4f + 0.35f * Mathf.Sin(ph), 0f, -4.2f);
+            spit.transform.rotation = Quaternion.Euler(0f, 180f + 20f * Mathf.Sin(ph), 0f);
+
+            // 命中闪光 f=6,7
+            if (f == 6 || f == 7)
+            {
+                hitFx.transform.position = new Vector3(dash.transform.position.x, 0.55f, dash.transform.position.z);
+                hitFx.transform.localScale = Vector3.one * (f == 6 ? 1.0f : 1.7f);
+            }
+            else hitFx.transform.position = OFF;
+
+            SnapPost(cam, string.Format("T1_f{0:d2}.png", f), W, H, 0.70f, 0.95f, 1.20f, 0.50f, 1.15f);
+
+            if (f == 6)
+            {
+                Vector2 sp1 = ProjectOrtho(cam, new Vector3(dash.transform.position.x, 1.30f, dash.transform.position.z), W, H);
+                marks.Add(string.Format("{0} {1} {2} 42", f, Mathf.RoundToInt(sp1.x), Mathf.RoundToInt(sp1.y)));
+            }
+        }
+
+        Directory.CreateDirectory(PreviewOut);
+        File.WriteAllLines(Path.Combine(PreviewOut, "t1_marks.txt"), marks.ToArray());
+        Debug.Log("[ArtGen] T1 出图完成");
+    }
+
     // ============================================================ CLI 入口
     public static void GenerateCLI() { GenerateAll(); }
     public static void PreviewCLI() { GenerateAll(); RenderPreviews(); }
     public static void HeroR1CLI() { GenerateAll(); RenderHeroR1(); }
+    public static void T1CLI() { GenerateAll(); RenderT1(); }
+    public static void T2CLI() { GenerateAll(); RenderT2(); }
 }
