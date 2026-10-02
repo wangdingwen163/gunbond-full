@@ -236,10 +236,37 @@ public static class BuffRuntime
         FillPlayerText(ref offer);
 
         offer.enemyKind = enemyKind;
-        var enemyIds = (EnemyBuffId[])Enum.GetValues(typeof(EnemyBuffId));
-        offer.enemyId = enemyIds[UnityEngine.Random.Range(0, enemyIds.Length)];
+        // 【P2-A5-① · 2026-10-02】代价类型由玩家增益决定（主题化配对），不再纯随机
+        offer.enemyId = ThemedEnemyBuff(playerId);
         FillEnemyText(ref offer);
         return offer;
+    }
+
+    /// <summary>
+    /// 【P2-A5-① · 2026-10-02】主题化配对：收益与代价**同源**。
+    /// 原来玩家增益与敌人代价各自独立随机 -> 一张卡可能是"伤害 +25%"配上"兔子加速"，
+    /// 读不出因果关系，代价像随机扣分；玩家只能挑最好的玩家增益，取舍形同虚设。
+    /// 现在改成"你这次变强的方向，就是它们变强的方向"——
+    ///   * 让代价读得懂（它是这次成长的账单）
+    ///   * 让敌人强化**可预判**（亮点三「敌人即风险标签，策略可预判」）
+    /// 覆盖全部 7 种敌人副作用（Hp/Damage/Speed/Size/Spawn/FirstHit/Split）。
+    /// </summary>
+    static EnemyBuffId ThemedEnemyBuff(PlayerBuffId id)
+    {
+        switch (id)
+        {
+            case PlayerBuffId.Damage:     return EnemyBuffId.Hp;        // 你打得更疼 <-> 它们更耐打
+            case PlayerBuffId.FireRate:   return EnemyBuffId.Speed;     // 你出手更快 <-> 它们贴脸更快
+            case PlayerBuffId.Speed:      return EnemyBuffId.Spawn;     // 你更灵活   <-> 它们来得更多
+            case PlayerBuffId.MaxHp:      return EnemyBuffId.Damage;    // 你更肉     <-> 它们更疼
+            case PlayerBuffId.Armor:      return EnemyBuffId.FirstHit;  // 你要硬抗   <-> 它们第一次更硬
+            case PlayerBuffId.Regen:      return EnemyBuffId.Split;     // 你持续回血 <-> 它们越打越多
+            case PlayerBuffId.Projectile: return EnemyBuffId.Size;      // 你判定变大 <-> 目标也变大
+            case PlayerBuffId.Cost:       return EnemyBuffId.Hp;        // 你更省弹药 <-> 它们更厚
+            case PlayerBuffId.Lifesteal:  return EnemyBuffId.Spawn;     // 你吸血续命 <-> 更多敌人上门
+            case PlayerBuffId.Freeze:     return EnemyBuffId.Speed;     // 你减速控场 <-> 它们跑更快（直接对冲）
+        }
+        return EnemyBuffId.Hp;
     }
 
     static int RollInt(int minInclusive, int maxInclusive)
