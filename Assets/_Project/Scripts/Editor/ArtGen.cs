@@ -702,18 +702,29 @@ public static class ArtGen
         Debug.Log("[ArtGen] R1 出图完成");
     }
 
-    // 临时把所有 renderer 换成纯黑无色材质后再拍一张 —— 只判剪影（最客观的一关）
+    // 临时把所有 renderer 换成全黑材质后再拍一张 —— 只判剪影（最客观的一关）
+    // ⚠️ 必须用卡通着色器（它有 FallBack "Diffuse" → 带 ShadowCaster）。
+    //    若用 Unlit/Color（无 ShadowCaster，不投影），剪影图里影子会消失，
+    //    差分时影子会被当成「角色像素」→ 测量全废。
     static void SnapFlat(List<Renderer> rs, Camera cam, string file, int w, int h)
     {
-        var sh = Shader.Find("Unlit/Color");
-        if (sh == null) { Debug.LogWarning("[ArtGen] 找不到 Unlit/Color，跳过剪影图 " + file); return; }
+        var sh = Shader.Find(ShaderName);
+        if (sh == null) { Debug.LogWarning("[ArtGen] 找不到着色器，跳过剪影图 " + file); return; }
         var backup = new List<Material>();
         var tmp = new List<Material>();
         foreach (var r in rs)
         {
             backup.Add(r.sharedMaterial);
             var m = new Material(sh) { name = "tmp_sil" };
-            m.SetColor("_Color", new Color(0.02f, 0.02f, 0.04f, 1f));
+            m.SetColor("_Color", Color.black);   // 顶点色 × 0 = 恒黑
+            m.SetFloat("_RampSteps", 1f);
+            m.SetFloat("_RampLow", 1f);
+            m.SetFloat("_RampHigh", 1f);
+            m.SetColor("_EmissionColor", Color.black);
+            m.SetFloat("_EmissionStrength", 0f);
+            m.SetFloat("_RimStrength", 0f);
+            m.SetFloat("_OutlineWidth", 0f);
+            m.SetColor("_OutlineColor", Color.black);
             tmp.Add(m);
             r.sharedMaterial = m;
         }
