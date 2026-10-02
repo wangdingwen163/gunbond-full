@@ -17,6 +17,8 @@ public class EnemyHealth : MonoBehaviour
     [Header("Frozen / 冰冻（P2-A3 2026-10-02）")]
     [Tooltip("冰冻持续时长上限（秒）。原实现是永久的，已修。")]
     public float frozenDuration = 3f;
+    [Tooltip("冰冻易伤：被冻结的敌人额外受到的伤害比例（0.3 = +30%）")]
+    public float frozenVulnerability = 0.3f;
     private float frozenUntil;
 
     [Header("Markers / 战局标记（P2-A2 2026-10-02）")]
@@ -25,6 +27,39 @@ public class EnemyHealth : MonoBehaviour
     private Renderer[] markerRends;
     private MaterialPropertyBlock markerMpb;
     private Color markerColor = new Color(0f, 0f, 0f, 0f);
+
+    [Header("Health Bar / 头顶血条（P2-A2 2026-10-02）")]
+    [Tooltip("最大生命（被人为强化后会跟着涨）。starth 是当前生命。")]
+    public int maxHp;
+
+    /// <summary>【P2-A2】活着的敌人登记表（给血条 UI 用，避免每帧 FindObjectsOfType）</summary>
+    public static readonly List<EnemyHealth> All = new List<EnemyHealth>();
+
+    /// <summary>当前血量比例（0~1）</summary>
+    public float HpRatio { get { return maxHp <= 0 ? 0f : Mathf.Clamp01((float)starth / maxHp); } }
+
+    /// <summary>最大生命 / 基准生命 —— 血条用它把「生命强化」画成更宽的条</summary>
+    public float MaxHpWidthMul { get { return baseHp <= 0 ? 1f : (float)maxHp / baseHp; } }
+
+    /// <summary>该类敌人被强化过的层数（0 = 没被强化）</summary>
+    public int BuffLayers { get { return BuffRuntime.Get(kind).buffLayers; } }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void DomainResetAll()
+    {
+        All.Clear();
+    }
+
+    void OnEnable()
+    {
+        if (!All.Contains(this))
+            All.Add(this);
+    }
+
+    void OnDisable()
+    {
+        All.Remove(this);
+    }
 
     private bool firstHitDone;
     private float splitTimer;
@@ -56,6 +91,7 @@ public class EnemyHealth : MonoBehaviour
 
         kind = BuffRuntime.DetectKind(gameObject);
         baseHp = starth;
+        maxHp = starth;                     // 【P2-A2】默认最大生命 = 当前生命
         baseScale = transform.localScale;
     }
 
@@ -73,6 +109,7 @@ public class EnemyHealth : MonoBehaviour
     {
         var stats = BuffRuntime.Get(kind);
         starth = Mathf.Max(1, Mathf.RoundToInt(baseHp * stats.hpMul));
+        maxHp = starth;                     // 【P2-A2】把强化后的生命记为最大值（血条宽度用它）
         transform.localScale = baseScale * stats.sizeMul;
 
         NavMeshAgent navAgent = GetComponent<NavMeshAgent>();
@@ -90,6 +127,7 @@ public class EnemyHealth : MonoBehaviour
         if (mul <= 0f || Mathf.Approximately(mul, 1f))
             return;
         starth = Mathf.Max(1, Mathf.RoundToInt(starth * mul));
+        maxHp = Mathf.Max(1, Mathf.RoundToInt(maxHp * mul));   // 【P2-A2】最大值同步，血条才会变宽
     }
 
     /// 【P2-A1 · 2026-10-02】场上已有的敌人也要吃到「体积强化」增量。
@@ -153,7 +191,7 @@ public class EnemyHealth : MonoBehaviour
 
         Color c;
         if (frozen)
-            c = new Color(0.45f, 0.78f, 1f, 1f);
+            c = new Color(0.12f, 0.45f, 1f, 1f);   // 【P2-A3b】加深加饱和（原 0.45/0.78/1 太淡，看不出）
         else if (layers > 0)
             c = Color.Lerp(Color.white, new Color(1f, 0.25f, 0.15f), Mathf.Clamp01(layers * buffMarkStrength));
         else
@@ -206,6 +244,7 @@ public class EnemyHealth : MonoBehaviour
         isClone = true;
 
         starth = Mathf.Max(1, starth / 2);
+        maxHp = Mathf.Max(1, maxHp / 2);    // 【P2-A2】最大值同步
         transform.localScale *= 0.5f;
 
         NavMeshAgent navAgent = GetComponent<NavMeshAgent>();
@@ -260,6 +299,13 @@ public class EnemyHealth : MonoBehaviour
             if (reduce > 0f)
                 amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f - reduce)));
         }
+
+        // 【P2-A3b · 2026-10-02】冰冻易伤：已被冻结的敌人多吃 frozenVulnerability（默认 +30%）。
+        // 原冰冻只有减速，而小怪 2~3 枪就死 -> 减速窗口根本用不上，等于废卡。
+        // 加易伤后，冰冻立刻对**所有**敌人有价值（可控的增伤 debuff）。
+        // 注：本帧刚刚触发冻结的那一下**不**吃加成（frozen 在下面才置位）。
+        if (frozen && frozenVulnerability > 0f)
+            amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f + frozenVulnerability)));
 
         if (BuffRuntime.Player.freezeSlow > 0.001f)
             ApplyFrozen();
