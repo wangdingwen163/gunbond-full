@@ -12,6 +12,10 @@ public class BuffChoiceUI : MonoBehaviour
     Text[] playerDescs = new Text[3];
     Text[] enemyTexts = new Text[3];
     BuffOffer[] currentOffers;
+
+    [Header("Skip / 跳过（P2-A5-③ · 2026-10-02）")]
+    [Tooltip("跳过一次强化能换到的材料数（原来什么都不给，是死按钮）")]
+    public int skipMaterialReward = 10;
     Font uiFont;
     Sprite whiteSprite;
     bool built;
@@ -169,7 +173,7 @@ public class BuffChoiceUI : MonoBehaviour
             btn.onClick.AddListener(() => { if (CanClick()) Choose(index); });
         }
 
-        var skip = CreateButton(panel.transform, "跳过", new Vector2(0f, 70f), new Vector2(280f, 64f), new Color(0.25f, 0.25f, 0.28f, 0.95f));
+        var skip = CreateButton(panel.transform, "跳过（+" + skipMaterialReward + " 材料）", new Vector2(0f, 70f), new Vector2(340f, 64f), new Color(0.25f, 0.25f, 0.28f, 0.95f));
         skip.onClick.AddListener(() => { if (CanClick()) Skip(); });
 
         panel.SetActive(false);
@@ -329,6 +333,10 @@ public class BuffChoiceUI : MonoBehaviour
 
     void Skip()
     {
+        // 【P2-A5-③ · 2026-10-02】「跳过」原来 = 白丢一次成长（不拿增益、也不吃敌人代价），
+        // 在"代价本来就看不见"的前提下它严格劣于随便选一个 -> 玩家永远不该点。
+        // 改成"用跳过换材料"：跳过得材料，是真正可权衡的第三个选项。
+        MaterialWallet.mat += skipMaterialReward;
         Close();
     }
 
