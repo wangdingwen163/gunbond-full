@@ -841,7 +841,23 @@ public static class ArtGen
 
     // 自写后处理出图：HDR 渲染 → 亮部提取 → 双向模糊 → 合成（ACES + Bloom + 暗角）
     static Material _postMat;
-    static void SnapPost(Camera cam, string file, int w, int h,
+    public static void SnapPostPreset(Camera cam, string file, int w, int h)
+        => SnapPost(cam, file, w, h, 0.70f, 0.95f, 1.20f, 0.50f, 1.15f);
+
+    // 暗部参数由调用方先设（SnapPost 不会覆盖它们）
+    public static void SnapPostShadow(Camera cam, string file, int w, int h,
+        float exposure, float sDesat, float sDarken, float vignette)
+    {
+        var sh = Shader.Find("GUNBOND/PostFx");
+        if (_postMat == null) _postMat = new Material(sh);
+        _postMat.SetFloat("_ShadowStart", 0.14f);
+        _postMat.SetFloat("_ShadowWidth", 0.34f);
+        _postMat.SetFloat("_ShadowDesat", sDesat);
+        _postMat.SetFloat("_ShadowDarken", sDarken);
+        SnapPost(cam, file, w, h, 0.70f, 0.95f, exposure, vignette, 1.15f);
+    }
+
+    public static void SnapPost(Camera cam, string file, int w, int h,
                          float threshold, float bloom, float exposure, float vignette, float sat)
     {
         var sh = Shader.Find("GUNBOND/PostFx");

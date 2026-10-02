@@ -15,6 +15,10 @@ Shader "GUNBOND/PostFx"
         _Exposure    ("曝光", Float) = 1.15
         _Vignette    ("暗角", Float) = 0.42
         _Saturation  ("饱和度", Float) = 1.10
+        _ShadowStart ("暗部起点", Float) = 0.34
+        _ShadowWidth ("暗部过渡宽", Float) = 0.34
+        _ShadowDesat ("暗部去饱", Float) = 0.85
+        _ShadowDarken("暗部压暗", Float) = 0.24
         _BlurDir     ("", Vector) = (1,0,0,0)
     }
     SubShader
@@ -101,6 +105,7 @@ Shader "GUNBOND/PostFx"
             sampler2D _MainTex;
             sampler2D _BloomTex;
             float _BloomStrength, _Exposure, _Vignette, _Saturation;
+            float _ShadowStart, _ShadowWidth, _ShadowDesat, _ShadowDarken;
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
             v2f vert(appdata_img v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
 
@@ -119,6 +124,13 @@ Shader "GUNBOND/PostFx"
                 c = ACESFilm(c);
                 float g = dot(c, float3(0.2126, 0.7152, 0.0722));
                 c = lerp(g.xxx, c, _Saturation);
+
+                // 暗部去饱和 + 压暗：背景降对比，亮主体不受影响
+                float ll = dot(c, float3(0.2126, 0.7152, 0.0722));
+                float k = saturate((ll - _ShadowStart) / max(_ShadowWidth, 1e-4));
+                float3 gray = ll.xxx * (1.0 - _ShadowDarken);
+                c = lerp(lerp(c, gray, _ShadowDesat), c, k);
+
                 float2 dv = i.uv - 0.5;
                 c *= saturate(1.0 - _Vignette * dot(dv, dv) * 2.4);
                 return fixed4(saturate(c), 1.0);

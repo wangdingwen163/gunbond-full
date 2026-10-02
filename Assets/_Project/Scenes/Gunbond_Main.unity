@@ -2532,6 +2532,7 @@ GameObject:
   - component: {fileID: 963194227}
   - component: {fileID: 963194226}
   - component: {fileID: 963194229}
+  - component: {fileID: 963194230}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -2626,6 +2627,27 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   smoothing: 5
+--- !u!114 &963194230
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 963194225}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cebedb1df38163c41860a4f75d6ef0f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  threshold: 0.7
+  bloomStrength: 0.95
+  exposure: 1.8
+  saturation: 1.15
+  vignette: 0.42
+  shadowStart: 0.14
+  shadowWidth: 0.34
+  shadowDesat: 0.5
+  shadowDarken: 0.1
 --- !u!1 &998654454
 GameObject:
   m_ObjectHideFlags: 0
