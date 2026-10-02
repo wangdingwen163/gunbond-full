@@ -245,7 +245,9 @@ public static class BuffRuntime
                 offer.playerDesc = $"生命上限增加 {offer.playerValue:0} 并回满血";
                 break;
             case PlayerBuffId.Speed:
-                offer.playerValue = RollInt(10, 15);
+                // 【P2-A6 · 2026-10-02】原 10~15% 低于人的移动速度感受阈值（约 +20%），
+                // 玩家实测“感觉没生效”（代码其实生效了）→ 提到 20~25%。
+                offer.playerValue = RollInt(20, 25);
                 offer.playerTitle = "移速提升";
                 offer.playerDesc = $"移动速度增加 {offer.playerValue:0}%";
                 break;
@@ -411,6 +413,7 @@ public static class BuffRuntime
         {
             case EnemyBuffId.Hp:
                 s.hpMul *= 1f + value / 100f;
+                ApplyHpToLive(kind, 1f + value / 100f);   // 【P2-A1】即时生效
                 break;
             case EnemyBuffId.Damage:
                 s.dmgMul *= 1f + value / 100f;
@@ -420,6 +423,7 @@ public static class BuffRuntime
                 break;
             case EnemyBuffId.Size:
                 s.sizeMul *= 1f + value / 100f;
+                ApplySizeToLive(kind, 1f + value / 100f); // 【P2-A1】即时生效
                 break;
             case EnemyBuffId.Spawn:
                 s.spawnMul *= 1f + value / 100f;
@@ -432,6 +436,34 @@ public static class BuffRuntime
             case EnemyBuffId.Split:
                 s.splitCount += 1;
                 break;
+        }
+    }
+
+    /// 【P2-A1 · 2026-10-02】生命/体积原本只在 EnemyHealth.Start() 里读 →
+    /// 只有"新刷出来"的敌人才变强，场上已有的老怪不变
+    /// （玩测实测："老怪感觉不到变化、新怪稍显更硬"）。
+    /// 这里把增量立刻补给场上同类活体，让 4 种体感型副作用的生效时机一致。
+    static void ApplyHpToLive(EnemyKind kind, float mul)
+    {
+        var all = UnityEngine.Object.FindObjectsOfType<EnemyHealth>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            var e = all[i];
+            if (e == null || e.isdead || e.kind != kind)
+                continue;
+            e.ScaleCurrentHp(mul);
+        }
+    }
+
+    static void ApplySizeToLive(EnemyKind kind, float mul)
+    {
+        var all = UnityEngine.Object.FindObjectsOfType<EnemyHealth>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            var e = all[i];
+            if (e == null || e.isdead || e.kind != kind)
+                continue;
+            e.ScaleSize(mul);
         }
     }
 

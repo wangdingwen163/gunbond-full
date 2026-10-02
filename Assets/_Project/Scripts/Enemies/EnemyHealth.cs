@@ -77,6 +77,29 @@ public class EnemyHealth : MonoBehaviour
         }
     }
 
+    /// 【P2-A1 · 2026-10-02】场上已有的敌人也要吃到「生命强化」增量。
+    /// 口径与 Start() 的 baseHp * stats.hpMul 一致：按增量乘，不重置。
+    public void ScaleCurrentHp(float mul)
+    {
+        if (mul <= 0f || Mathf.Approximately(mul, 1f))
+            return;
+        starth = Mathf.Max(1, Mathf.RoundToInt(starth * mul));
+    }
+
+    /// 【P2-A1 · 2026-10-02】场上已有的敌人也要吃到「体积强化」增量。
+    public void ScaleSize(float mul)
+    {
+        if (mul <= 0f || Mathf.Approximately(mul, 1f))
+            return;
+        transform.localScale *= mul;
+        NavMeshAgent nav = GetComponent<NavMeshAgent>();
+        if (nav != null)
+        {
+            nav.radius *= mul;
+            nav.height *= mul;
+        }
+    }
+
     void Update()
     {
         if (isth)
