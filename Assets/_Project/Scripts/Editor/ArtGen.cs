@@ -219,7 +219,7 @@ public static class ArtGen
     public struct HeroParams
     {
         public string name;
-        public Color body, hat, band, pom, gunA, gunB;
+        public Color body, body2, hat, band, pom, gunA, gunB;
         public float hatR, hatH, hatTilt;   // 睡帽：底半径 / 高 / 前倾角
         public float pomR, pomLen;          // 绒球半径 / 帽尖垂落长度
         public float gunLen, gunR;          // 枪管长 / 粗
@@ -230,55 +230,64 @@ public static class ArtGen
     static readonly HeroParams HP_A = new HeroParams   // A · 概念图忠实
     {
         name = "GUNBOND_Hero",
-        body = new Color(0.965f, 0.949f, 0.902f),
-        hat  = new Color(0.945f, 0.929f, 0.878f),
-        band = new Color(0.882f, 0.851f, 0.788f),
-        pom  = new Color(0.988f, 0.784f, 0.302f),
-        gunA = new Color(0.278f, 0.149f, 0.106f),
-        gunB = new Color(0.969f, 0.529f, 0.184f),
-        hatR = 0.455f, hatH = 0.60f, hatTilt = -6f,
-        pomR = 0.145f, pomLen = 0.38f,
-        gunLen = 0.55f, gunR = 0.105f,
+        body  = new Color(0.965f, 0.949f, 0.902f),
+        body2 = new Color(0.898f, 0.878f, 0.831f),
+        hat   = new Color(0.945f, 0.929f, 0.878f),
+        band  = new Color(0.882f, 0.851f, 0.788f),
+        pom   = new Color(0.988f, 0.784f, 0.302f),
+        gunA  = new Color(0.278f, 0.149f, 0.106f),
+        gunB  = new Color(0.969f, 0.529f, 0.184f),
+        hatR = 0.300f, hatH = 0.46f, hatTilt = -6f,
+        pomR = 0.115f, pomLen = 0.32f,
+        gunLen = 0.50f, gunR = 0.100f,
         outline = 0.030f, eyeStyle = 1,
     };
 
     static readonly HeroParams HP_B = new HeroParams   // B · 帽子分色（珊瑚）
     {
         name = "GUNBOND_Hero_B",
-        body = new Color(0.965f, 0.949f, 0.902f),
-        hat  = new Color(0.929f, 0.412f, 0.463f),
-        band = new Color(0.965f, 0.949f, 0.902f),
-        pom  = new Color(0.988f, 0.831f, 0.373f),
-        gunA = new Color(0.278f, 0.149f, 0.106f),
-        gunB = new Color(0.969f, 0.529f, 0.184f),
-        hatR = 0.455f, hatH = 0.60f, hatTilt = -6f,
-        pomR = 0.145f, pomLen = 0.38f,
-        gunLen = 0.55f, gunR = 0.105f,
+        body  = new Color(0.965f, 0.949f, 0.902f),
+        body2 = new Color(0.898f, 0.878f, 0.831f),
+        hat   = new Color(0.929f, 0.412f, 0.463f),
+        band  = new Color(0.965f, 0.949f, 0.902f),
+        pom   = new Color(0.988f, 0.831f, 0.373f),
+        gunA  = new Color(0.278f, 0.149f, 0.106f),
+        gunB  = new Color(0.969f, 0.529f, 0.184f),
+        hatR = 0.300f, hatH = 0.46f, hatTilt = -6f,
+        pomR = 0.115f, pomLen = 0.32f,
+        gunLen = 0.50f, gunR = 0.100f,
         outline = 0.030f, eyeStyle = 1,
     };
 
     static readonly HeroParams HP_C = new HeroParams   // C · 剪影强化
     {
         name = "GUNBOND_Hero_C",
-        body = new Color(0.965f, 0.949f, 0.902f),
-        hat  = new Color(0.945f, 0.929f, 0.878f),
-        band = new Color(0.882f, 0.851f, 0.788f),
-        pom  = new Color(0.988f, 0.784f, 0.302f),
-        gunA = new Color(0.251f, 0.133f, 0.094f),
-        gunB = new Color(0.980f, 0.545f, 0.180f),
-        hatR = 0.500f, hatH = 0.88f, hatTilt = -10f,
-        pomR = 0.190f, pomLen = 0.62f,
-        gunLen = 0.74f, gunR = 0.125f,
+        body  = new Color(0.965f, 0.949f, 0.902f),
+        body2 = new Color(0.898f, 0.878f, 0.831f),
+        hat   = new Color(0.945f, 0.929f, 0.878f),
+        band  = new Color(0.882f, 0.851f, 0.788f),
+        pom   = new Color(0.988f, 0.784f, 0.302f),
+        gunA  = new Color(0.251f, 0.133f, 0.094f),
+        gunB  = new Color(0.980f, 0.545f, 0.180f),
+        hatR = 0.345f, hatH = 0.68f, hatTilt = -10f,
+        pomR = 0.155f, pomLen = 0.52f,
+        gunLen = 0.66f, gunR = 0.118f,
         outline = 0.042f, eyeStyle = 1,
     };
 
     static Mesh BuildHero(HeroParams p)
     {
         var mb = new MB();
-        // 身体
-        Sphere(mb, new Vector3(0, 0.46f, 0), 0.42f, p.body, 0f, new Vector3(1f, 1.10f, 1f));
-        // 睡帽
-        const float hatBase = 0.792f;
+        // ① 腿：两根短柱（概念图里就是「两根短短粗粗的小柱子」）
+        //    可见高度必须够 —— 上一版只有 8% 身高，完全读不出来
+        for (int s = -1; s <= 1; s += 2)
+            Cyl(mb, new Vector3(0.130f * s, 0.145f, 0f), 0.082f, 0.290f, p.body2, 0f, Vector3.zero, 12);
+        // ② 躯干：蛋形（比头略大）
+        Sphere(mb, new Vector3(0f, 0.565f, 0f), 0.285f, p.body, 0f, new Vector3(1f, 1.06f, 0.95f));
+        // ③ 头：圆球，坐在躯干上
+        Sphere(mb, new Vector3(0f, 1.085f, 0f), 0.235f, p.body, 0f, new Vector3(1f, 1.02f, 1f));
+        // ④ 睡帽：帽檐抬到 1.190，只盖住头顶约 30%，让头露出来
+        const float hatBase = 1.190f;
         var hatRot = Quaternion.Euler(p.hatTilt, 0f, 0f);
         Vector3 hatC = new Vector3(0f, hatBase + p.hatH * 0.5f, 0f);
         Cone(mb, hatC, p.hatR, p.hatH, p.hat, 0f, new Vector3(p.hatTilt, 0f, 0f));
@@ -288,22 +297,22 @@ public static class ArtGen
         Vector3 pom = tip + new Vector3(-p.pomLen * 0.80f, -p.pomLen * 0.30f, p.pomLen * 0.52f);
         Seg(mb, tip, pom, p.pomR * 0.34f, p.hat, 0f, 10);
         Sphere(mb, pom, p.pomR, p.pom, 0.30f, null, 14, 10);
-        // 眼睛
+        // ⑤ 五官（长在【头】上，不是躯干上）
         for (int s = -1; s <= 1; s += 2)
         {
             if (p.eyeStyle == 1)
-                Sphere(mb, new Vector3(0.150f * s, 0.596f, -0.372f), 0.062f, C_EYE_DARK, 0f,
-                       new Vector3(1f, 1.25f, 0.7f), 12, 9);
+                Sphere(mb, new Vector3(0.088f * s, 1.105f, -0.204f), 0.048f, C_EYE_DARK, 0f,
+                       new Vector3(1f, 1.28f, 0.7f), 12, 9);
             else
             {
-                Sphere(mb, new Vector3(0.155f * s, 0.585f, -0.345f), 0.088f, C_EYE_WHITE, 0.55f, null, 14, 10);
-                Sphere(mb, new Vector3(0.155f * s, 0.575f, -0.405f), 0.052f, C_EYE_DARK, 0f, null, 12, 9);
+                Sphere(mb, new Vector3(0.091f * s, 1.100f, -0.196f), 0.065f, C_EYE_WHITE, 0.55f, null, 14, 10);
+                Sphere(mb, new Vector3(0.091f * s, 1.090f, -0.228f), 0.039f, C_EYE_DARK, 0f, null, 12, 9);
             }
         }
-        // 腮红
+        // 腮红（在脸颊）
         for (int s = -1; s <= 1; s += 2)
-            Sphere(mb, new Vector3(0.298f * s, 0.442f, -0.292f), 0.050f, C_HERO_BAND, 0.35f,
-                   new Vector3(1f, 0.4f, 0.7f), 12, 8);
+            Sphere(mb, new Vector3(0.165f * s, 1.015f, -0.163f), 0.039f, C_HERO_BAND, 0.30f,
+                   new Vector3(1f, 0.45f, 0.6f), 10, 8);
         // ---- 枪：单独造一把「结构完整」的枪，再整体偏航到右手 ----
         // 为什么这么做：枪朝 -Z（正对相机）会被 30° 俯角严重压缩，
         // 屏幕上只剩 16×14 px 的小色块，而且枪身完全叠在身体轮廓内 → 剪影里“枪”消失。
@@ -324,19 +333,19 @@ public static class ArtGen
                new Vector3(1f, 1f, 0.75f), 12, 9);                                                    // 橙色弹鼓
         Sphere(gun, new Vector3(0f, 0.10f, -0.34f - L - 0.13f), 0.085f, p.gunB, 1.0f, null, 12, 9);   // 枪口发光
 
-        const float gx = 0.30f;
-        // 抬到肩高 + 抬平（Euler x=+22 把枪管抬到屏幕上接近水平）
-        // → 枪与身体之间出现 V 形缺口，剪影上能分开了
-        var gunXf = Matrix4x4.TRS(new Vector3(gx, 0.50f, -0.16f),
-                                  Quaternion.Euler(22f, -58f, 0f), Vector3.one * 1.12f);
+        const float gx = 0.34f;
+        // 抬到胸/肩高 + 抬平（Euler x=+16 → 枪管在屏幕上接近水平）
+        // → 枪与身体之间出现 V 形缺口，剪影上能分开
+        var gunXf = Matrix4x4.TRS(new Vector3(gx, 0.66f, -0.12f),
+                                  Quaternion.Euler(16f, -58f, 0f), Vector3.one * 1.0f);
         MergeInto(mb, gun, gunXf);
-        // 手臂 + 持枪的手（位置由枪的变换直接算出，保证永远跟着枪）
-        Vector3 hGrip = gunXf.MultiplyPoint3x4(new Vector3(0f, -0.21f, -0.02f));
-        Vector3 hFore = gunXf.MultiplyPoint3x4(new Vector3(0f, 0.06f, -0.62f));
-        Seg(mb, new Vector3(gx - 0.12f, 0.36f, -0.10f), hGrip, 0.088f, p.body, 0f, 10);
-        Seg(mb, new Vector3(gx - 0.02f, 0.46f, -0.12f), hFore, 0.080f, p.body, 0f, 10);
-        Sphere(mb, hGrip, 0.108f, p.body, 0f, null, 12, 9);
-        Sphere(mb, hFore, 0.100f, p.body, 0f, null, 12, 9);
+        // ⑥ 两条短手臂：从躯干两侧伸出，双手托在握把上（位置由枪的变换算出）
+        Vector3 hR = gunXf.MultiplyPoint3x4(new Vector3(0f, -0.21f, -0.02f));
+        Vector3 hL = gunXf.MultiplyPoint3x4(new Vector3(0f, -0.30f, 0.06f));
+        Seg(mb, new Vector3(0.245f, 0.685f, -0.05f), hR, 0.078f, p.body2, 0f, 10);
+        Seg(mb, new Vector3(-0.245f, 0.685f, -0.05f), hL, 0.078f, p.body2, 0f, 10);
+        Sphere(mb, hR, 0.092f, p.body2, 0f, null, 12, 9);
+        Sphere(mb, hL, 0.086f, p.body2, 0f, null, 12, 9);
         return mb.ToMesh(p.name);
     }
 
