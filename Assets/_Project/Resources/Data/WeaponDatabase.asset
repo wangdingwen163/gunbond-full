@@ -23,11 +23,17 @@ MonoBehaviour:
   - {fileID: 11400000, guid: eb635630e9a6ed14b92f296fcd8ec982, type: 2}
   - {fileID: 11400000, guid: a251c9dc7d1c1cc47b0c5eed42aa3549, type: 2}
   - {fileID: 11400000, guid: 93fc4024301e178409ed5243b8b20da1, type: 2}
+  - {fileID: 11400000, guid: 8283ab2b14be42bdbaefefe25843b459, type: 2}
+  - {fileID: 11400000, guid: 6b6a8affd3a44ec9ad2715266bef1bc4, type: 2}
+  - {fileID: 11400000, guid: 2c0124c9008a43f3a4fb84a013d301e6, type: 2}
+  - {fileID: 11400000, guid: c76f7be8c2034f3f9988a57053c3656f, type: 2}
+  - {fileID: 11400000, guid: 92c76e01e40f432bbcc0e92f0e4ad32e, type: 2}
   starterWeapons:
   - {fileID: 11400000, guid: a7ba3e8b1e7340b418707707b0129347, type: 2}
   - {fileID: 11400000, guid: 46f6a5531bba5654388c02fa517ff955, type: 2}
   - {fileID: 11400000, guid: 2d4f21b0900cf384994498d85122ceaf, type: 2}
   - {fileID: 11400000, guid: c885791e8b41e044e8df5c5d18c88005, type: 2}
+  - {fileID: 11400000, guid: 8283ab2b14be42bdbaefefe25843b459, type: 2}
   recipes:
   - resultId: SR+GL
     ingredientA: SR
@@ -47,3 +53,15 @@ MonoBehaviour:
   - resultId: GL+FT
     ingredientA: GL
     ingredientB: FT
+  - resultId: AR+SG
+    ingredientA: AR
+    ingredientB: SG
+  - resultId: FT+SG
+    ingredientA: FT
+    ingredientB: SG
+  - resultId: GL+SG
+    ingredientA: GL
+    ingredientB: SG
+  - resultId: SG+SR
+    ingredientA: SG
+    ingredientB: SR
