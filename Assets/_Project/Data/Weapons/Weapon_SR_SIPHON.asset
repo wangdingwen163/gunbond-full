@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1e9a741b25915843b2a5ef3500578a8, type: 3}
+  m_Name: Weapon_SR_SIPHON
+  m_EditorClassIdentifier: 
+  id: SR+SIPHON
+  displayName: "\u566C\u8840\u72D9\u51FB"
+  description: "\u547D\u4E2D\u56DE\u590D\u751F\u547D\u4E0E\u6750\u6599\n\u72D9\u51FB\u67AA\u57FA\u5E95"
+  cardColor: {r: 0.435, g: 0.31, b: 0.485, a: 1}
+  fireMode: 1
+  aimMode: 0
+  damage: 10
+  fireInterval: 1
+  ammoCost: 0.4
+  pierceLimit: 0
+  explosionAnchor: 0
+  explosionRadius: 0
+  explosionDamage: 0
+  explosionYOffset: 5
+  explosionFx: {fileID: 0}
+  explosionSound: {fileID: 0}
+  explosionFxLifetime: 0
+  hitExplosionCooldown: 0
+  jetRange: 8
+  jetRadius: 0.7
+  burnDps: 0
+  burnOnHit: 0
+  damageMergeWindow: 0
+  fireTrail: 0
+  trailDuration: 0
+  trailDps: 0
+  frostOnHit: 0
+  frostDuration: 2.5
+  frostSlow: 0.5
+  frostVulnerability: 0.3
+  siphonHealth: 2
+  siphonMaterial: 1.5
+  fireSound: {fileID: 0}

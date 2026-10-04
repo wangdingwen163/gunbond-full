@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1e9a741b25915843b2a5ef3500578a8, type: 3}
+  m_Name: Weapon_GL_BLAST
+  m_EditorClassIdentifier: 
+  id: GL+BLAST
+  displayName: "\u7206\u88C2\u69B4\u5F39"
+  description: "\u547D\u4E2D\u70B9\u7403\u5F62\u7206\u70B8\n\u69B4\u5F39\u53D1\u5C04\u5668\u57FA\u5E95"
+  cardColor: {r: 0.76, g: 0.485, b: 0.135, a: 1}
+  fireMode: 2
+  aimMode: 0
+  damage: 0
+  fireInterval: 1
+  ammoCost: 0.8
+  pierceLimit: 0
+  explosionAnchor: 0
+  explosionRadius: 3
+  explosionDamage: 18
+  explosionYOffset: 5
+  explosionFx: {fileID: 1137210093971800031, guid: 48a2338d5210ccd4b8c42030f6e0356e, type: 3}
+  explosionSound: {fileID: 8300000, guid: 3a77defcde1caaa40b6f7502547e0c4e, type: 3}
+  explosionFxLifetime: 0.5
+  hitExplosionCooldown: 0
+  jetRange: 8
+  jetRadius: 0.7
+  burnDps: 0
+  burnOnHit: 0
+  damageMergeWindow: 0
+  fireTrail: 0
+  trailDuration: 0
+  trailDps: 0
+  frostOnHit: 0
+  frostDuration: 2.5
+  frostSlow: 0.5
+  frostVulnerability: 0.3
+  siphonHealth: 0
+  siphonMaterial: 0
+  fireSound: {fileID: 0}

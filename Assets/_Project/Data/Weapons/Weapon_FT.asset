@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: FT
   displayName: "\u706B\u7130\u55B7\u5C04\u5668"
-  description: "\u6309\u4F4F\u55B7\u706B\uFF0C\u8FD1\u8DDD\u6301\u7EED\u4F24\u5BB3\n\u5C04\u7A0B\u53EF\u8C03"
-  cardColor: {r: 0.78, g: 0.22, b: 0.08, a: 0.95}
+  description: "\u6309\u4F4F\u55B7\u706B\uFF0C\u8FD1\u8DDD\u6301\u7EED\u4F24\u5BB3"
+  cardColor: {r: 0.78, g: 0.22, b: 0.08, a: 1}
   fireMode: 3
   aimMode: 0
   damage: 1
@@ -26,9 +26,10 @@ MonoBehaviour:
   explosionRadius: 0
   explosionDamage: 0
   explosionYOffset: 0
-  explosionFx: {fileID: 0}
-  explosionSound: {fileID: 0}
+  explosionFx: {fileID: 1137210093971800031, guid: 48a2338d5210ccd4b8c42030f6e0356e, type: 3}
+  explosionSound: {fileID: 8300000, guid: 3a77defcde1caaa40b6f7502547e0c4e, type: 3}
   explosionFxLifetime: 0
+  hitExplosionCooldown: 0
   jetRange: 8
   jetRadius: 0.7
   burnDps: 0
@@ -37,4 +38,10 @@ MonoBehaviour:
   fireTrail: 0
   trailDuration: 0
   trailDps: 0
+  frostOnHit: 0
+  frostDuration: 2.5
+  frostSlow: 0.5
+  frostVulnerability: 0.3
+  siphonHealth: 0
+  siphonMaterial: 0
   fireSound: {fileID: 0}

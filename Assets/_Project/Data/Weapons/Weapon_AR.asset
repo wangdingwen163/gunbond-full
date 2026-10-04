@@ -15,7 +15,7 @@ MonoBehaviour:
   id: AR
   displayName: "\u7A81\u51FB\u6B65\u67AA"
   description: "\u8FDE\u5C04\u7A33\u5B9A\uFF0C\u7EED\u822A\u8F93\u51FA"
-  cardColor: {r: 0.28, g: 0.55, b: 0.32, a: 0.95}
+  cardColor: {r: 0.28, g: 0.55, b: 0.32, a: 1}
   fireMode: 0
   aimMode: 0
   damage: 5
@@ -26,9 +26,10 @@ MonoBehaviour:
   explosionRadius: 0
   explosionDamage: 0
   explosionYOffset: 0
-  explosionFx: {fileID: 0}
-  explosionSound: {fileID: 0}
+  explosionFx: {fileID: 1137210093971800031, guid: 48a2338d5210ccd4b8c42030f6e0356e, type: 3}
+  explosionSound: {fileID: 8300000, guid: 3a77defcde1caaa40b6f7502547e0c4e, type: 3}
   explosionFxLifetime: 0
+  hitExplosionCooldown: 0
   jetRange: 8
   jetRadius: 0.7
   burnDps: 0
@@ -37,4 +38,10 @@ MonoBehaviour:
   fireTrail: 0
   trailDuration: 0
   trailDps: 0
+  frostOnHit: 0
+  frostDuration: 2.5
+  frostSlow: 0.5
+  frostVulnerability: 0.3
+  siphonHealth: 0
+  siphonMaterial: 0
   fireSound: {fileID: 0}

@@ -17,51 +17,138 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 46f6a5531bba5654388c02fa517ff955, type: 2}
   - {fileID: 11400000, guid: 2d4f21b0900cf384994498d85122ceaf, type: 2}
   - {fileID: 11400000, guid: c885791e8b41e044e8df5c5d18c88005, type: 2}
-  - {fileID: 11400000, guid: e3462b3457e108f4f85befa5a99b99d9, type: 2}
-  - {fileID: 11400000, guid: 539a0994211d63143a2e777cab1f0c2c, type: 2}
-  - {fileID: 11400000, guid: 90a37d00b1ea16d4897c1dabcf29316f, type: 2}
-  - {fileID: 11400000, guid: eb635630e9a6ed14b92f296fcd8ec982, type: 2}
-  - {fileID: 11400000, guid: a251c9dc7d1c1cc47b0c5eed42aa3549, type: 2}
-  - {fileID: 11400000, guid: 93fc4024301e178409ed5243b8b20da1, type: 2}
   - {fileID: 11400000, guid: 8283ab2b14be42bdbaefefe25843b459, type: 2}
-  - {fileID: 11400000, guid: 6b6a8affd3a44ec9ad2715266bef1bc4, type: 2}
-  - {fileID: 11400000, guid: 2c0124c9008a43f3a4fb84a013d301e6, type: 2}
-  - {fileID: 11400000, guid: c76f7be8c2034f3f9988a57053c3656f, type: 2}
-  - {fileID: 11400000, guid: 92c76e01e40f432bbcc0e92f0e4ad32e, type: 2}
+  - {fileID: 11400000, guid: 6438eec9557f3994c909dbbdc7c4febe, type: 2}
+  - {fileID: 11400000, guid: 3ab7eec5da9350d46b98b60b56316080, type: 2}
+  - {fileID: 11400000, guid: b5fd52e054e1b6143921690502c62780, type: 2}
+  - {fileID: 11400000, guid: 9757ba6803d933f4cb8fdd7cd632e795, type: 2}
+  - {fileID: 11400000, guid: b3884c901713160468f18e43466c674f, type: 2}
+  - {fileID: 11400000, guid: 01882d0075279d2489fb680ccc512788, type: 2}
+  - {fileID: 11400000, guid: ab63791699403dc44933734a41f71ad7, type: 2}
+  - {fileID: 11400000, guid: e47626706225c5548bd717e302dab593, type: 2}
+  - {fileID: 11400000, guid: c32ec3633f574e6418ef577b2b554172, type: 2}
+  - {fileID: 11400000, guid: b00b94c4dc90ced4c9a614ba2cbed8e6, type: 2}
+  - {fileID: 11400000, guid: ddedfd47aa6a3c14eb9205dfff199119, type: 2}
+  - {fileID: 11400000, guid: aa0f2a125eff57d4cbf601827d77d44b, type: 2}
+  - {fileID: 11400000, guid: 23f1239e83d56d5438a5439bcfb654ba, type: 2}
+  - {fileID: 11400000, guid: 0a7f6ccdda5bd2047bdfbd721b857479, type: 2}
+  - {fileID: 11400000, guid: e359ef172e5a4524c8e27efa6d03382d, type: 2}
+  - {fileID: 11400000, guid: 08630ca1e47ee4c4693e2d63e6dbca3d, type: 2}
+  - {fileID: 11400000, guid: a61fe48ec0e7b44488b06672fcad9a32, type: 2}
+  - {fileID: 11400000, guid: 2b3e5e8286789d14092dbaeab2f23857, type: 2}
+  - {fileID: 11400000, guid: c5d6d6a8a48601342948f48f19f85ad3, type: 2}
+  - {fileID: 11400000, guid: 21d7d887988377c46bce2402f3a66674, type: 2}
+  - {fileID: 11400000, guid: a5eb51c0cadc7e54c86a4711e38eb3a6, type: 2}
+  - {fileID: 11400000, guid: 52b16fdac84ee0a45bf8c2e49cca4e75, type: 2}
+  - {fileID: 11400000, guid: 2c453e94934bbca45bb0178b8705ce71, type: 2}
+  - {fileID: 11400000, guid: 379d119cb320467429c287053e030f50, type: 2}
+  - {fileID: 11400000, guid: 16531d267f9ca454fa37ea50d3f67fa9, type: 2}
+  - {fileID: 11400000, guid: 59ff1bdde749d4b459f4bf9495191a9d, type: 2}
+  - {fileID: 11400000, guid: db582acf0a2db704c848ff7eb1a2eea6, type: 2}
+  - {fileID: 11400000, guid: 1a25da8a833c6074cb66d6439c6259ac, type: 2}
+  - {fileID: 11400000, guid: 8e194ee66532efd4db99877a6e30da65, type: 2}
+  - {fileID: 11400000, guid: b889fa4ea4b0b7144b719311f50e9395, type: 2}
   starterWeapons:
   - {fileID: 11400000, guid: a7ba3e8b1e7340b418707707b0129347, type: 2}
   - {fileID: 11400000, guid: 46f6a5531bba5654388c02fa517ff955, type: 2}
   - {fileID: 11400000, guid: 2d4f21b0900cf384994498d85122ceaf, type: 2}
   - {fileID: 11400000, guid: c885791e8b41e044e8df5c5d18c88005, type: 2}
   - {fileID: 11400000, guid: 8283ab2b14be42bdbaefefe25843b459, type: 2}
+  materials:
+  - {fileID: 11400000, guid: 0018b46185520464bad32f336fa2c5b1, type: 2}
+  - {fileID: 11400000, guid: a64c046510551d94fb863c56360bda51, type: 2}
+  - {fileID: 11400000, guid: 4637a6a99a9061b4f8d2f5f660f41b61, type: 2}
+  - {fileID: 11400000, guid: d1789889afe59f748bce560530785094, type: 2}
+  - {fileID: 11400000, guid: 2303060d216530e48897c795624be939, type: 2}
+  - {fileID: 11400000, guid: 44946374fd6a9ca4ba82d471ea4d5283, type: 2}
   recipes:
-  - resultId: SR+GL
-    ingredientA: SR
-    ingredientB: GL
-  - resultId: AR+SR
-    ingredientA: AR
-    ingredientB: SR
-  - resultId: AR+GL
-    ingredientA: AR
-    ingredientB: GL
-  - resultId: AR+FT
-    ingredientA: AR
-    ingredientB: FT
-  - resultId: SR+FT
-    ingredientA: SR
-    ingredientB: FT
-  - resultId: GL+FT
-    ingredientA: GL
-    ingredientB: FT
-  - resultId: AR+SG
-    ingredientA: AR
-    ingredientB: SG
-  - resultId: FT+SG
-    ingredientA: FT
-    ingredientB: SG
-  - resultId: GL+SG
-    ingredientA: GL
-    ingredientB: SG
-  - resultId: SG+SR
-    ingredientA: SG
-    ingredientB: SR
+  - resultId: GL+BURN
+    baseGunId: GL
+    materialId: BURN
+  - resultId: GL+PIERCE
+    baseGunId: GL
+    materialId: PIERCE
+  - resultId: GL+BLAST
+    baseGunId: GL
+    materialId: BLAST
+  - resultId: GL+FRAG
+    baseGunId: GL
+    materialId: FRAG
+  - resultId: GL+FROST
+    baseGunId: GL
+    materialId: FROST
+  - resultId: GL+SIPHON
+    baseGunId: GL
+    materialId: SIPHON
+  - resultId: SR+BURN
+    baseGunId: SR
+    materialId: BURN
+  - resultId: SR+PIERCE
+    baseGunId: SR
+    materialId: PIERCE
+  - resultId: SR+BLAST
+    baseGunId: SR
+    materialId: BLAST
+  - resultId: SR+FRAG
+    baseGunId: SR
+    materialId: FRAG
+  - resultId: SR+FROST
+    baseGunId: SR
+    materialId: FROST
+  - resultId: SR+SIPHON
+    baseGunId: SR
+    materialId: SIPHON
+  - resultId: AR+BURN
+    baseGunId: AR
+    materialId: BURN
+  - resultId: AR+PIERCE
+    baseGunId: AR
+    materialId: PIERCE
+  - resultId: AR+BLAST
+    baseGunId: AR
+    materialId: BLAST
+  - resultId: AR+FRAG
+    baseGunId: AR
+    materialId: FRAG
+  - resultId: AR+FROST
+    baseGunId: AR
+    materialId: FROST
+  - resultId: AR+SIPHON
+    baseGunId: AR
+    materialId: SIPHON
+  - resultId: FT+BURN
+    baseGunId: FT
+    materialId: BURN
+  - resultId: FT+PIERCE
+    baseGunId: FT
+    materialId: PIERCE
+  - resultId: FT+BLAST
+    baseGunId: FT
+    materialId: BLAST
+  - resultId: FT+FRAG
+    baseGunId: FT
+    materialId: FRAG
+  - resultId: FT+FROST
+    baseGunId: FT
+    materialId: FROST
+  - resultId: FT+SIPHON
+    baseGunId: FT
+    materialId: SIPHON
+  - resultId: SG+BURN
+    baseGunId: SG
+    materialId: BURN
+  - resultId: SG+PIERCE
+    baseGunId: SG
+    materialId: PIERCE
+  - resultId: SG+BLAST
+    baseGunId: SG
+    materialId: BLAST
+  - resultId: SG+FRAG
+    baseGunId: SG
+    materialId: FRAG
+  - resultId: SG+FROST
+    baseGunId: SG
+    materialId: FROST
+  - resultId: SG+SIPHON
+    baseGunId: SG
+    materialId: SIPHON

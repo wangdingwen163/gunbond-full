@@ -59,7 +59,11 @@ public class EnemyMovement : MonoBehaviour
         }
 
         if (enemyHealth.frozen)
-            speed *= Mathf.Max(0.2f, 1f - BuffRuntime.Player.freezeSlow);
+        {
+            // 【P2-C1】武器触发的冻结（frostSlowOverride）与全局强化取较强的那个
+            float slow = Mathf.Max(BuffRuntime.Player.freezeSlow, enemyHealth.frostSlowOverride);
+            speed *= Mathf.Max(0.2f, 1f - slow);
+        }
 
         return speed;
     }

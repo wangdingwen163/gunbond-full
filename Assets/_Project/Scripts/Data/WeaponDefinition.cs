@@ -97,6 +97,9 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("特效销毁时间；<= 0 表示按粒子时长自动算")]
     public float explosionFxLifetime = 0f;
 
+    [Tooltip("命中引爆的最小间隔（秒）；0 = 每次命中都炸。喷火这类高频武器要设 > 0")]
+    public float hitExplosionCooldown = 0f;
+
     [Header("喷射（fireMode = Jet）")]
     public float jetRange = 8f;
     public float jetRadius = 0.7f;
@@ -115,6 +118,22 @@ public class WeaponDefinition : ScriptableObject
     public bool fireTrail = false;
     public float trailDuration = 0f;
     public float trailDps = 0f;
+
+    [Header("霜冻（FROST 材料）")]
+    [Tooltip("命中时冻结目标：减速 + 易伤")]
+    public bool frostOnHit = false;
+    [Tooltip("冻结时长（秒）")]
+    public float frostDuration = 2.5f;
+    [Tooltip("减速比例 0~1（0.5 = 速度砍一半）")]
+    public float frostSlow = 0.5f;
+    [Tooltip("冻结中的易伤加成（0.3 = +30%）")]
+    public float frostVulnerability = 0.3f;
+
+    [Header("噬血（SIPHON 材料）")]
+    [Tooltip("每次命中回复的生命")]
+    public int siphonHealth = 0;
+    [Tooltip("每次命中回复的材料")]
+    public float siphonMaterial = 0f;
 
     [Header("音效")]
     [Tooltip("开火音效；留空则用 AudioSource 自己的 clip")]

@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1e9a741b25915843b2a5ef3500578a8, type: 3}
+  m_Name: Weapon_AR_FROST
+  m_EditorClassIdentifier: 
+  id: AR+FROST
+  displayName: "\u971C\u51BB\u6B65\u67AA"
+  description: "\u547D\u4E2D\u51CF\u901F\u5E76\u63D0\u9AD8\u5176\u53D7\u5230\u7684\u4F24\u5BB3\n\u7A81\u51FB\u6B65\u67AA\u57FA\u5E95"
+  cardColor: {r: 0.315, g: 0.57500005, b: 0.635, a: 1}
+  fireMode: 0
+  aimMode: 0
+  damage: 5
+  fireInterval: 0.2
+  ammoCost: 0.1
+  pierceLimit: 0
+  explosionAnchor: 0
+  explosionRadius: 0
+  explosionDamage: 0
+  explosionYOffset: 5
+  explosionFx: {fileID: 0}
+  explosionSound: {fileID: 0}
+  explosionFxLifetime: 0
+  hitExplosionCooldown: 0
+  jetRange: 8
+  jetRadius: 0.7
+  burnDps: 0
+  burnOnHit: 0
+  damageMergeWindow: 0
+  fireTrail: 0
+  trailDuration: 0
+  trailDps: 0
+  frostOnHit: 1
+  frostDuration: 2.5
+  frostSlow: 0.5
+  frostVulnerability: 0.3
+  siphonHealth: 0
+  siphonMaterial: 0
+  fireSound: {fileID: 0}

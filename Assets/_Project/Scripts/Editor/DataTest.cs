@@ -2,13 +2,12 @@ using System.Reflection;
 using System.Text;
 using UnityEngine;
 using UnityEditor;
-using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 【自测】编辑模式集成测试（不依赖 Play 模式 —— batchmode 下 EnterPlaymode() 会挂）。
-///   A) 数据层：10 把枪 / 4 初始枪 / 6 条配方的字段与映射逐项断言
-///   B) UI 构建：临时造 Canvas + GunManager + UpgradeManager + GunSelectUI，
-///      真的跑一遍 Build() / RebuildFusion()，数卡片数量
+///   A) 数据层：5 基础枪 + 6 材料 + 30 配方 的字段与映射逐项断言
+///   B) UI 构建：临时造 Canvas + 单例，真跑 Build() / RebuildFusion()，数卡片
+///   C) 合成落地：逐条走 SecondSelect（扣料 + 装备）
 /// 跑法：Unity -batchmode -executeMethod DataTest.Run
 /// </summary>
 public static class DataTest
@@ -16,7 +15,6 @@ public static class DataTest
     static int passed;
     static int failed;
 
-    [MenuItem("Tools/GUNBOND/自测（数据层 + UI 构建）", false, 201)]
     public static void Run()
     {
         passed = 0;
@@ -46,141 +44,128 @@ public static class DataTest
         }
         db.Rebuild();
 
-        Check("weapons 数量 = 15", db.weapons.Count == 15, db.weapons.Count.ToString());
-        Check("starterWeapons 数量 = 5", db.starterWeapons.Count == 5, db.starterWeapons.Count.ToString());
-        Check("recipes 数量 = 10", db.recipes.Count == 10, db.recipes.Count.ToString());
+        Check("weapons = 35（5 基础 + 30 结果）", db.weapons.Count == 35, db.weapons.Count.ToString());
+        Check("starterWeapons = 5", db.starterWeapons.Count == 5, db.starterWeapons.Count.ToString());
+        Check("materials = 6", db.materials.Count == 6, db.materials.Count.ToString());
+        Check("recipes = 30", db.recipes.Count == 30, db.recipes.Count.ToString());
 
-        // 初始枪顺序
         string[] starterIds = { "GL", "SR", "AR", "FT", "SG" };
         for (int i = 0; i < starterIds.Length && i < db.starterWeapons.Count; i++)
         {
             WeaponDefinition d = db.starterWeapons[i];
-            Check("starter[" + i + "] = " + starterIds[i],
-                  d != null && d.id == starterIds[i],
-                  d == null ? "null" : d.id);
+            Check("starter[" + i + "] = " + starterIds[i], d != null && d.id == starterIds[i], d == null ? "null" : d.id);
         }
 
-        // 每把枪的期望数值： mode / damage / interval / ammo / mergeWindow
-        object[,] expect =
+        string[] matIds = { "BURN", "PIERCE", "BLAST", "FRAG", "FROST", "SIPHON" };
+        for (int i = 0; i < matIds.Length && i < db.materials.Count; i++)
         {
-            { "GL",    2, 0f,   1f,    0.8f,  0f },
-            { "SR",    1, 10f,  1f,    0.4f,  0f },
-            { "AR",    0, 5f,   0.2f,  0.1f,  0f },
-            { "FT",    3, 1f,   0.05f, 0.05f, 0.4f },
-            { "SR+GL", 2, 15f,  2f,    1.2f,  0f },
-            { "AR+SR", 1, 15f,  0.8f,  0.3f,  0f },
-            { "AR+GL", 2, 0f,   0.5f,  0.6f,  0f },
-            { "AR+FT", 0, 7f,   0.2f,  0.2f,  0f },
-            { "SR+FT", 1, 12f,  0.25f, 0.8f,  0f },
-            { "GL+FT", 3, 2.5f, 0.1f,  0.15f, 0.4f },
-            { "SG",    1, 4f,   0.6f,  0.5f,  0f },
-            { "AR+SG", 1, 3f,   0.3f,  0.4f,  0f },
-            { "FT+SG", 1, 3f,   0.5f,  0.4f,  0f },
-            { "GL+SG", 2, 3f,   0.8f,  0.7f,  0f },
-            { "SG+SR", 1, 6f,   1.2f,  0.9f,  0f },
+            FusionMaterial m = db.materials[i];
+            Check("materials[" + i + "] = " + matIds[i], m != null && m.id == matIds[i], m == null ? "null" : m.id);
+        }
+
+        // ---- 5 把基础枪的数值 ----
+        object[,] bases =
+        {
+            { "GL", 2, 0f,   1f,    0.8f,  0, 3f,   10f },
+            { "SR", 1, 10f,  1f,    0.4f,  0, 0f,   0f },
+            { "AR", 0, 5f,   0.2f,  0.1f,  0, 0f,   0f },
+            { "FT", 3, 1f,   0.05f, 0.05f, 0, 0f,   0f },
+            { "SG", 1, 4f,   0.6f,  0.5f,  5, 0f,   0f },
         };
-
-        for (int i = 0; i < expect.GetLength(0); i++)
+        for (int i = 0; i < bases.GetLength(0); i++)
         {
-            string id = (string)expect[i, 0];
+            string id = (string)bases[i, 0];
             WeaponDefinition d = db.Find(id);
-            if (d == null)
-            {
-                Fail("找不到武器 " + id);
-                continue;
-            }
-            int mode = (int)expect[i, 1];
-            float dmg = (float)expect[i, 2];
-            float interval = (float)expect[i, 3];
-            float ammo = (float)expect[i, 4];
-            float merge = (float)expect[i, 5];
-
-            string got = "mode=" + (int)d.fireMode + " dmg=" + d.damage + " itv=" + d.fireInterval +
-                         " ammo=" + d.ammoCost + " merge=" + d.damageMergeWindow;
-            bool ok = (int)d.fireMode == mode
-                      && Mathf.Abs(d.damage - dmg) < 0.001f
-                      && Mathf.Abs(d.fireInterval - interval) < 0.001f
-                      && Mathf.Abs(d.ammoCost - ammo) < 0.001f
-                      && Mathf.Abs(d.damageMergeWindow - merge) < 0.001f;
-            Check(id + " 数值", ok, got);
+            if (d == null) { Fail("找不到基础枪 " + id); continue; }
+            bool ok = (int)d.fireMode == (int)bases[i, 1]
+                      && Near(d.damage, (float)bases[i, 2])
+                      && Near(d.fireInterval, (float)bases[i, 3])
+                      && Near(d.ammoCost, (float)bases[i, 4])
+                      && d.pierceLimit == (int)bases[i, 5]
+                      && Near(d.explosionRadius, (float)bases[i, 6])
+                      && Near(d.explosionDamage, (float)bases[i, 7]);
+            Check("基础枪 " + id + " 数值", ok, Dump(d));
         }
 
-        // 每条配方：成分与结果都要存在
+        // ---- 抽样断言 30 个结果（覆盖 6 种材料）----
+        CheckResult(db, "GL+BURN", 2, 3f, 10f, -1, 4f, false, false, 0f);     // 灼焰不碰爆炸，只加点燃
+        CheckResult(db, "GL+BLAST", 2, 3f, 18f, -1, 0f, false, false, 0f);
+        CheckResult(db, "SR+PIERCE", 1, 0f, 0f, 3, 0f, false, false, 0f);      // 穿甲 +3
+        CheckResult(db, "SG+FRAG", 1, 3f, 7f, 5, 3f, false, false, 0f);        // 破片：击杀点爆炸 + 溅射点燃
+        CheckResult(db, "AR+FROST", 0, 0f, 0f, -1, 0f, true, false, 0f);
+        CheckResult(db, "AR+SIPHON", 0, 0f, 0f, -1, 0f, false, true, 0f);
+        CheckResult(db, "FT+BLAST", 3, 2.5f, 8f, -1, 0f, false, false, 0.5f);  // 喷火上的爆炸要节流
+
+        // ---- 结构断言：每条配方都能正反查得到 ----
+        int unresolved = 0;
         for (int i = 0; i < db.recipes.Count; i++)
         {
             FusionRecipe r = db.recipes[i];
-            Check("配方[" + i + "] " + r.ingredientA + "+" + r.ingredientB + "→" + r.resultId,
-                  db.Find(r.ingredientA) != null && db.Find(r.ingredientB) != null && db.Find(r.resultId) != null,
-                  "");
+            if (db.Find(r.resultId) == null) { Fail("配方结果不存在：" + r.resultId); continue; }
+            if (db.Find(r.baseGunId) == null) { Fail("配方基础枪不存在：" + r.baseGunId); continue; }
+            if (db.FindMaterial(r.materialId) == null) { Fail("配方材料不存在：" + r.materialId); continue; }
+            WeaponDefinition back = db.ResolveFusion(r.baseGunId, r.materialId);
+            if (back == null || back.id != r.resultId) unresolved++;
         }
+        Check("30 条配方都能 ResolveFusion 回查", unresolved == 0, "失败 " + unresolved + " 条");
 
-        // 每个基础枪的合成选项（集合，顺序另报）
-        string[,] want =
+        // ---- 每把基础枪：6 个选项 / 6 种材料 ----
+        for (int i = 0; i < starterIds.Length; i++)
         {
-            { "GL", "AR+GL|GL+FT|GL+SG|SR+GL" },
-            { "SR", "AR+SR|SG+SR|SR+FT|SR+GL" },
-            { "AR", "AR+FT|AR+GL|AR+SG|AR+SR" },
-            { "FT", "AR+FT|FT+SG|GL+FT|SR+FT" },
-            { "SG", "AR+SG|FT+SG|GL+SG|SG+SR" },
-        };
-        for (int i = 0; i < want.GetLength(0); i++)
-        {
-            string baseId = want[i, 0];
-            var opts = db.OptionsFor(baseId);
-            StringBuilder sb = new StringBuilder();
-            for (int j = 0; j < opts.Count; j++)
-            {
-                if (j > 0) sb.Append("|");
-                sb.Append(opts[j] != null ? opts[j].id : "null");
-            }
-            string[] gotArr = sb.ToString().Split('|');
-            System.Array.Sort(gotArr);
-            string[] wantArr = want[i, 1].Split('|');
-            System.Array.Sort(wantArr);
-            Check("OptionsFor(" + baseId + ") 集合 = " + want[i, 1],
-                  string.Join("|", gotArr) == string.Join("|", wantArr),
-                  "实得顺序: " + sb.ToString());
-        }
-
-        // ResolveFusion 顺序无关
-        Check("ResolveFusion(SR,GL) = SR+GL", IdOf(db.ResolveFusion("SR", "GL")) == "SR+GL", IdOf(db.ResolveFusion("SR", "GL")));
-        Check("ResolveFusion(GL,SR) = SR+GL（反序）", IdOf(db.ResolveFusion("GL", "SR")) == "SR+GL", IdOf(db.ResolveFusion("GL", "SR")));
-        Check("ResolveFusion(SR,AR) = AR+SR", IdOf(db.ResolveFusion("SR", "AR")) == "AR+SR", IdOf(db.ResolveFusion("SR", "AR")));
-        Check("ResolveFusion(GL,AR) = AR+GL", IdOf(db.ResolveFusion("GL", "AR")) == "AR+GL", IdOf(db.ResolveFusion("GL", "AR")));
-
-        // 旧代号翻译（UI 仍可能传旧代号）
-        string[,] legacy = { { "LS", "SR+GL" }, { "SL", "SR+GL" }, { "LA", "AR+GL" }, { "AL", "AR+GL" },
-                             { "AS", "AR+SR" }, { "SA", "AR+SR" }, { "AF", "AR+FT" }, { "FA", "AR+FT" },
-                             { "SF", "SR+FT" }, { "FS", "SR+FT" }, { "LF", "GL+FT" }, { "FL", "GL+FT" } };
-        for (int i = 0; i < legacy.GetLength(0); i++)
-        {
-            string got = GunManager.TranslateLegacy(legacy[i, 0]);
-            Check("TranslateLegacy(" + legacy[i, 0] + ") = " + legacy[i, 1], got == legacy[i, 1], got);
+            var opts = db.OptionsFor(starterIds[i]);
+            var mats = db.MaterialsFor(starterIds[i]);
+            Check("OptionsFor(" + starterIds[i] + ") = 6", opts.Count == 6, opts.Count.ToString());
+            Check("MaterialsFor(" + starterIds[i] + ") = 6", mats.Count == 6, mats.Count.ToString());
         }
     }
 
-    static string IdOf(WeaponDefinition d)
+    /// <summary>resultId / 期望 fireMode / expR / expDmg / pierce / burnDps / frost / siphon / hitExplosionCooldown</summary>
+    static void CheckResult(WeaponDatabase db, string id, int mode, float expR, float expDmg,
+                            int pierce, float burn, bool frost, bool siphon, float cooldown)
     {
-        return d == null ? "null" : d.id;
+        WeaponDefinition d = db.Find(id);
+        if (d == null) { Fail("找不到结果武器 " + id); return; }
+
+        bool ok = (int)d.fireMode == mode
+                  && Near(d.explosionRadius, expR)
+                  && Near(d.explosionDamage, expDmg)
+                  && (pierce < 0 || d.pierceLimit == pierce)
+                  && Near(d.burnDps, burn)
+                  && d.frostOnHit == frost
+                  && (d.siphonHealth > 0) == siphon
+                  && Near(d.hitExplosionCooldown, cooldown);
+        Check(id, ok, Dump(d));
+    }
+
+    static string Dump(WeaponDefinition d)
+    {
+        return "mode=" + (int)d.fireMode + " dmg=" + d.damage + " itv=" + d.fireInterval +
+               " ammo=" + d.ammoCost + " pierce=" + d.pierceLimit +
+               " exp=" + d.explosionRadius + "/" + d.explosionDamage +
+               " burn=" + d.burnDps + " frost=" + d.frostOnHit + " siphon=" + d.siphonHealth +
+               " cool=" + d.hitExplosionCooldown;
+    }
+
+    static bool Near(float a, float b)
+    {
+        return Mathf.Abs(a - b) < 0.001f;
     }
 
     // ============================================================
-    // B) UI 构建（编辑模式）
+    // B) UI 构建
     // ============================================================
 
     static void StageUi()
     {
         Debug.Log("[Test] ----- B UI 构建 -----");
 
-        // 干净的空场景，避免和已有 Canvas 互相干扰
-        Scene scene = UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+        UnityEditor.SceneManagement.EditorSceneManager.NewScene(
             UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,
             UnityEditor.SceneManagement.NewSceneMode.Single);
 
         var canvasGo = new GameObject("TestCanvas", typeof(Canvas));
         canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
 
-        // 编辑模式下 AddComponent 不会跑 Awake → 手动把单例填上
         var gmGo = new GameObject("TestGunManager");
         GunManager gm = gmGo.AddComponent<GunManager>();
         GunManager.instance = gm;
@@ -196,7 +181,7 @@ public static class DataTest
         {
             ui.ShowFirst();
             int firstCards = CountCards(ui, "firstPanel", true);
-            Debug.Log("[Test] 开局卡片数 = " + firstCards + "（期望 5；面板另有 Title/Hint 两个子物体不算）");
+            Debug.Log("[Test] 开局卡片数 = " + firstCards + "（期望 5）");
             Check("开局卡片 = 5", firstCards == 5, firstCards.ToString());
         }
         catch (System.Exception e)
@@ -204,19 +189,19 @@ public static class DataTest
             Fail("ShowFirst 抛异常: " + e.GetType().Name + " " + e.Message);
         }
 
-        // 逐把基础枪打开合成面板，数卡片
+        GunManager gm2 = GunManager.instance;
         for (int i = 0; i < 5; i++)
         {
             um.selectedGun = i;
+            string gid = gm2.StarterId(i);
             try
             {
-                // 编辑模式没有帧循环，Destroy() 不会生效 → 手动清一次，
-                // 模拟 Play 模式下「旧卡在本帧末被销毁」后的状态。
                 ClearChildren(ui, "fusionRow");
                 ui.ShowFusion();
                 int fusionCards = CountCards(ui, "fusionRow", false);
-                Debug.Log("[Test] 槽位 " + i + "（" + um.CurrentGunId + "）合成卡片数 = " + fusionCards + "（期望 4）");
-                Check("槽位 " + i + " 合成卡片 = 4", fusionCards == 4, fusionCards.ToString());
+                var opts = gm2.Database.OptionsFor(gid);
+                Debug.Log("[Test] 槽位 " + i + "（" + gid + "）合成卡片数 = " + fusionCards + "（期望 " + opts.Count + "）");
+                Check("槽位 " + i + " 合成卡片 = " + opts.Count, fusionCards == opts.Count, fusionCards.ToString());
             }
             catch (System.Exception e)
             {
@@ -224,12 +209,16 @@ public static class DataTest
             }
         }
 
-        Time.timeScale = 1f;   // ShowFirst/ShowFusion 会把它设成 0，编辑模式里恢复
+        Time.timeScale = 1f;
     }
+
+    // ============================================================
+    // C) 合成落地
+    // ============================================================
 
     static void StageSelect()
     {
-        Debug.Log("[Test] ----- C 合成落地（SecondSelect）-----");
+        Debug.Log("[Test] ----- C 合成落地（逐条 SecondSelect）-----");
 
         UpgradeManager um = UpgradeManager.instance;
         GunManager gm = GunManager.instance;
@@ -239,24 +228,29 @@ public static class DataTest
             return;
         }
 
-        string[] ids = { "SR+GL", "AR+SR", "AR+GL", "AR+FT", "SR+FT", "GL+FT",
-                         "AR+SG", "FT+SG", "GL+SG", "SG+SR" };
-        for (int i = 0; i < ids.Length; i++)
+        int bad = 0;
+        for (int i = 0; i < gm.Database.recipes.Count; i++)
         {
+            FusionRecipe r = gm.Database.recipes[i];
             MaterialWallet.mat = 100m;
             decimal before = MaterialWallet.mat;
-            um.SecondSelect(ids[i]);
+            um.SecondSelect(r.resultId);
             decimal spent = before - MaterialWallet.mat;
 
             WeaponRuntime wr = gm.currentWeapon as WeaponRuntime;
             string got = (wr != null && wr.def != null) ? wr.def.id : "null";
-
-            Check("SecondSelect(" + ids[i] + ") 装备", got == ids[i], got);
-            Check("SecondSelect(" + ids[i] + ") 扣料 35", spent == 35m, spent.ToString());
+            if (got != r.resultId || spent != 35m)
+            {
+                bad++;
+                Fail("SecondSelect(" + r.resultId + ") → 装备=" + got + " 扣料=" + spent);
+            }
         }
+        Check("30 条融合都能合成（装备正确 + 扣料 35）", bad == 0, "失败 " + bad + " 条");
 
         MaterialWallet.mat = 25m;
     }
+
+    // ============================================================
 
     static int CountCards(GunSelectUI ui, string fieldName, bool skipLabels)
     {
@@ -266,7 +260,6 @@ public static class DataTest
         if (!skipLabels)
             return t.childCount;
 
-        // firstPanel 上有 Title / Hint 两个标签，只数真正的卡片
         int n = 0;
         for (int i = 0; i < t.childCount; i++)
         {
@@ -300,14 +293,12 @@ public static class DataTest
         return go != null ? go.transform : null;
     }
 
-    // ============================================================
-
     static void Check(string name, bool ok, string detail)
     {
         if (ok)
         {
             passed++;
-            Debug.Log("[Test] OK   " + name + (string.IsNullOrEmpty(detail) ? "" : "   (" + detail + ")"));
+            Debug.Log("[Test] OK   " + name);
         }
         else
         {

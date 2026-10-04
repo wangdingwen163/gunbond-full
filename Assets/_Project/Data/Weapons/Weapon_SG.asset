@@ -15,10 +15,10 @@ MonoBehaviour:
   id: SG
   displayName: "\u9730\u5F39\u67AA"
   description: "\u4E00\u6B21\u6253\u7A7F\u4E00\u6392\uFF0C\u8FD1\u8DDD\u7206\u53D1"
-  cardColor: {r: 0.62, g: 0.52, b: 0.2, a: 0.95}
+  cardColor: {r: 0.62, g: 0.52, b: 0.2, a: 1}
   fireMode: 1
   aimMode: 0
-  damage: 4.0
+  damage: 4
   fireInterval: 0.6
   ammoCost: 0.5
   pierceLimit: 5
@@ -26,9 +26,10 @@ MonoBehaviour:
   explosionRadius: 0
   explosionDamage: 0
   explosionYOffset: 0
-  explosionFx: {fileID: 0}
-  explosionSound: {fileID: 0}
+  explosionFx: {fileID: 1137210093971800031, guid: 48a2338d5210ccd4b8c42030f6e0356e, type: 3}
+  explosionSound: {fileID: 8300000, guid: 3a77defcde1caaa40b6f7502547e0c4e, type: 3}
   explosionFxLifetime: 0
+  hitExplosionCooldown: 0
   jetRange: 8
   jetRadius: 0.7
   burnDps: 0
@@ -37,4 +38,10 @@ MonoBehaviour:
   fireTrail: 0
   trailDuration: 0
   trailDps: 0
+  frostOnHit: 0
+  frostDuration: 2.5
+  frostSlow: 0.5
+  frostVulnerability: 0.3
+  siphonHealth: 0
+  siphonMaterial: 0
   fireSound: {fileID: 0}

@@ -128,8 +128,6 @@ public class GunManager : MonoBehaviour
 
         WeaponDefinition d = db.Find(idOrLegacyCode);
         if (d == null)
-            d = db.Find(TranslateLegacy(idOrLegacyCode));
-        if (d == null)
         {
             Debug.LogWarning("[GunManager] 找不到武器定义：" + idOrLegacyCode);
             return;
@@ -200,30 +198,19 @@ public class GunManager : MonoBehaviour
         }
     }
 
-    /// <summary>旧的两位融合代号 → 数据 id。</summary>
-    public static string TranslateLegacy(string code)
+    /// <summary>【P2-C1】按「基础枪 × 材料」装备。</summary>
+    public void EquipFusion(string baseGunId, string materialId)
     {
-        switch (code)
+        WeaponDatabase db = Database;
+        if (db == null)
+            return;
+
+        WeaponDefinition d = db.ResolveFusion(baseGunId, materialId);
+        if (d == null)
         {
-            case "LS":
-            case "SL":
-                return "SR+GL";
-            case "LA":
-            case "AL":
-                return "AR+GL";
-            case "AS":
-            case "SA":
-                return "AR+SR";
-            case "AF":
-            case "FA":
-                return "AR+FT";
-            case "SF":
-            case "FS":
-                return "SR+FT";
-            case "LF":
-            case "FL":
-                return "GL+FT";
+            Debug.LogWarning("[GunManager] 没有配方：" + baseGunId + " × " + materialId);
+            return;
         }
-        return code;
+        EquipDefinition(d);
     }
 }

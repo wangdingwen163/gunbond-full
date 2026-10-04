@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b22567db7323c84982c63cdc04cd059, type: 3}
+  m_Name: Material_BLAST
+  m_EditorClassIdentifier: 
+  id: BLAST
+  displayName: "\u7206\u88C2\u6838\u5FC3"
+  description: "\u547D\u4E2D\u70B9\u7403\u5F62\u7206\u70B8"
+  cardColor: {r: 0.8, g: 0.55, b: 0.15, a: 1}

@@ -39,6 +39,7 @@ public class WeaponRuntime : MonoBehaviour
     float lightTimer;
     float laserTimer;
     float nextShotSound;
+    float lastHitExplodeAt;
     int mask;
     bool cached;
 
@@ -203,7 +204,7 @@ public class WeaponRuntime : MonoBehaviour
             end = hit.point;
             EnemyHealth enemy = FindEnemy(hit.collider);
             bool killed = CombatUtil.HurtEnemy(hit.collider, def.damage, hit.point);
-            ApplyOnHit(enemy, killed);
+            ApplyOnHit(enemy, killed, hit.point);
         }
 
         GunMuzzle.FlashOn(this, origin, end);
@@ -233,7 +234,7 @@ public class WeaponRuntime : MonoBehaviour
 
             bool killed = CombatUtil.HurtEnemy(hits[i].collider, def.damage, hits[i].point);
             end = hits[i].point;
-            ApplyOnHit(enemy, killed);
+            ApplyOnHit(enemy, killed, hits[i].point);
 
             pierced++;
             if (pierced >= limit)
@@ -279,7 +280,7 @@ public class WeaponRuntime : MonoBehaviour
                 if (enemy == null || enemy.isdead || !seen.Add(enemy))
                     continue;
                 bool killed = CombatUtil.HurtEnemy(hits[i].collider, def.damage, hits[i].point);
-                ApplyOnHit(enemy, killed);
+                ApplyOnHit(enemy, killed, hits[i].point);
                 pierced++;
                 if (pierced >= limit)
                     break;
@@ -332,15 +333,15 @@ public class WeaponRuntime : MonoBehaviour
             return;
 
         bool killed = CombatUtil.HurtEnemy(col, def.damage, point, def.damageMergeWindow);
-        ApplyOnHit(enemy, killed);
+        ApplyOnHit(enemy, killed, point);
     }
 
     // ============================================================
     // 附加效果 / 爆炸
     // ============================================================
 
-    /// <summary>命中后：点燃 + （KillPoint 时）击杀爆炸。</summary>
-    void ApplyOnHit(EnemyHealth enemy, bool killed)
+    /// <summary>命中后：点燃 + 霜冻 + 噬血 + 命中爆炸 + （KillPoint 时）击杀爆炸。</summary>
+    void ApplyOnHit(EnemyHealth enemy, bool killed, Vector3 point)
     {
         if (enemy == null)
             return;
@@ -350,8 +351,42 @@ public class WeaponRuntime : MonoBehaviour
         if (def.burnDps > 0f && (def.burnOnHit || killAnchor))
             ApplyBurn(enemy, def.burnDps, killAnchor);
 
+        // 【P2-C1】霜冻核心：命中减速 + 易伤
+        if (def.frostOnHit)
+            enemy.ApplyFrost(def.frostDuration, def.frostSlow, def.frostVulnerability);
+
+        // 【P2-C1】噬血核心：命中回血 / 回材料
+        if (def.siphonHealth > 0 || def.siphonMaterial > 0f)
+            ApplySiphon();
+
+        // 【P2-C1】爆裂核心：非 Explosion 模式也在命中点引爆
+        //   （Explosion 模式自己在 FireExplosion 里炸；喷火这类高频武器按 hitExplosionCooldown 节流）
+        if (def.explosionRadius > 0f
+            && def.explosionAnchor == ExplosionAnchor.HitPoint
+            && def.fireMode != WeaponFireMode.Explosion)
+        {
+            if (Time.time - lastHitExplodeAt >= def.hitExplosionCooldown)
+            {
+                lastHitExplodeAt = Time.time;
+                ExplodeAt(point);
+            }
+        }
+
         if (killed && killAnchor)
             ExplodeAt(enemy.transform.position);
+    }
+
+    /// <summary>【P2-C1 · SIPHON 材料】命中回复生命 / 材料。</summary>
+    void ApplySiphon()
+    {
+        if (def.siphonHealth > 0)
+        {
+            PlayerHealth ph = FindPlayer();
+            if (ph != null)
+                ph.Heal(def.siphonHealth);
+        }
+        if (def.siphonMaterial > 0f)
+            MaterialWallet.mat += (decimal)def.siphonMaterial;
     }
 
     /// <summary>
@@ -461,6 +496,19 @@ public class WeaponRuntime : MonoBehaviour
 
         dir = transform.forward;
         dist = MaxRayDistance;
+    }
+
+    PlayerHealth player;
+
+    PlayerHealth FindPlayer()
+    {
+        if (player == null)
+        {
+            GameObject go = GameObject.FindGameObjectWithTag("Player");
+            if (go != null)
+                player = go.GetComponent<PlayerHealth>();
+        }
+        return player;
     }
 
     static EnemyHealth FindEnemy(Collider col)

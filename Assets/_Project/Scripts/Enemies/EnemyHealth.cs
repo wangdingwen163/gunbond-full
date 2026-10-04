@@ -21,6 +21,9 @@ public class EnemyHealth : MonoBehaviour
     public float frozenVulnerability = 0.3f;
     private float frozenUntil;
 
+    [Tooltip("【P2-C1】被武器冻住时的减速比例（0 = 用全局 BuffRuntime.Player.freezeSlow）")]
+    public float frostSlowOverride;
+
     [Header("Markers / 战局标记（P2-A2 2026-10-02）")]
     [Tooltip("被强化过的敌人红色标记强度（每层）")]
     public float buffMarkStrength = 0.25f;
@@ -171,11 +174,25 @@ public class EnemyHealth : MonoBehaviour
         }
     }
 
-    void ApplyFrozen()
+    void ApplyFrozen(float duration = -1f)
     {
         frozen = true;
-        frozenUntil = Time.time + Mathf.Max(0.5f, frozenDuration);
+        float d = duration > 0f ? duration : frozenDuration;
+        frozenUntil = Time.time + Mathf.Max(0.5f, d);
         RefreshTint();
+    }
+
+    /// <summary>
+    /// 【P2-C1 · FROST 材料】被武器命中时触发的冻结（区别于全局 freezeSlow 强化）。
+    /// 减速值存在敌人自己身上，所以不同敌人可以被不同武器冻到不同程度。
+    /// </summary>
+    public void ApplyFrost(float duration, float slow, float vulnerability)
+    {
+        if (slow > 0f)
+            frostSlowOverride = slow;
+        if (vulnerability > frozenVulnerability)
+            frozenVulnerability = vulnerability;
+        ApplyFrozen(duration);
     }
 
     /// <summary>
