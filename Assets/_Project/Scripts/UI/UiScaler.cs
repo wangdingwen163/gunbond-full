@@ -17,8 +17,15 @@ using UnityEngine.UI;
 ///   而且构建版本（build）里同样生效，不依赖"记得在场景里点一下"。
 ///
 /// 取值：ScaleWithScreenSize · 参考 1600×900 · MatchWidthOrHeight 0.5
-///   → 在 1600×900 下 scaleFactor = 1，**画面与今天逐像素一致**（不会动到已调好的版面）；
+///   → 在 1600×900 下 scaleFactor = 1，**画面与之前逐像素一致**（不会动到已调好的版面）；
 ///     视图更小时等比缩小 → 永远不会把 UI 顶出去。
+///
+/// ⚠️ 踩过的坑（第一版写错、已撤）：
+///   我曾在 Apply() 里"顺手把根画布的 sizeDelta 直接写成期望尺寸"，
+///   想在**同一帧**就让后建的 UI 读到正确宽度。
+///   实测下来这个期望值算歪了（日志打出 屏 1170x669 却把画布写成 3174x1815 = 2 倍），
+///   而且它会**覆盖 Unity 自己正确的计算** → 界面被放大 2 倍、四边被切。
+///   结论：**不要替 Unity 算画布尺寸。** 交给 CanvasScaler，读取方改成"下一帧自校正"。
 /// </summary>
 public static class UiScaler
 {
@@ -27,22 +34,7 @@ public static class UiScaler
 
     static bool applied;
 
-    /// <summary>按 CanvasScaler 的算法反推本帧画布应该有多大（与 Scaler 参数同源，不另立一套）。</summary>
-    public static Vector2 ExpectedCanvasSize()
-    {
-        float w = Screen.width > 0 ? Screen.width : Reference.x;
-        float h = Screen.height > 0 ? Screen.height : Reference.y;
-
-        float sw = w / Reference.x;
-        float sh = h / Reference.y;
-        float scale = Mathf.Pow(2f, Mathf.Lerp(Mathf.Log(sw, 2f), Mathf.Log(sh, 2f), Match));
-        if (scale <= 0f || float.IsNaN(scale))
-            scale = 1f;
-
-        return new Vector2(w / scale, h / scale);
-    }
-
-    /// <summary>幂等：重复调用无副作用（但每次都刷新一次画布，保证本帧就能读到正确尺寸）。</summary>
+    /// <summary>幂等：重复调用只补缺失的 Scaler，不会反复改已配好的值。</summary>
     public static void Apply()
     {
         Canvas[] all = Object.FindObjectsOfType<Canvas>(true);
@@ -70,26 +62,6 @@ public static class UiScaler
             s.referencePixelsPerUnit = 100f;
         }
 
-        // 关键：强制本帧就把画布尺寸算出来。
-        //   否则同一帧里后建的 GunSelectUI 会读到未缩放的画布宽（1170），
-        //   rowScale 会算成 0.731（偏小），卡片虽然能显示但会整体缩一号。
-        //
-        //   实测：`Canvas.ForceUpdateCanvases()` 只管图形/布局重建，**不管 Overlay 画布的根尺寸**，
-        //   所以这里再把根画布的 sizeDelta 直接写成期望值（与上面那套 Scaler 参数同源），
-        //   保证本帧 rect 就是对的；下一帧 Canvas 自己算出来的也是同一个值，不会冲突。
-        Canvas.ForceUpdateCanvases();
-
-        Vector2 expected = ExpectedCanvasSize();
-        for (int i = 0; i < all.Length; i++)
-        {
-            Canvas c = all[i];
-            if (c == null || !c.isRootCanvas)
-                continue;
-            RectTransform rt = c.GetComponent<RectTransform>();
-            if (rt != null)
-                rt.sizeDelta = expected;
-        }
-
         if (touched > 0 || !applied)
         {
             applied = true;
@@ -97,13 +69,15 @@ public static class UiScaler
             for (int i = 0; i < all.Length; i++)
                 if (all[i] != null && all[i].isRootCanvas) { probe = all[i]; break; }
 
-            if (probe != null)
+            if (probe != null && probe.GetComponent<RectTransform>() != null)
             {
+                // 注意：这一行是**诊断用**。此刻画布尺寸可能还是本帧的旧值，
+                // 下一帧才准 —— 所以不要拿它去驱动布局（GunSelectUI 已改成下一帧自校正）。
                 RectTransform rt = probe.GetComponent<RectTransform>();
-                Debug.Log("[UiScaler] 主 Canvas 缩放就绪 · 模式 ScaleWithScreenSize · 参考 "
+                Debug.Log("[UiScaler] 主 Canvas 缩放就绪 · ScaleWithScreenSize · 参考 "
                           + Reference.x + "x" + Reference.y + " · match " + Match
-                          + " · 本帧画布 " + (rt != null ? rt.rect.width.ToString("0") + "x" + rt.rect.height.ToString("0") : "?")
                           + " · 屏 " + Screen.width + "x" + Screen.height
+                          + " · 本帧画布(诊断) " + rt.rect.width.ToString("0") + "x" + rt.rect.height.ToString("0")
                           + (touched > 0 ? "（本次新加 Scaler " + touched + " 个）" : "（沿用已有 Scaler）"));
             }
         }
