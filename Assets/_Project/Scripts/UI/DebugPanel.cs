@@ -36,6 +36,7 @@ public class DebugPanel : MonoBehaviour
     // 【P2-C5】UI 出界自查
     string hudAudit = "(待检测)";
     float hudAuditAt;
+    string lastAuditSig = "";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset()
@@ -239,6 +240,7 @@ public class DebugPanel : MonoBehaviour
 
         var all = FindObjectsOfType<RectTransform>(true);
         var sb = new StringBuilder();
+        var sig = new StringBuilder();
         int bad = 0;
         var corners = new Vector3[4];
         for (int i = 0; i < all.Length; i++)
@@ -255,6 +257,7 @@ public class DebugPanel : MonoBehaviour
                 continue;
             if (minX < -1f || minY < -1f || maxX > Screen.width + 1f || maxY > Screen.height + 1f)
             {
+                sig.Append(rt.name).Append('|');
                 if (bad < 4)
                     sb.AppendLine("  ! " + rt.name + "  x" + minX.ToString("0") + ".." + maxX.ToString("0")
                                   + "  y" + minY.ToString("0") + ".." + maxY.ToString("0"));
@@ -266,6 +269,20 @@ public class DebugPanel : MonoBehaviour
                    + (bad == 0
                         ? "  (无 UI 出界)"
                         : sb.ToString() + (bad > 4 ? "  …共 " + bad + " 个" : ""));
+
+        // 【P2-C5】同一份清单同时打 Console（只在变化时打）——
+        //   这样鼎文可以直接复制文本给我，不用辛苦读面板
+        string s = sig.ToString();
+        if (bad > 0 && s != lastAuditSig)
+        {
+            lastAuditSig = s;
+            Debug.Log("[DebugPanel] UI 出界 " + bad + " 个（参考）\n" + sb.ToString());
+        }
+        else if (bad == 0 && lastAuditSig.Length > 0)
+        {
+            lastAuditSig = "";
+            Debug.Log("[DebugPanel] UI 出界已全部回到屏内");
+        }
     }
 
     void Toast(string s)
