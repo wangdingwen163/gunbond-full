@@ -140,6 +140,98 @@ public static class P2_5_KenneyVerify
 
         // 阶段 0（最后跑）：拍当前场景的真实游戏画面（若场景里有 Main Camera）
         ShotRealGame();
+
+        // 最后：后处理死因诊断
+        DiagnosePostFx();
+    }
+
+    // ============================================================ 后处理死因诊断
+    // 两组图哈希完全相同 => PostFxCamera 没在工作。到底是：
+    //   (a) Shader.Find 找不到 / isSupported=false  → shader 问题
+    //   (b) OnRenderImage 根本没被调用               → 管线问题
+    // 做法：把后处理 shader **单独拿出来**手动 blit 一次，对比输入/输出。
+    [MenuItem("Tools/GUNBOND/P2.5-Kenney/⑦ 诊断后处理（为何开关无效）", false, 7)]
+    public static void DiagnosePostFx()
+    {
+        System.IO.Directory.CreateDirectory(OutDir);
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("=============== 后处理诊断 ===============");
+
+        var sh = Shader.Find("GUNBOND/PostFx");
+        sb.AppendLine("Shader.Find(\"GUNBOND/PostFx\") = " + (sh == null ? "❌ null" : "✅ " + sh.name));
+        if (sh != null) sb.AppendLine("  isSupported = " + sh.isSupported);
+
+        var postScripts = Object.FindObjectsOfType<PostFxCamera>(true);
+        sb.AppendLine("场景里 PostFxCamera 数量 = " + postScripts.Length);
+        foreach (var p in postScripts)
+            sb.AppendLine("  · " + p.gameObject.name + "  enabled=" + p.enabled + "  effectOn=" + p.effectOn +
+                          "  曝光=" + p.exposure + "  isActiveAndEnabled=" + p.isActiveAndEnabled);
+
+        // ---- 手动 blit 测试：shader 本身有没有效果 ----
+        var cam = Camera.main;
+        if (cam != null && sh != null && sh.isSupported)
+        {
+            int w = 800, h = 450;
+            var rtSrc = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32);
+            var rtDst = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32);
+            var prevT = cam.targetTexture;
+            cam.targetTexture = rtSrc;
+            cam.Render();
+
+            var mat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
+            if (postScripts.Length > 0)
+            {
+                var p = postScripts[0];
+                mat.SetFloat("_Threshold", p.threshold); mat.SetFloat("_BloomStrength", p.bloomStrength);
+                mat.SetFloat("_Exposure", p.exposure); mat.SetFloat("_Saturation", p.saturation);
+                mat.SetFloat("_Vignette", p.vignette); mat.SetFloat("_ShadowStart", p.shadowStart);
+                mat.SetFloat("_ShadowWidth", p.shadowWidth); mat.SetFloat("_ShadowDesat", p.shadowDesat);
+                mat.SetFloat("_ShadowDarken", p.shadowDarken);
+            }
+            // 先做亮部提取→模糊→合成（复刻 OnRenderImage）
+            int bw = Mathf.Max(2, w / 2), bh = Mathf.Max(2, h / 2);
+            var a = RenderTexture.GetTemporary(bw, bh, 0, RenderTextureFormat.DefaultHDR);
+            var b = RenderTexture.GetTemporary(bw, bh, 0, RenderTextureFormat.DefaultHDR);
+            Graphics.Blit(rtSrc, a, mat, 0);
+            mat.SetVector("_BlurDir", new Vector4(1f, 0f, 0f, 0f)); Graphics.Blit(a, b, mat, 1);
+            mat.SetVector("_BlurDir", new Vector4(0f, 1f, 0f, 0f)); Graphics.Blit(b, a, mat, 2);
+            mat.SetTexture("_BloomTex", a);
+            Graphics.Blit(rtSrc, rtDst, mat, 3);   // 合成
+
+            DumpRT(rtSrc, "diag_postSRC_800x450.png");
+            DumpRT(rtDst, "diag_postDST_800x450.png");
+            sb.AppendLine("手动 blit 已出图：diag_postSRC（原）+ diag_postDST（过后处理）");
+
+            cam.targetTexture = prevT;
+            RenderTexture.ReleaseTemporary(a); RenderTexture.ReleaseTemporary(b);
+            RenderTexture.ReleaseTemporary(rtSrc); RenderTexture.ReleaseTemporary(rtDst);
+            Object.DestroyImmediate(mat);
+        }
+        else
+        {
+            sb.AppendLine("跳过 blit 测试（无相机 / shader 缺失 / 不支持）");
+        }
+
+        sb.AppendLine("\n【判读】");
+        sb.AppendLine("  若 diag_postSRC 与 diag_postDST 不同 → shader 本身有效 → 问题在 OnRenderImage 没被调用");
+        sb.AppendLine("  若两张相同 → shader 无效（编译失败/isSupported=false）");
+        sb.AppendLine("  （也可自己比哈希，两个文件就在同目录）");
+
+        Debug.Log(sb.ToString());
+        File.WriteAllText(Path.Combine(OutDir, "postfx_diag.txt"), sb.ToString(), new UTF8Encoding(false));
+    }
+
+    static void DumpRT(RenderTexture rt, string file)
+    {
+        var prev = RenderTexture.active;
+        RenderTexture.active = rt;
+        var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        tex.Apply();
+        File.WriteAllBytes(Path.Combine(OutDir, file), tex.EncodeToPNG());
+        RenderTexture.active = prev;
+        Object.DestroyImmediate(tex);
+        Debug.Log("[P2.5] 诊断图：" + Path.Combine(OutDir, file));
     }
 
     // ============================================================ 准备灯光/环境（共用）
