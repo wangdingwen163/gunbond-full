@@ -291,6 +291,7 @@ public class GunSelectUI : MonoBehaviour
         fusionPanel.SetActive(false);
         Time.timeScale = 0f;
         ArmPanel();
+        Debug.Log("[GunSelectUI] ShowFirst ✔ 开局面板已显示（时间已冻结）");
     }
 
     public void ShowFusion()

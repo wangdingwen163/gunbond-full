@@ -340,7 +340,14 @@ public class PauseMenu : MonoBehaviour
     {
         GameAudio.Save();
         isOpen = false;
-        CoverUI.skipToGunSelect = true;
+        // 【P2-C2c】不再 skip 封面。
+        //   原来这里写 true，想"重开时直接进选枪"；但那条路径很脆：
+        //   封面已隐藏 + timeScale=0，一旦开局面板没建起来（数据表/顺序问题）
+        //   玩家就面对一个冻住、又没有任何可点东西的画面（顶文实测：
+        //   "没有开始/进入教程/设置，点击玩的界面也没反应"）。
+        //   改成跟首次开局走**同一条已知正常的路径**：显示封面 → 点“开始” → 进选枪。
+        //   （另：CoverUI 里加了看门狗，即使将来再出现同类问题也不会卡死。）
+        CoverUI.skipToGunSelect = false;
         MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;
         BuffRuntime.Reset();

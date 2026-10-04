@@ -27,6 +27,21 @@ public static class UiScaler
 
     static bool applied;
 
+    /// <summary>按 CanvasScaler 的算法反推本帧画布应该有多大（与 Scaler 参数同源，不另立一套）。</summary>
+    public static Vector2 ExpectedCanvasSize()
+    {
+        float w = Screen.width > 0 ? Screen.width : Reference.x;
+        float h = Screen.height > 0 ? Screen.height : Reference.y;
+
+        float sw = w / Reference.x;
+        float sh = h / Reference.y;
+        float scale = Mathf.Pow(2f, Mathf.Lerp(Mathf.Log(sw, 2f), Mathf.Log(sh, 2f), Match));
+        if (scale <= 0f || float.IsNaN(scale))
+            scale = 1f;
+
+        return new Vector2(w / scale, h / scale);
+    }
+
     /// <summary>幂等：重复调用无副作用（但每次都刷新一次画布，保证本帧就能读到正确尺寸）。</summary>
     public static void Apply()
     {
@@ -58,7 +73,22 @@ public static class UiScaler
         // 关键：强制本帧就把画布尺寸算出来。
         //   否则同一帧里后建的 GunSelectUI 会读到未缩放的画布宽（1170），
         //   rowScale 会算成 0.731（偏小），卡片虽然能显示但会整体缩一号。
+        //
+        //   实测：`Canvas.ForceUpdateCanvases()` 只管图形/布局重建，**不管 Overlay 画布的根尺寸**，
+        //   所以这里再把根画布的 sizeDelta 直接写成期望值（与上面那套 Scaler 参数同源），
+        //   保证本帧 rect 就是对的；下一帧 Canvas 自己算出来的也是同一个值，不会冲突。
         Canvas.ForceUpdateCanvases();
+
+        Vector2 expected = ExpectedCanvasSize();
+        for (int i = 0; i < all.Length; i++)
+        {
+            Canvas c = all[i];
+            if (c == null || !c.isRootCanvas)
+                continue;
+            RectTransform rt = c.GetComponent<RectTransform>();
+            if (rt != null)
+                rt.sizeDelta = expected;
+        }
 
         if (touched > 0 || !applied)
         {

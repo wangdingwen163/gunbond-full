@@ -74,6 +74,59 @@ public class CoverUI : MonoBehaviour
     {
         if (!built)
             TryBuild();
+        if (!built)
+            return;
+
+        Watchdog();
+    }
+
+    float watchdogAt = -1f;
+
+    /// <summary>
+    /// 【P2-C2c 防死锁】封面被隐藏了、时间又是冻结的，而屏幕上**没有任何已知的可选 UI**
+    /// —— 那玩家就卡死了（顶文实测："点击玩的界面也没有任何反应"）。
+    /// 这时把封面放回来，至少给一条出路。
+    /// 只在 `timeScale <= 0` 时判断 → 正常游玩（timeScale=1）永远不会误触发。
+    /// </summary>
+    void Watchdog()
+    {
+        bool hidden = panel != null && !panel.activeSelf;
+        if (!hidden || Time.timeScale > 0f || OtherChoiceUiUp())
+        {
+            watchdogAt = -1f;
+            return;
+        }
+
+        if (watchdogAt < 0f)
+        {
+            watchdogAt = Time.unscaledTime;
+            return;
+        }
+        if (Time.unscaledTime - watchdogAt < 3f)
+            return;
+
+        watchdogAt = -1f;
+        Debug.LogWarning("[CoverUI] 看门狗：时间已冻结但屏幕上没有任何可选 UI → 把封面放回来（防卡死）");
+        ShowCover();
+    }
+
+    /// <summary>屏幕上是否已有别的可选 UI（选枪 / 暂停 / 强化三选一）。</summary>
+    static bool OtherChoiceUiUp()
+    {
+        if (GunSelectUI.IsShowing) return true;   // 含合成面板
+        if (PauseMenu.isOpen) return true;        // 含叠在暂停上的融合图鉴
+        if (BuffRuntime.uiOpen) return true;      // 强化三选一
+        return false;
+    }
+
+    /// <summary>把封面重新显示出来（看门狗用）。</summary>
+    public void ShowCover()
+    {
+        isOpen = true;
+        if (panel != null)
+            panel.SetActive(true);
+        Time.timeScale = 0f;
+        watchdogAt = -1f;
     }
 
     void TryBuild()
