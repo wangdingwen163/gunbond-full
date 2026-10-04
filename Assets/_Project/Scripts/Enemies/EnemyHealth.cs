@@ -89,7 +89,9 @@ public class EnemyHealth : MonoBehaviour
         //   另外不能直接用 GetComponentInChildren：部分敌人身上 DeathParticles
         //   排在 HitParticles 前面，会误取到「死亡爆炸」当受击特效。
         enenrypar = FindHitParticles();
-        FxScale.Apply(enenrypar);
+        // 整个敌人身上的粒子都缩（受击 + 死亡）；
+        // 注意这里**不用** ApplyExplosion —— 受击火花基础值本来就小，再压一半就看不见了
+        FxScale.ApplyIn(gameObject, 1f);
         enemyani = GetComponent<Animator>();
         enecollider = GetComponent<CapsuleCollider>();
 

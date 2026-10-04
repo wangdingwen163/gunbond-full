@@ -420,7 +420,7 @@ public class WeaponRuntime : MonoBehaviour
         if (def.explosionFx != null)
         {
             ParticleSystem exp = Instantiate(def.explosionFx, fxPos, Quaternion.identity);
-            FxScale.Apply(exp);   // 【P2-C5】爆炸特效按总强度缩放
+            FxScale.ApplyExplosion(exp.gameObject);   // 【P2-C5】整个爆炸 prefab 层级都要缩
             exp.Play();
             float life = def.explosionFxLifetime;
             if (life <= 0f)

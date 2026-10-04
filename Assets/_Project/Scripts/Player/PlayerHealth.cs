@@ -39,6 +39,21 @@ public class PlayerHealth : MonoBehaviour
 
         if (playaudio == null)
             playaudio = gameObject.AddComponent<AudioSource>();
+
+        // 【P2-C5】受伤红屏（场景里叫 damim）原来尺寸远超屏幕
+        //   （实测 4422x2184 px，是屏幕的 3 倍）→ 拉回正好铺满，并且**不抢点击**。
+        //   注：运行时改 RectTransform，不动场景文件。
+        if (damageimage != null)
+        {
+            RectTransform rt = damageimage.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            rt.localScale = Vector3.one;
+            damageimage.raycastTarget = false;
+        }
     }
 
     void BindHudTexts()

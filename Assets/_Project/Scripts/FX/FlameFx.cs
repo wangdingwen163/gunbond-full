@@ -190,7 +190,7 @@ public static class FlameFx
         {
             Vector3 pos = point + Vector3.up * 0.45f;
             ParticleSystem exp = Object.Instantiate(fx, pos, Quaternion.identity);
-            FxScale.Apply(exp);   // 【P2-C5】爆炸特效按总强度缩放
+            FxScale.ApplyExplosion(exp.gameObject);   // 【P2-C5】整个爆炸 prefab 层级都要缩
             exp.Play();
             if (life <= 0f)
                 life = exp.main.duration + exp.main.startLifetime.constantMax;
