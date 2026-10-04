@@ -552,7 +552,7 @@ public static class P2_5_KenneyVerify
             }
             big.SetPixels(outPx);
             big.Apply();
-            string up = Path.Combine(OutDir, "kenney_pixel_UPSCALED_" + upW + "x" + upH + ".png");
+            string up = Path.Combine(OutDir, Path.GetFileNameWithoutExtension(file) + "_UPSCALED_" + upW + "x" + upH + ".png");
             File.WriteAllBytes(up, big.EncodeToPNG());
             Debug.Log("[P2.5] 像素化放大图：" + up);
             Object.DestroyImmediate(big);
