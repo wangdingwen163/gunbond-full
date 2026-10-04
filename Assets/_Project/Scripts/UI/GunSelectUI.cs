@@ -22,6 +22,9 @@ public class GunSelectUI : MonoBehaviour
     Sprite whiteSprite;
     bool built;
 
+    /// <summary>【P2-C1 修复】一行卡片可用宽度（画布单位）。Build() 时按画布实测宽度算。</summary>
+    float rowUsableWidth = 1520f;
+
     /// <summary>【P2-B · M4】武器总表（唯一数据源）。</summary>
     static WeaponDatabase Database
     {
@@ -52,11 +55,14 @@ public class GunSelectUI : MonoBehaviour
 
     void HandleKeys()
     {
+        // 【P2-C1 修复】卡片数从 4 增到 5/6，数字键也扩到 1~6
         int n = -1;
         if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) n = 0;
         else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) n = 1;
         else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) n = 2;
         else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) n = 3;
+        else if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) n = 4;
+        else if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) n = 5;
 
         if (n < 0)
             return;
@@ -147,32 +153,42 @@ public class GunSelectUI : MonoBehaviour
         dim.color = new Color(0.05f, 0.05f, 0.06f, 0.82f);
         dim.raycastTarget = true;
 
+        // 【P2-C1 修复】取画布实测宽度（Free Aspect / 各种分辨率都能自适应），左右各留 40px 边距
+        float canvasW = 1600f;
+        var rootRt = root.GetComponent<RectTransform>();
+        if (rootRt != null && rootRt.rect.width > 1f)
+            canvasW = rootRt.rect.width;
+        rowUsableWidth = Mathf.Max(400f, canvasW - 80f);
+
         firstPanel = CreateUI("FirstSelect", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         fusionPanel = CreateUI("FusionSelect", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
         var title = CreateLabel(firstPanel.transform, "Title", "选择初始枪械", 42, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
         SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(900f, 50f));
 
-        var hint = CreateLabel(firstPanel.transform, "Hint", "材料达到 50 时可与另一把枪合成", 22, FontStyle.Normal,
+        var hint = CreateLabel(firstPanel.transform, "Hint", "材料达到 35 时可与另一把枪合成", 22, FontStyle.Normal,
             new Color(0.78f, 0.76f, 0.7f), TextAnchor.MiddleCenter);
         SetRect(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(1000f, 32f));
 
         // 【P2-B · M4】开局四选一完全由数据表决定（starterWeapons 的顺序 = 从左到右）
+        // 【P2-C1 修复】间距不再写死 410（那是按 4 张调的）；改按数量自适应
         var starters = Database != null ? Database.starterWeapons : null;
         if (starters != null)
         {
-            float step = 410f;
-            float left = -((starters.Count - 1) * step) * 0.5f;
-            for (int i = 0; i < starters.Count; i++)
+            int n = starters.Count;
+            float step, cardW;
+            ComputeRow(n, 410f, out step, out cardW);
+            float left = -((n - 1) * step) * 0.5f;
+            for (int i = 0; i < n; i++)
             {
                 WeaponDefinition d = starters[i];
                 if (d == null)
                     continue;
                 int idx = i;
                 CreateGunCard(firstPanel.transform, new Vector2(left + step * idx, 20f),
-                    d.displayName, d.description, d.cardColor, () => PickFirst(idx));
+                    d.displayName, d.description, d.cardColor, cardW, () => PickFirst(idx));
             }
-            Debug.Log("[GunSelectUI] 开局卡片 " + starters.Count + " 张（数据表已就绪）");
+            Debug.Log("[GunSelectUI] 开局卡片 " + n + " 张（数据表已就绪）· 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0"));
         }
         else
         {
@@ -280,24 +296,52 @@ public class GunSelectUI : MonoBehaviour
 
         string baseId = UpgradeManager.instance != null ? UpgradeManager.instance.CurrentGunId : null;
         var defs = db.OptionsFor(baseId);
-        float step = 430f;
-        float left = -((defs.Count - 1) * step) * 0.5f;
-        for (int i = 0; i < defs.Count; i++)
+        // 【P2-C1 修复】6 张卡：原间距 430 → 总宽 2410，远超参考宽 1600 → 自适应
+        int n = defs.Count;
+        float step, cardW;
+        ComputeRow(n, 430f, out step, out cardW);
+        float left = -((n - 1) * step) * 0.5f;
+        for (int i = 0; i < n; i++)
         {
             WeaponDefinition d = defs[i];
             if (d == null)
                 continue;
             CreateGunCard(fusionRow, new Vector2(left + step * i, 0f),
-                d.displayName, d.description, d.cardColor, () => PickFusion(d.id));
+                d.displayName, d.description, d.cardColor, cardW, () => PickFusion(d.id));
         }
     }
 
     // 【P2-B · M4】原 FusionOptions() 硬编码表已删除
     //   —— 融合选项现在来自 WeaponDatabase.OptionsFor(当前枪 id)，文案/颜色也从表里取。
 
-    void CreateGunCard(Transform parent, Vector2 pos, string title, string desc, Color color, UnityEngine.Events.UnityAction onClick)
+    /// <summary>
+    /// 【P2-C1 新增】按卡片数量把一行铺满可用宽度。
+    /// 规则：先用 preferredStep；总宽超出可用宽度就压 step；step 压到快贴上了就把卡片收窄。
+    /// 保证 (n-1)*step + cardW ≤ rowUsableWidth → 左右都不会顶出画面。
+    /// </summary>
+    void ComputeRow(int n, float preferredStep, out float step, out float cardW)
     {
-        var card = CreateUI(title, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(260f, 340f));
+        const float CARD_W = 260f;
+        const float GAP = 22f;
+        cardW = CARD_W;
+        step = preferredStep;
+        if (n <= 1)
+        {
+            step = 0f;
+            return;
+        }
+
+        float fit = (rowUsableWidth - CARD_W) / (n - 1);
+        if (fit < step)
+            step = fit;
+
+        if (step < CARD_W + GAP)
+            cardW = Mathf.Max(150f, step - GAP);
+    }
+
+    void CreateGunCard(Transform parent, Vector2 pos, string title, string desc, Color color, float cardW, UnityEngine.Events.UnityAction onClick)
+    {
+        var card = CreateUI(title, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(cardW, 340f));
         var img = card.AddComponent<Image>();
         img.sprite = whiteSprite;
         img.color = new Color(0.13f, 0.13f, 0.15f, 0.98f);
@@ -314,17 +358,21 @@ public class GunSelectUI : MonoBehaviour
         btn.colors = colors;
         btn.onClick.AddListener(onClick);
 
-        var bar = CreateUI("Bar", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(220f, 8f));
+        float barW = Mathf.Min(220f, cardW - 40f);
+        var bar = CreateUI("Bar", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(barW, 8f));
         var barImg = bar.AddComponent<Image>();
         barImg.sprite = whiteSprite;
         barImg.color = color;
         barImg.raycastTarget = false;
 
-        var t = CreateLabel(card.transform, "T", title, 28, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-        SetRect(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(260f, 50f));
+        // 窄卡时字号同步降一档，避免文字挤出卡面
+        int titleSize = cardW >= 250f ? 28 : 24;
+        int descSize = cardW >= 250f ? 20 : 18;
+        var t = CreateLabel(card.transform, "T", title, titleSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+        SetRect(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(cardW, 50f));
 
-        var d = CreateLabel(card.transform, "D", desc, 20, FontStyle.Normal, new Color(0.88f, 0.86f, 0.8f), TextAnchor.UpperCenter);
-        SetRect(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(250f, 180f));
+        var d = CreateLabel(card.transform, "D", desc, descSize, FontStyle.Normal, new Color(0.88f, 0.86f, 0.8f), TextAnchor.UpperCenter);
+        SetRect(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(Mathf.Max(120f, cardW - 10f), 180f));
         d.horizontalOverflow = HorizontalWrapMode.Wrap;
         d.verticalOverflow = VerticalWrapMode.Overflow;
     }
