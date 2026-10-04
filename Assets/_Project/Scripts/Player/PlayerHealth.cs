@@ -180,6 +180,10 @@ public class PlayerHealth : MonoBehaviour
         if (ispd)
             return;
 
+        // 【P2-C4】调试面板的无敌开关
+        if (DebugPanel.GodMode)
+            return;
+
         damage = true;
         lastHurtTime = Time.time;
         regenAccumulator = 0f;

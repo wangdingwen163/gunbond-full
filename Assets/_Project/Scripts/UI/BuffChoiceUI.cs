@@ -20,26 +20,20 @@ public class BuffChoiceUI : MonoBehaviour
     Sprite whiteSprite;
     bool built;
     // ---- 输入护栏（刻意不碰 GraphicRaycaster / CanvasGroup）----
+    // 【P2-C4 修复】与 GunSelectUI 同一个漏洞：按住开火时弹面板 → 松手就被当成「点了卡片」。
+    //   新规则：只认「面板打开之后新起的一次按压」（记录每次左键按下时刻 lastPressAt）。
     float openedAt = -999f;
-    bool mouseArmed;
+    float lastPressAt = -999f;
+    const float ClickDelay = 0.15f;
 
     void ArmPanel()
     {
         openedAt = Time.unscaledTime;
-        mouseArmed = !Input.GetButton("Fire1") && !Input.GetMouseButton(0);
-    }
-
-    void ArmMouseIfNeeded()
-    {
-        if (mouseArmed)
-            return;
-        if (Time.unscaledTime > openedAt + 0.12f && Input.GetMouseButtonDown(0))
-            mouseArmed = true;
     }
 
     bool CanClick()
     {
-        return mouseArmed && Time.unscaledTime > openedAt + 0.12f;
+        return lastPressAt > openedAt && Time.unscaledTime > openedAt + ClickDelay;
     }
 
     void HandleKeys()
@@ -85,7 +79,8 @@ public class BuffChoiceUI : MonoBehaviour
 
         if (panel.activeSelf)
         {
-            ArmMouseIfNeeded();
+            if (Input.GetMouseButtonDown(0))
+                lastPressAt = Time.unscaledTime;
             HandleKeys();
             return;
         }

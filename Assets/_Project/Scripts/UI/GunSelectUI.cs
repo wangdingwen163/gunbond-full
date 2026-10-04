@@ -22,8 +22,18 @@ public class GunSelectUI : MonoBehaviour
     Sprite whiteSprite;
     bool built;
 
-    /// <summary>【P2-C1 修复】一行卡片可用宽度（画布单位）。Build() 时按画布实测宽度算。</summary>
+    /// <summary>【P2-C1 修复】布局用「设计宽度」，与 CanvasScaler 参考分辨率同口径。</summary>
+    const float DesignWidth = 1600f;
     float rowUsableWidth = 1520f;
+
+    /// <summary>【P2-C1 修复 v2】整体缩放：画布比设计窄就等比缩小整块面板。</summary>
+    float rowScale = 1f;
+
+    // ---- 给调试面板读的诊断值（P2-C4）----
+    public static float DebugCanvasWidth;
+    public static float DebugRowScale;
+    public static string DebugLayoutFirst = "(未构建)";
+    public static string DebugLayoutFusion = "(未构建)";
 
     /// <summary>【P2-B · M4】武器总表（唯一数据源）。</summary>
     static WeaponDatabase Database
@@ -31,26 +41,22 @@ public class GunSelectUI : MonoBehaviour
         get { return GunManager.instance != null ? GunManager.instance.Database : null; }
     }
     // ---- 输入护栏（刻意不碰 GraphicRaycaster / CanvasGroup）----
+    // 【P2-C1 修复】旧规则有漏洞：按住开火时开面板 → 松手就被当成「点了卡片」。
+    //   新规则：只认「面板打开之后新起的一次按压」。
+    //   记录每次左键按下的时刻 lastPressAt，要求它晚于 openedAt；
+    //   按住开火 → 开面板 → 松手，那次按压早于 openedAt，直接挡掉。
     float openedAt = -999f;
-    bool mouseArmed;
+    float lastPressAt = -999f;
+    const float ClickDelay = 0.15f;
 
     void ArmPanel()
     {
         openedAt = Time.unscaledTime;
-        mouseArmed = !Input.GetButton("Fire1") && !Input.GetMouseButton(0);
-    }
-
-    void ArmMouseIfNeeded()
-    {
-        if (mouseArmed)
-            return;
-        if (Time.unscaledTime > openedAt + 0.12f && Input.GetMouseButtonDown(0))
-            mouseArmed = true;
     }
 
     bool CanClick()
     {
-        return mouseArmed && Time.unscaledTime > openedAt + 0.12f;
+        return lastPressAt > openedAt && Time.unscaledTime > openedAt + ClickDelay;
     }
 
     void HandleKeys()
@@ -112,7 +118,9 @@ public class GunSelectUI : MonoBehaviour
         if (root == null || !root.activeSelf)
             return;
 
-        ArmMouseIfNeeded();
+        if (Input.GetMouseButtonDown(0))
+            lastPressAt = Time.unscaledTime;
+
         HandleKeys();
     }
 
@@ -153,12 +161,16 @@ public class GunSelectUI : MonoBehaviour
         dim.color = new Color(0.05f, 0.05f, 0.06f, 0.82f);
         dim.raycastTarget = true;
 
-        // 【P2-C1 修复】取画布实测宽度（Free Aspect / 各种分辨率都能自适应），左右各留 40px 边距
-        float canvasW = 1600f;
+        // 【P2-C1 修复 v2】布局一律按「设计宽度 1520」算，再整体缩放到画布实际宽度。
+        //   v1 直接拿画布实测宽度当可用宽度 —— 画布尚未完成布局时读到 0 或旧值就会算错。
+        //   现在两条保险：① 设计布局保证卡片总宽 ≤1520（16:9 的 1600 里留 40 边距）
+        //                ② 整体缩放 rowScale ≤1，画布更窄就等比缩小，永远不会顶出画面。
+        float canvasW = DesignWidth;
         var rootRt = root.GetComponent<RectTransform>();
         if (rootRt != null && rootRt.rect.width > 1f)
             canvasW = rootRt.rect.width;
-        rowUsableWidth = Mathf.Max(400f, canvasW - 80f);
+        rowUsableWidth = DesignWidth - 80f;                 // 1520
+        rowScale = Mathf.Clamp(canvasW / DesignWidth, 0.35f, 1f);
 
         firstPanel = CreateUI("FirstSelect", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         fusionPanel = CreateUI("FusionSelect", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -166,7 +178,15 @@ public class GunSelectUI : MonoBehaviour
         var title = CreateLabel(firstPanel.transform, "Title", "选择初始枪械", 42, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
         SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(900f, 50f));
 
-        var hint = CreateLabel(firstPanel.transform, "Hint", "材料达到 35 时可与另一把枪合成", 22, FontStyle.Normal,
+        // 【P2-C1 修复】文案从 UpgradeManager 实时取，不再写死（之前写 50，与 fusionCost 35 混了）
+        int fusionTh = 50, fusionCostV = 35;
+        if (UpgradeManager.instance != null)
+        {
+            fusionTh = UpgradeManager.instance.fusionThreshold;
+            fusionCostV = UpgradeManager.instance.fusionCost;
+        }
+        var hint = CreateLabel(firstPanel.transform, "Hint",
+            "材料达到 " + fusionTh + " 解锁合成 · 每次消耗 " + fusionCostV, 22, FontStyle.Normal,
             new Color(0.78f, 0.76f, 0.7f), TextAnchor.MiddleCenter);
         SetRect(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(1000f, 32f));
 
@@ -178,6 +198,7 @@ public class GunSelectUI : MonoBehaviour
             int n = starters.Count;
             float step, cardW;
             ComputeRow(n, 410f, out step, out cardW);
+            DebugLayoutFirst = n + " 张 · 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0");
             float left = -((n - 1) * step) * 0.5f;
             for (int i = 0; i < n; i++)
             {
@@ -204,6 +225,16 @@ public class GunSelectUI : MonoBehaviour
 
         fusionRow = CreateUI("FusionRow", fusionPanel.transform, new Vector2(0.5f, 0.48f), new Vector2(0.5f, 0.48f),
             Vector2.zero, new Vector2(1200f, 420f)).transform;
+
+        // 【P2-C1 修复 v2】整体缩放（标题/卡片一起），保证任何画布宽度下都不出界
+        Vector3 rs = Vector3.one * rowScale;
+        firstPanel.transform.localScale = rs;
+        fusionPanel.transform.localScale = rs;
+
+        DebugCanvasWidth = canvasW;
+        DebugRowScale = rowScale;
+        Debug.Log("[GunSelectUI] 画布宽 " + canvasW.ToString("0") + " → 布局缩放 " + rowScale.ToString("0.000")
+                  + "（设计宽 " + DesignWidth.ToString("0") + " · 可用 " + rowUsableWidth.ToString("0") + "）");
 
         fusionPanel.SetActive(false);
     }
@@ -300,6 +331,7 @@ public class GunSelectUI : MonoBehaviour
         int n = defs.Count;
         float step, cardW;
         ComputeRow(n, 430f, out step, out cardW);
+        DebugLayoutFusion = n + " 张 · 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0");
         float left = -((n - 1) * step) * 0.5f;
         for (int i = 0; i < n; i++)
         {
