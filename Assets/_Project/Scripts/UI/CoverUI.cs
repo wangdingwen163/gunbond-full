@@ -227,7 +227,11 @@ public class CoverUI : MonoBehaviour
         SetRect(title.rectTransform, new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.62f),
             Vector2.zero, new Vector2(1100f, 140f));
 
-        var sub = CreateLabel(panel.transform, "Subtitle", "SURVIVAL SHOOTER", 26, FontStyle.Normal,
+        // 【P2.5-S7】副标题原为 "SURVIVAL SHOOTER" —— 那是 **Unity 官方教程**（Survival Shooter / Unite 2014）
+        //   的项目名，不是本作的名字。留着它 = 自报「用了教程资产」（教程资产不能随商业作品分发），
+        //   且玩家搜它会直接搜到教程页。→ 换成 GUNBOND 自己的口号。
+        //   宽度核算：旧文案 15 拉丁字 ≈ 248px；新文案 "GUN × BOND · 融合" ≈ 243px → 不变宽，零溢出风险（容器 800px）
+        var sub = CreateLabel(panel.transform, "Subtitle", "GUN × BOND · 融合", 26, FontStyle.Normal,
             new Color(0.62f, 0.6f, 0.56f), TextAnchor.MiddleCenter);
         SetRect(sub.rectTransform, new Vector2(0.5f, 0.52f), new Vector2(0.5f, 0.52f),
             Vector2.zero, new Vector2(800f, 40f));

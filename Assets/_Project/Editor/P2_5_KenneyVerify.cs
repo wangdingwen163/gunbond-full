@@ -137,6 +137,9 @@ public static class P2_5_KenneyVerify
         }
 
         Debug.Log("[P2.5] ✅ 全部完成，图在：" + OutDir);
+
+        // 阶段 0（最后跑）：拍当前场景的真实游戏画面（若场景里有 Main Camera）
+        ShotRealGame();
     }
 
     // ============================================================ 准备灯光/环境（共用）
@@ -555,6 +558,36 @@ public static class P2_5_KenneyVerify
     }
 
     // ============================================================ 出图
+
+    // 新增：指定相机的出图（用于「真实游戏画面」对比，不破坏 tempCam）
+    public static void ShotCam(Camera cam, int rw, int rh, string file, int upW, int upH)
+    {
+        var prev = tempCam;
+        tempCam = cam;
+        try { Shot(rw, rh, file, upW, upH); }
+        finally { tempCam = prev; }
+    }
+
+    // 新增：直接拍**当前场景的真实游戏画面**（用场景自己的主相机）
+    //   ① 开后处理（= 现在玩家看到的样子）② 关后处理（看后处理到底贡献/破坏了什么）
+    [MenuItem("Tools/GUNBOND/P2.5-Kenney/⑥ 拍「真实游戏画面」对比（当前场景主相机 开/关后处理）", false, 6)]
+    public static void ShotRealGame()
+    {
+        var cam = Camera.main;
+        if (cam == null) { Debug.LogError("[P2.5] 当前场景里没有 Main Camera（请先打开 Gunbond_Main 场景）"); return; }
+        var fx = cam.GetComponent<PostFxCamera>();
+        bool prevOn = fx != null && fx.effectOn;
+
+        if (fx != null) fx.effectOn = true;
+        ShotCam(cam, 1600, 900, "game_postON_1600x900.png", 0, 0);
+
+        if (fx != null) fx.effectOn = false;
+        ShotCam(cam, 1600, 900, "game_postOFF_1600x900.png", 0, 0);
+
+        if (fx != null) fx.effectOn = prevOn;
+        Debug.Log("[P2.5] 真实游戏画面对比已出（postON / postOFF）。后处理参数：曝光 " +
+            (fx != null ? fx.exposure.ToString("F2") : "无") + " / Bloom " + (fx != null ? fx.bloomStrength.ToString("F2") : "无"));
+    }
 
     static void Shot(int rw, int rh, string file, int upW, int upH)
     {
