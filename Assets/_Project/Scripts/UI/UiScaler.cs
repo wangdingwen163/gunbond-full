@@ -72,13 +72,31 @@ public static class UiScaler
             if (probe != null && probe.GetComponent<RectTransform>() != null)
             {
                 // 注意：这一行是**诊断用**。此刻画布尺寸可能还是本帧的旧值，
-                // 下一帧才准 —— 所以不要拿它去驱动布局（GunSelectUI 已改成下一帧自校正）。
-                RectTransform rt = probe.GetComponent<RectTransform>();
-                Debug.Log("[UiScaler] 主 Canvas 缩放就绪 · ScaleWithScreenSize · 参考 "
-                          + Reference.x + "x" + Reference.y + " · match " + Match
-                          + " · 屏 " + Screen.width + "x" + Screen.height
-                          + " · 本帧画布(诊断) " + rt.rect.width.ToString("0") + "x" + rt.rect.height.ToString("0")
-                          + (touched > 0 ? "（本次新加 Scaler " + touched + " 个）" : "（沿用已有 Scaler）"));
+                // 下一帧才准 —— 所以不要拿它去驱动布局（GunSelectUI 已改成不读它）。
+                var sb = new System.Text.StringBuilder();
+                sb.Append("[UiScaler] 主 Canvas 缩放就绪 · ScaleWithScreenSize · 参考 ")
+                  .Append(Reference.x).Append('x').Append(Reference.y)
+                  .Append(" · match ").Append(Match)
+                  .Append(" · 屏 ").Append(Screen.width).Append('x').Append(Screen.height)
+                  .Append(touched > 0 ? "（本次新加 Scaler " + touched + " 个）" : "（沿用已有 Scaler）");
+
+                // 把所有**根 Canvas** 逐个列出来（含 scaleFactor）——
+                // 本工程除了主 UI，还有自建 Canvas 的子系统（伤害数字 / 敌人血条 / 特效）。
+                // 出问题时一眼能看出到底是哪个画布、多大、缩放多少。
+                for (int i = 0; i < all.Length; i++)
+                {
+                    Canvas c = all[i];
+                    if (c == null || !c.isRootCanvas)
+                        continue;
+                    RectTransform rt = c.GetComponent<RectTransform>();
+                    sb.Append("\n    · ").Append(c.gameObject.name)
+                      .Append("  scaleFactor ").Append(c.scaleFactor.ToString("0.###"))
+                      .Append("  rect ").Append(rt != null ? rt.rect.width.ToString("0") + "x" + rt.rect.height.ToString("0") : "?")
+                      .Append("  pos ").Append(rt != null ? rt.anchoredPosition.ToString("0") : "?")
+                      .Append("  localScale ").Append(rt != null ? rt.localScale.x.ToString("0.###") : "?");
+                }
+
+                Debug.Log(sb.ToString());
             }
         }
     }

@@ -35,43 +35,9 @@ public class GunSelectUI : MonoBehaviour
     const float DesignWidth = 1600f;
     float rowUsableWidth = 1520f;
 
-    /// <summary>【P2-C1 修复 v2】整体缩放：画布比设计窄就等比缩小整块面板。</summary>
+    /// <summary>【P2-C1 修复 v2】整体缩放：画布比设计窄就等比缩小整块面板。
+    ///   【P2-C2e】现在恒为 1 —— 不再拿不可信的 rect 实测值去驱动布局（详见 Build 里的注释）。</summary>
     float rowScale = 1f;
-
-    /// <summary>【P2-C2c】建卡那帧用于自校正判断（画布宽要下一帧才准）。</summary>
-    int buildFrame;
-    bool scaleCorrected;
-
-    /// <summary>
-    /// 【P2-C2c】建好后第二帧，用**实测**画布宽校正一次整块面板的缩放。
-    /// 为什么不在 Build 里读：那时 CanvasScaler 刚被补上，同一帧读到的还是未缩放值。
-    /// 只校正一次；画布宽正常（≈1600）时几乎不改（差异 < 0.01 直接返回）。
-    /// </summary>
-    void CorrectRowScaleOnce()
-    {
-        scaleCorrected = true;
-        if (root == null)
-            return;
-
-        Canvas cv = root.GetComponentInParent<Canvas>();
-        RectTransform crt = cv != null ? cv.GetComponent<RectTransform>() : null;
-        if (crt == null)
-            return;
-
-        float canvasW = crt.rect.width;
-        DebugCanvasWidth = canvasW;
-
-        float s = Mathf.Clamp(canvasW / DesignWidth, 0.35f, 1f);
-        if (Mathf.Abs(s - rowScale) < 0.01f)
-            return;
-
-        rowScale = s;
-        Vector3 rs = Vector3.one * s;
-        if (firstPanel != null) firstPanel.transform.localScale = rs;
-        if (fusionPanel != null) fusionPanel.transform.localScale = rs;
-        DebugRowScale = s;
-        Debug.Log("[GunSelectUI] 画布实测 " + canvasW.ToString("0") + " → 缩放校正 " + s.ToString("0.000"));
-    }
 
     // ---- 给调试面板读的诊断值（P2-C4）----
     public static float DebugCanvasWidth;
@@ -169,10 +135,6 @@ public class GunSelectUI : MonoBehaviour
             return;
         }
 
-        // 【P2-C2c】建好后第二帧用实测画布宽校正一次（避开"同帧读到旧值"）
-        if (built && !scaleCorrected && Time.frameCount > buildFrame)
-            CorrectRowScaleOnce();
-
         if (root == null || !root.activeSelf)
             return;
 
@@ -223,14 +185,13 @@ public class GunSelectUI : MonoBehaviour
         //   v1 直接拿画布实测宽度当可用宽度 —— 画布尚未完成布局时读到 0 或旧值就会算错。
         //   现在两条保险：① 设计布局保证卡片总宽 ≤1520（16:9 的 1600 里留 40 边距）
         //                ② 整体缩放 rowScale ≤1，画布更窄就等比缩小，永远不会顶出画面。
-        // 【P2-C2c】不再在"同一帧"猜画布宽度 —— 那一刻 CanvasScaler 刚补上，
-        //   读到的还是未缩放的旧值（实测 1170），会把卡片白白缩小一号。
-        //   现在：先按设计宽排（Scaler 参考 1600×900 → 画布≈1600 宽，设计宽 1520 一定放得下），
-        //   下一帧再用实测值校正一次（见 CorrectRowScaleOnce）。
+        // 【P2-C2e】不再读画布宽来算缩放。
+        //   实测：RectTransform.rect 在"刚建/刚加载那一帧"根本不可信 ——
+        //   同一件事先后读到 1587（对）/ 1170 / 486 / 3174（全假）。
+        //   而 CanvasScaler（参考 1600×900）已经把画布宽锁在 ~1600（常见比例下 1440~1800），
+        //   设计宽 1520 一定放得下 → 直接用 1.0，不要把假值当依据。
         rowUsableWidth = DesignWidth - 80f;                 // 1520
         rowScale = 1f;
-        buildFrame = Time.frameCount;
-        scaleCorrected = false;
 
         firstPanel = CreateUI("FirstSelect", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         fusionPanel = CreateUI("FusionSelect", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

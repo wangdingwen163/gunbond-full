@@ -176,12 +176,17 @@ public class CoverUI : MonoBehaviour
         SetRect(sub.rectTransform, new Vector2(0.5f, 0.52f), new Vector2(0.5f, 0.52f),
             Vector2.zero, new Vector2(800f, 40f));
 
-        CreateMenuButton(panel.transform, "开始", new Vector2(0f, 254f),
-            new Color(0.72f, 0.28f, 0.08f, 0.95f), StartGameSkipTutorial);
-        CreateMenuButton(panel.transform, "进入教程", new Vector2(0f, 170f),
-            new Color(0.28f, 0.28f, 0.3f, 0.95f), EnterTutorial);
-        CreateMenuButton(panel.transform, "设置", new Vector2(0f, 86f),
-            new Color(0.22f, 0.22f, 0.24f, 0.95f), OpenSettings);
+        // 【P2-C2e】三个主按钮改为**锚定画布中心**（原来是 anchor(0.5,0) + 距底部固定像素）。
+        //   固定像素的写法在画布尺寸/定位异常时会把按钮整体推出屏幕 ——
+        //   实测「开始」落在 y724..782，而屏高只有 727 → 完全在屏幕外、点不到。
+        //   改成中心锚定后，无论画布多大/被怎么推，按钮都在屏幕中央附近，点得到。
+        var center = new Vector2(0.5f, 0.5f);
+        CreateMenuButton(panel.transform, "开始", new Vector2(0f, -196f),
+            new Color(0.72f, 0.28f, 0.08f, 0.95f), StartGameSkipTutorial, center);
+        CreateMenuButton(panel.transform, "进入教程", new Vector2(0f, -280f),
+            new Color(0.28f, 0.28f, 0.3f, 0.95f), EnterTutorial, center);
+        CreateMenuButton(panel.transform, "设置", new Vector2(0f, -364f),
+            new Color(0.22f, 0.22f, 0.24f, 0.95f), OpenSettings, center);
 
         BuildSettings(panel.transform);
         BuildTutorial(panel.transform);
@@ -410,9 +415,17 @@ public class CoverUI : MonoBehaviour
             oldStartPanel.SetActive(false);
     }
 
+    /// <summary>兼容旧调用：锚点 (0.5, 0)（距**底部**固定像素）。</summary>
     Button CreateMenuButton(Transform parent, string label, Vector2 anchored, Color color, UnityEngine.Events.UnityAction onClick)
     {
-        var go = CreateUI(label, parent, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+        return CreateMenuButton(parent, label, anchored, color, onClick, new Vector2(0.5f, 0f));
+    }
+
+    /// <summary>【P2-C2e】可指定锚点 —— 封面主菜单用 (0.5,0.5)，不再用"距底部固定像素"。</summary>
+    Button CreateMenuButton(Transform parent, string label, Vector2 anchored, Color color,
+        UnityEngine.Events.UnityAction onClick, Vector2 anchor)
+    {
+        var go = CreateUI(label, parent, anchor, anchor,
             anchored, new Vector2(360f, 68f));
         var img = go.AddComponent<Image>();
         img.sprite = whiteSprite;
