@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1e9a741b25915843b2a5ef3500578a8, type: 3}
+  m_Name: Weapon_SR
+  m_EditorClassIdentifier: 
+  id: SR
+  displayName: "\u72D9\u51FB\u67AA"
+  description: "\u7A7F\u900F\u5C04\u51FB\uFF0C\u8FDC\u7A0B\u70B9\u6740"
+  cardColor: {r: 0.22, g: 0.42, b: 0.62, a: 0.95}
+  fireMode: 1
+  aimMode: 0
+  damage: 10
+  fireInterval: 1
+  ammoCost: 0.4
+  pierceLimit: 0
+  explosionAnchor: 0
+  explosionRadius: 0
+  explosionDamage: 0
+  explosionYOffset: 0
+  explosionFx: {fileID: 0}
+  explosionSound: {fileID: 0}
+  explosionFxLifetime: 0
+  jetRange: 8
+  jetRadius: 0.7
+  burnDps: 0
+  burnOnHit: 1
+  fireTrail: 0
+  trailDuration: 0
+  trailDps: 0
+  fireSound: {fileID: 0}

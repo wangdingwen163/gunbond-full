@@ -69,24 +69,33 @@ public class UpgradeManager : MonoBehaviour
             OpenFusion();
     }
 
+    /// <summary>
+    /// 【P2-B3 · 2026-10-04】当前初始枪的 id（数据路径用它查「能合成什么」）。
+    /// 旧路径给出等价的字母 id，保证两套模式 UI 行为一致。
+    /// </summary>
+    public string CurrentGunId
+    {
+        get
+        {
+            GunManager gm = GunManager.instance;
+            if (gm != null && gm.UseDataDriven)
+                return gm.StarterId(selectedGun);
+
+            switch (selectedGun)
+            {
+                case 0: return "GL";
+                case 1: return "SR";
+                case 2: return "AR";
+                case 3: return "FT";
+            }
+            return null;
+        }
+    }
+
     public void ChooseGun(int id)
     {
         selectedGun = id;
-        switch (id)
-        {
-            case 0:
-                GunManager.instance?.Equip<GrenadeLauncher>();
-                break;
-            case 1:
-                GunManager.instance?.Equip<SniperRifle>();
-                break;
-            case 2:
-                GunManager.instance?.Equip<AssaultRifle>();
-                break;
-            case 3:
-                GunManager.instance?.EquipNamed("WeaponFlamethrower");
-                break;
-        }
+        GunManager.instance?.EquipSlot(id);
 
         if (chooseGunPanel != null)
             chooseGunPanel.SetActive(false);

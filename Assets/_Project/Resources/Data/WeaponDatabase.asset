@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b88ea4466bc7e7f47a66996eb98cb44a, type: 3}
+  m_Name: WeaponDatabase
+  m_EditorClassIdentifier: 
+  weapons:
+  - {fileID: 11400000, guid: a7ba3e8b1e7340b418707707b0129347, type: 2}
+  - {fileID: 11400000, guid: 46f6a5531bba5654388c02fa517ff955, type: 2}
+  - {fileID: 11400000, guid: 2d4f21b0900cf384994498d85122ceaf, type: 2}
+  - {fileID: 11400000, guid: c885791e8b41e044e8df5c5d18c88005, type: 2}
+  - {fileID: 11400000, guid: e3462b3457e108f4f85befa5a99b99d9, type: 2}
+  - {fileID: 11400000, guid: 539a0994211d63143a2e777cab1f0c2c, type: 2}
+  - {fileID: 11400000, guid: 90a37d00b1ea16d4897c1dabcf29316f, type: 2}
+  - {fileID: 11400000, guid: eb635630e9a6ed14b92f296fcd8ec982, type: 2}
+  - {fileID: 11400000, guid: a251c9dc7d1c1cc47b0c5eed42aa3549, type: 2}
+  - {fileID: 11400000, guid: 93fc4024301e178409ed5243b8b20da1, type: 2}
+  starterWeapons:
+  - {fileID: 11400000, guid: a7ba3e8b1e7340b418707707b0129347, type: 2}
+  - {fileID: 11400000, guid: 46f6a5531bba5654388c02fa517ff955, type: 2}
+  - {fileID: 11400000, guid: 2d4f21b0900cf384994498d85122ceaf, type: 2}
+  - {fileID: 11400000, guid: c885791e8b41e044e8df5c5d18c88005, type: 2}
+  recipes:
+  - resultId: SR+GL
+    ingredientA: SR
+    ingredientB: GL
+  - resultId: AR+SR
+    ingredientA: AR
+    ingredientB: SR
+  - resultId: AR+GL
+    ingredientA: AR
+    ingredientB: GL
+  - resultId: AR+FT
+    ingredientA: AR
+    ingredientB: FT
+  - resultId: SR+FT
+    ingredientA: SR
+    ingredientB: FT
+  - resultId: GL+FT
+    ingredientA: GL
+    ingredientB: FT

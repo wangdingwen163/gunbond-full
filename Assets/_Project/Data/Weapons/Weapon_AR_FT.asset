@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1e9a741b25915843b2a5ef3500578a8, type: 3}
+  m_Name: Weapon_AR_FT
+  m_EditorClassIdentifier: 
+  id: AR+FT
+  displayName: "\u706B\u7130\u673A\u67AA"
+  description: "\u65E0\u55B7\u706B\uFF0C\u51FB\u4E2D\u70B9\u71C3\n\u6BCF\u79D2 3
+    \u4F24 \xB7 \u4F24\u5BB3 7\n\u95F4\u9694 0.2 \xB7 \u8017\u6750 0.2"
+  cardColor: {r: 0.72, g: 0.22, b: 0.1, a: 0.95}
+  fireMode: 0
+  aimMode: 0
+  damage: 7
+  fireInterval: 0.2
+  ammoCost: 0.2
+  pierceLimit: 0
+  explosionAnchor: 0
+  explosionRadius: 0
+  explosionDamage: 0
+  explosionYOffset: 0
+  explosionFx: {fileID: 0}
+  explosionSound: {fileID: 0}
+  explosionFxLifetime: 0
+  jetRange: 8
+  jetRadius: 0.7
+  burnDps: 3
+  burnOnHit: 1
+  fireTrail: 0
+  trailDuration: 0
+  trailDps: 0
+  fireSound: {fileID: 0}

@@ -21,6 +21,21 @@ public class GunSelectUI : MonoBehaviour
     Font uiFont;
     Sprite whiteSprite;
     bool built;
+
+    /// <summary>【P2-B3】是否走数据表（GunManager 开关开着 + 已加载到表）。</summary>
+    static bool DataDriven
+    {
+        get
+        {
+            GunManager gm = GunManager.instance;
+            return gm != null && gm.UseDataDriven && gm.Database != null;
+        }
+    }
+
+    static WeaponDatabase Database
+    {
+        get { return GunManager.instance != null ? GunManager.instance.Database : null; }
+    }
     // ---- 输入护栏（刻意不碰 GraphicRaycaster / CanvasGroup）----
     float openedAt = -999f;
     bool mouseArmed;
@@ -137,14 +152,33 @@ public class GunSelectUI : MonoBehaviour
             new Color(0.78f, 0.76f, 0.7f), TextAnchor.MiddleCenter);
         SetRect(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(1000f, 32f));
 
-        CreateGunCard(firstPanel.transform, new Vector2(-620f, 20f), "榴弹发射器",
-            "命中爆炸，范围伤害", new Color(0.72f, 0.42f, 0.12f, 0.95f), () => PickFirst(0));
-        CreateGunCard(firstPanel.transform, new Vector2(-210f, 20f), "狙击枪",
-            "穿透射击，远程点杀", new Color(0.22f, 0.42f, 0.62f, 0.95f), () => PickFirst(1));
-        CreateGunCard(firstPanel.transform, new Vector2(210f, 20f), "突击步枪",
-            "连射稳定，续航输出", new Color(0.28f, 0.55f, 0.32f, 0.95f), () => PickFirst(2));
-        CreateGunCard(firstPanel.transform, new Vector2(620f, 20f), "火焰喷射器",
-            "按住喷火，近距持续伤害\n射程可调", new Color(0.78f, 0.22f, 0.08f, 0.95f), () => PickFirst(3));
+        if (DataDriven)
+        {
+            // 【P2-B3】开局四选一也由数据表决定（starterWeapons 的顺序 = 从左到右）
+            var starters = Database.starterWeapons;
+            float step = 410f;
+            float left = -((starters.Count - 1) * step) * 0.5f;
+            for (int i = 0; i < starters.Count; i++)
+            {
+                WeaponDefinition d = starters[i];
+                if (d == null)
+                    continue;
+                int idx = i;
+                CreateGunCard(firstPanel.transform, new Vector2(left + step * idx, 20f),
+                    d.displayName, d.description, d.cardColor, () => PickFirst(idx));
+            }
+        }
+        else
+        {
+            CreateGunCard(firstPanel.transform, new Vector2(-620f, 20f), "榴弹发射器",
+                "命中爆炸，范围伤害", new Color(0.72f, 0.42f, 0.12f, 0.95f), () => PickFirst(0));
+            CreateGunCard(firstPanel.transform, new Vector2(-210f, 20f), "狙击枪",
+                "穿透射击，远程点杀", new Color(0.22f, 0.42f, 0.62f, 0.95f), () => PickFirst(1));
+            CreateGunCard(firstPanel.transform, new Vector2(210f, 20f), "突击步枪",
+                "连射稳定，续航输出", new Color(0.28f, 0.55f, 0.32f, 0.95f), () => PickFirst(2));
+            CreateGunCard(firstPanel.transform, new Vector2(620f, 20f), "火焰喷射器",
+                "按住喷火，近距持续伤害\n射程可调", new Color(0.78f, 0.22f, 0.08f, 0.95f), () => PickFirst(3));
+        }
 
         var fTitle = CreateLabel(fusionPanel.transform, "FTitle", "合成第二把枪", 42, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
         SetRect(fTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(900f, 50f));
@@ -234,6 +268,24 @@ public class GunSelectUI : MonoBehaviour
     {
         for (int i = fusionRow.childCount - 1; i >= 0; i--)
             Destroy(fusionRow.GetChild(i).gameObject);
+
+        // 【P2-B3】数据路径：选项 = 当前枪在融合表里能配出的结果，卡片文案也从表里来
+        if (DataDriven)
+        {
+            string baseId = UpgradeManager.instance != null ? UpgradeManager.instance.CurrentGunId : null;
+            var defs = Database.OptionsFor(baseId);
+            float step = 430f;
+            float left = -((defs.Count - 1) * step) * 0.5f;
+            for (int i = 0; i < defs.Count; i++)
+            {
+                WeaponDefinition d = defs[i];
+                if (d == null)
+                    continue;
+                CreateGunCard(fusionRow, new Vector2(left + step * i, 0f),
+                    d.displayName, d.description, d.cardColor, () => PickFusion(d.id));
+            }
+            return;
+        }
 
         int gun = UpgradeManager.instance != null ? UpgradeManager.instance.selectedGun : 0;
         var options = FusionOptions(gun);
