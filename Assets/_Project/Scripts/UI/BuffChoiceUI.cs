@@ -11,7 +11,9 @@ public class BuffChoiceUI : MonoBehaviour
     Image[] cardImgs = new Image[3];    // 【P2-C5b】锁定期间卡片变暗，解锁后变亮
     Text[] playerTitles = new Text[3];
     Text[] playerDescs = new Text[3];
+    Text[] enemyNames = new Text[3];   // 【P2-C2】敌人名 + Lv.当前 → Lv.本次
     Text[] enemyTexts = new Text[3];
+    Text[] enemyStacks = new Text[3];  // 【P2-C2】这类敌人已经攒下的强化明细
     BuffOffer[] currentOffers;
     Text hintText;      // 【P2-C5】刚弹出时显示「稍等…」
     Image overlayImg;   // 【P2-C5】刚弹出时呼吸闪烁
@@ -213,7 +215,8 @@ public class BuffChoiceUI : MonoBehaviour
         for (int i = 0; i < 3; i++)
         {
             int index = i;
-            cards[i] = CreateCard(panel.transform, xs[i], out playerTitles[i], out playerDescs[i], out enemyTexts[i]);
+            cards[i] = CreateCard(panel.transform, xs[i], out playerTitles[i], out playerDescs[i],
+                                  out enemyNames[i], out enemyTexts[i], out enemyStacks[i]);
             cardImgs[i] = cards[i].GetComponent<Image>();
             cards[i].AddComponent<ClickStamp>();
             var btn = cards[i].GetComponent<Button>();
@@ -228,7 +231,8 @@ public class BuffChoiceUI : MonoBehaviour
         panel.SetActive(false);
     }
 
-    GameObject CreateCard(Transform parent, float x, out Text pTitle, out Text pDesc, out Text enemyText)
+    GameObject CreateCard(Transform parent, float x, out Text pTitle, out Text pDesc,
+                          out Text enemyName, out Text enemyText, out Text enemyStack)
     {
         var card = CreateUI("BuffCard", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 10f), new Vector2(380f, 500f));
         var img = card.AddComponent<Image>();
@@ -261,7 +265,7 @@ public class BuffChoiceUI : MonoBehaviour
         AddLayout(pTitle.gameObject, 40);
 
         pDesc = CreateLabel(card.transform, "PDesc", "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperCenter);
-        AddLayout(pDesc.gameObject, 90);
+        AddLayout(pDesc.gameObject, 84);
 
         var line = CreateUI("Line", card.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 3f));
         var lineImg = line.AddComponent<Image>();
@@ -270,11 +274,19 @@ public class BuffChoiceUI : MonoBehaviour
         lineImg.raycastTarget = false;
         AddLayout(line, 4);
 
-        var enemyTag = CreateLabel(card.transform, "EnemyTag", "敌人副作用", 18, FontStyle.Bold, new Color(1f, 0.55f, 0.4f), TextAnchor.MiddleCenter);
-        AddLayout(enemyTag.gameObject, 28);
+        // 【P2-C2】敌人区改**三段式**（原来只有一句 “该敌人生命增加 35%”，
+        //   玩家根本不知道这个代价已经叠了几层、自己上次是不是也强化过它）：
+        //     ① 敌人名 + 层数——“兔子 (Bunny) 变强　Lv.2 → Lv.3”（颜色跟随场上染色）
+        //     ② 本次强化项 ——“本次：该敌人生命增加 35%”
+        //     ③ 已有累计  ——“已有：生命 +82% ×2 · 速度 +18% ×1”
+        enemyName = CreateLabel(card.transform, "EName", "", 22, FontStyle.Bold, new Color(1f, 0.55f, 0.4f), TextAnchor.MiddleCenter);
+        AddLayout(enemyName.gameObject, 30);
 
         enemyText = CreateLabel(card.transform, "EDesc", "", 20, FontStyle.Normal, new Color(1f, 0.82f, 0.78f), TextAnchor.UpperCenter);
-        AddLayout(enemyText.gameObject, 220);
+        AddLayout(enemyText.gameObject, 92);
+
+        enemyStack = CreateLabel(card.transform, "EStack", "", 17, FontStyle.Normal, new Color(0.74f, 0.76f, 0.82f), TextAnchor.UpperCenter);
+        AddLayout(enemyStack.gameObject, 96);
 
         return card;
     }
@@ -361,7 +373,19 @@ public class BuffChoiceUI : MonoBehaviour
             var o = currentOffers[i];
             playerTitles[i].text = o.playerTitle;
             playerDescs[i].text = o.playerDesc;
-            enemyTexts[i].text = o.enemyTitle + "\n\n" + o.enemyDesc;
+
+            // 【P2-C2】敌人名 + 强化项 + 当前层数（改造自 P2-A2-④ “下一波预告”：
+            //   既然敌人强化已经可预判（A5-① 主题化配对），就应该把“这一卡会把它推到第几层”
+            //   提前告诉玩家，而不是等他进场才发现）
+            int nowLayers = BuffRuntime.Get(o.enemyKind).buffLayers;
+            enemyNames[i].text = o.enemyTitle + "　"
+                + (nowLayers <= 0 ? "首次强化" : ("Lv." + nowLayers + " → Lv." + (nowLayers + 1)));
+            // 颜色跟场上染色一致；未被强化过时退成橙红，保住“这是代价”的提示
+            Color tint = BuffRuntime.EnemyTint(o.enemyKind);
+            enemyNames[i].color = nowLayers > 0 ? tint : new Color(1f, 0.55f, 0.4f);
+
+            enemyTexts[i].text = "本次：" + o.enemyDesc;
+            enemyStacks[i].text = "已有：" + BuffRuntime.EnemyBuffSummary(o.enemyKind);
         }
 
         panel.transform.SetAsLastSibling();

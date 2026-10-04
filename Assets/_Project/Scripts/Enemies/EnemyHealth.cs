@@ -26,7 +26,7 @@ public class EnemyHealth : MonoBehaviour
 
     [Header("Markers / 战局标记（P2-A2 2026-10-02）")]
     [Tooltip("被强化过的敌人红色标记强度（每层）")]
-    public float buffMarkStrength = 0.25f;
+    public float buffMarkStrength = BuffRuntime.BuffMarkStrength;   // 【P2-C2】与进化板共用同一个常量
 
     // ---- 【P2-C5f】灼烧状态（纯视觉）----
     //   之前燃烧只有一个「头顶一把小火」的粒子，鼎文反馈“能看到但不明显”。

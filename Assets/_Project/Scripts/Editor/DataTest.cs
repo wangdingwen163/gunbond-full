@@ -46,6 +46,7 @@ public static class DataTest
         StageUi();
         StageSelect();
         StageCodex();
+        StageEnemyBuff();
     }
 
     // ============================================================
@@ -103,6 +104,68 @@ public static class DataTest
 
         FusionCodex.Reset();
         Check("图鉴 复位后 = 0（自测不留脏数据）", FusionCodex.Count == 0, "count=" + FusionCodex.Count);
+    }
+
+    /// <summary>【P2-C2】敌人进化显示：明细层数 / 一行摘要 / 倍率反推文案。
+    ///   ⚠️ 本阶段会重置动态平衡状态（等同重开一局）。</summary>
+    static void StageEnemyBuff()
+    {
+        Debug.Log("[Test] ----- E 敌人进化显示（会重置平衡状态）-----");
+
+        BuffRuntime.Reset();
+
+        Check("熊 初始：尚未被强化",
+              BuffRuntime.EnemyBuffSummary(EnemyKind.Bear) == "尚未被强化",
+              BuffRuntime.EnemyBuffSummary(EnemyKind.Bear));
+        Check("熊 初始：明细为空", BuffRuntime.EnemyBuffLines(EnemyKind.Bear).Length == 0,
+              "n=" + BuffRuntime.EnemyBuffLines(EnemyKind.Bear).Length);
+
+        BuffRuntime.ApplyEnemy(EnemyKind.Bear, EnemyBuffId.Hp, 35f);
+        BuffRuntime.ApplyEnemy(EnemyKind.Bear, EnemyBuffId.Hp, 35f);
+        BuffRuntime.ApplyEnemy(EnemyKind.Bear, EnemyBuffId.Speed, 18f);
+
+        var s = BuffRuntime.Get(EnemyKind.Bear);
+        Check("熊 buffLayers = 3", s.buffLayers == 3, "layers=" + s.buffLayers);
+        Check("熊 生命明细 = 2 层", s.layers[(int)EnemyBuffId.Hp] == 2, "hp=" + s.layers[(int)EnemyBuffId.Hp]);
+        Check("熊 速度明细 = 1 层", s.layers[(int)EnemyBuffId.Speed] == 1, "sp=" + s.layers[(int)EnemyBuffId.Speed]);
+        Check("熊 伤害明细 = 0 层", s.layers[(int)EnemyBuffId.Damage] == 0, "dmg=" + s.layers[(int)EnemyBuffId.Damage]);
+        Check("熊 生命倍率 = 1.35 × 1.35", Mathf.Abs(s.hpMul - 1.35f * 1.35f) < 0.0001f, s.hpMul.ToString());
+
+        string[] lines = BuffRuntime.EnemyBuffLines(EnemyKind.Bear);
+        Check("熊 明细 2 行（只列叠过的）", lines.Length == 2, "n=" + lines.Length);
+        Check("熊 第 1 行 = 生命 +82% ×2", lines.Length > 0 && lines[0] == "生命 +82% ×2",
+              lines.Length > 0 ? lines[0] : "(空)");
+        Check("熊 第 2 行 = 速度 +18% ×1", lines.Length > 1 && lines[1] == "速度 +18% ×1",
+              lines.Length > 1 ? lines[1] : "(空)");
+
+        Check("熊 一行摘要",
+              BuffRuntime.EnemyBuffSummary(EnemyKind.Bear) == "生命 +82% ×2 · 速度 +18% ×1",
+              BuffRuntime.EnemyBuffSummary(EnemyKind.Bear));
+
+        // 未被动过的敌人不能因为别人变强而跟着变
+        Check("兔子 仍未被强化（隔离）",
+              BuffRuntime.EnemyBuffSummary(EnemyKind.Bunny) == "尚未被强化",
+              BuffRuntime.EnemyBuffSummary(EnemyKind.Bunny));
+
+        // 染色：0 层 = 白；层数越多越红
+        var t0 = BuffRuntime.EnemyTint(EnemyKind.Bunny);
+        var t3 = BuffRuntime.EnemyTint(EnemyKind.Bear);
+        Check("兔子（0 层）染色 = 白", Mathf.Abs(t0.r - 1f) < 0.001f && Mathf.Abs(t0.g - 1f) < 0.001f,
+              t0.ToString());
+        Check("熊（3 层）染色更红（g < 1）", t3.g < 0.99f && t3.r > 0.99f, t3.ToString());
+
+        // 首击减伤是叠乘且封顶 0.95，文本要跟着走
+        BuffRuntime.ApplyEnemy(EnemyKind.Elephant, EnemyBuffId.FirstHit, 60f);
+        Check("大象 首击文案",
+              BuffRuntime.EnemyBuffLines(EnemyKind.Elephant).Length == 1 &&
+              BuffRuntime.EnemyBuffLines(EnemyKind.Elephant)[0] == "首击减伤 60% ×1",
+              BuffRuntime.EnemyBuffLines(EnemyKind.Elephant).Length > 0
+                  ? BuffRuntime.EnemyBuffLines(EnemyKind.Elephant)[0] : "(空)");
+
+        BuffRuntime.Reset();
+        Check("重置后兔子仍为 0 层（不留脏数据）",
+              BuffRuntime.Get(EnemyKind.Bear).buffLayers == 0,
+              "layers=" + BuffRuntime.Get(EnemyKind.Bear).buffLayers);
     }
 
     static void StageData()

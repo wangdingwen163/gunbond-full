@@ -45,6 +45,11 @@ public class EnemyKindStats
 
     /// <summary>【P2-A2】这类敌人被强化过的层数（用于战局里的视觉标记：越红=被强化越多）</summary>
     public int buffLayers;
+
+    /// <summary>【P2-C2】每一项副作用各叠了几层（索引 = (int)EnemyBuffId）。
+    ///   上面那个 buffLayers 只记"总次数"（拿去染红），但「敌人进化板」和强化卡片
+    ///   要显示「生命 +35% ×2」这种明细 —— 明细无法从倍率倒推，必须单独记。</summary>
+    public readonly int[] layers = new int[7];
 }
 
 public class PlayerBuffStats
@@ -90,6 +95,11 @@ public static class BuffRuntime
     // 必须有上限：regenFraction >= 1 时 maxHealth = fullMax - regenMax 会变成 0，
     // 血条常年显示 0（看似已死），而 death() 又要求两池同时归零 —— 游戏就失去失败条件了。
     public const float RegenFractionCap = 0.6f;
+
+    /// <summary>【P2-A2/P2-C2】"被强化"染色的每层强度。
+    ///   EnemyHealth 的染色与「敌人进化板」共用这**一个**数，
+    ///   避免两处各写一个 0.25 然后在调参时只改了一边。</summary>
+    public const float BuffMarkStrength = 0.25f;
 
     public static PlayerBuffStats Player = new PlayerBuffStats();
     public static readonly EnemyKindStats[] Enemies = new EnemyKindStats[3];
@@ -166,6 +176,94 @@ public static class BuffRuntime
             case EnemyKind.Elephant: return "大象 (Elephant)";
             default: return "兔子 (Bunny)";
         }
+    }
+
+    // ============================================================
+    // 【P2-C2】动态平衡可视化：把「敌人也在变强」变成可读、可复核的文字
+    // ------------------------------------------------------------
+    // 这三组方法的共同原则：**全部从倍率反推**，不另存一份显示值。
+    // 面板上写「生命 +82%」，实机就是 ×1.8225 —— 不可能两边对不上。
+    // ============================================================
+
+    /// <summary>【P2-C2】短名字（进化板一行放得下）。</summary>
+    public static string KindShortName(EnemyKind kind)
+    {
+        switch (kind)
+        {
+            case EnemyKind.Bear: return "熊";
+            case EnemyKind.Elephant: return "大象";
+            default: return "兔子";
+        }
+    }
+
+    /// <summary>【P2-C2】某项副作用的名字。</summary>
+    public static string EnemyBuffName(EnemyBuffId id)
+    {
+        switch (id)
+        {
+            case EnemyBuffId.Hp:       return "生命";
+            case EnemyBuffId.Damage:   return "伤害";
+            case EnemyBuffId.Speed:    return "速度";
+            case EnemyBuffId.Size:     return "体积";
+            case EnemyBuffId.Spawn:    return "生成";
+            case EnemyBuffId.FirstHit: return "首击";
+            case EnemyBuffId.Split:    return "分裂";
+        }
+        return "?";
+    }
+
+    /// <summary>【P2-C2】某项当前的累计数值（直接从倍率反推）。</summary>
+    public static string EnemyBuffValueText(EnemyKind kind, EnemyBuffId id)
+    {
+        var s = Get(kind);
+        switch (id)
+        {
+            case EnemyBuffId.Hp:       return "生命 +" + Mathf.RoundToInt((s.hpMul - 1f) * 100f) + "%";
+            case EnemyBuffId.Damage:   return "伤害 +" + Mathf.RoundToInt((s.dmgMul - 1f) * 100f) + "%";
+            case EnemyBuffId.Speed:    return "速度 +" + Mathf.RoundToInt((s.speedMul - 1f) * 100f) + "%";
+            case EnemyBuffId.Size:     return "体积 +" + Mathf.RoundToInt((s.sizeMul - 1f) * 100f) + "%";
+            case EnemyBuffId.Spawn:    return "生成 +" + Mathf.RoundToInt((s.spawnMul - 1f) * 100f) + "%";
+            case EnemyBuffId.FirstHit: return "首击减伤 " + Mathf.RoundToInt(s.firstHitReduce * 100f) + "%";
+            case EnemyBuffId.Split:    return "分裂";
+        }
+        return "";
+    }
+
+    /// <summary>【P2-C2】这类敌人**已经**攒下的强化，每项带层数。
+    ///   例：{ "生命 +82% ×2", "速度 +18% ×1" }；从未被强化则返回空数组。</summary>
+    public static string[] EnemyBuffLines(EnemyKind kind)
+    {
+        var s = Get(kind);
+        var list = new System.Collections.Generic.List<string>();
+        var ids = (EnemyBuffId[])Enum.GetValues(typeof(EnemyBuffId));
+        for (int i = 0; i < ids.Length; i++)
+        {
+            int id = (int)ids[i];
+            int n = (id < s.layers.Length) ? s.layers[id] : 0;
+            if (n <= 0)
+                continue;
+            list.Add(EnemyBuffValueText(kind, ids[i]) + " ×" + n);
+        }
+        return list.ToArray();
+    }
+
+    /// <summary>【P2-C2】压成一行（进化板收起态 / 强化卡片的"已有"行）。</summary>
+    public static string EnemyBuffSummary(EnemyKind kind)
+    {
+        string[] lines = EnemyBuffLines(kind);
+        if (lines.Length == 0)
+            return "尚未被强化";
+        return string.Join(" · ", lines);
+    }
+
+    /// <summary>【P2-C2】这类敌人当前的"身体颜色"—— 与 EnemyHealth.RefreshTint 的
+    ///   「被强化」档是同一条公式（层数 × BuffMarkStrength）。
+    ///   进化板用同一个颜色，玩家才能把面板上的行和场上的怪对上号。</summary>
+    public static Color EnemyTint(EnemyKind kind)
+    {
+        int layers = Get(kind).buffLayers;
+        return Color.Lerp(Color.white, new Color(1f, 0.25f, 0.15f),
+                          Mathf.Clamp01(layers * BuffMarkStrength));
     }
 
     public static void AddCollected(int amount)
@@ -472,6 +570,7 @@ public static class BuffRuntime
     {
         var s = Get(kind);
         s.buffLayers++;                       // 【P2-A2】记录"这类敌人被强化过几次"
+        s.layers[(int)id]++;                  // 【P2-C2】同时记明细（进化板/卡片显示层数用）
         switch (id)
         {
             case EnemyBuffId.Hp:
