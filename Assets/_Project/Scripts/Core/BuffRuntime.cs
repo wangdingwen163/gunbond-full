@@ -160,6 +160,12 @@ public static class BuffRuntime
         if (go == null)
             return EnemyKind.Bunny;
 
+        // 【P2.5-S7】优先读显式标记 —— 换素材后预制体名字会变，不能再靠名字判定
+        var tag = go.GetComponent<EnemyKindTag>();
+        if (tag != null)
+            return tag.kind;
+
+        // 兜底：老预制体（Zombunny / ZomBear / Hellephant）仍按名字
         string n = go.name.ToLowerInvariant();
         if (n.Contains("bear"))
             return EnemyKind.Bear;
