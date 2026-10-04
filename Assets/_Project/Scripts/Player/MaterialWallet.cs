@@ -43,6 +43,7 @@ public class MaterialWallet : MonoBehaviour
         EnemyHealthBarUI.EnsureExists();   // 【P2-A2】敌人头顶血条
         DamageNumberUI.EnsureExists();     // 【P2-A2-③】受击伤害数字
         DebugPanel.EnsureExists();         // 【P2-C4】局内调试面板（F1 开关）
+        CodexUI.EnsureExists();            // 【P2-C3】融合图鉴（暂停菜单里打开）
     }
 
     void Update()

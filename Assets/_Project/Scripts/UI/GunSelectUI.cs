@@ -18,6 +18,7 @@ public class GunSelectUI : MonoBehaviour
     GameObject firstPanel;
     GameObject fusionPanel;
     Transform fusionRow;
+    Text fCodex;   // 【P2-C3】合成面板上的图鉴进度
     Font uiFont;
     Sprite whiteSprite;
     bool built;
@@ -223,6 +224,11 @@ public class GunSelectUI : MonoBehaviour
             new Color(0.78f, 0.76f, 0.7f), TextAnchor.MiddleCenter);
         SetRect(fHint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(1000f, 32f));
 
+        // 【P2-C3】图鉴进度（D10）：正在选合成时就能看到“还有多少没见过”
+        fCodex = CreateLabel(fusionPanel.transform, "FCodex", "", 22, FontStyle.Bold,
+            new Color(0.95f, 0.78f, 0.35f), TextAnchor.MiddleCenter);
+        SetRect(fCodex.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -136f), new Vector2(1100f, 32f));
+
         fusionRow = CreateUI("FusionRow", fusionPanel.transform, new Vector2(0.5f, 0.48f), new Vector2(0.5f, 0.48f),
             Vector2.zero, new Vector2(1200f, 420f)).transform;
 
@@ -274,6 +280,16 @@ public class GunSelectUI : MonoBehaviour
             return;
 
         RebuildFusion();
+
+        // 【P2-C3】刷图鉴进度
+        if (fCodex != null)
+        {
+            WeaponDatabase d2 = Database;
+            fCodex.text = d2 != null
+                ? ("图鉴：已发现 " + FusionCodex.Count + " / " + FusionCodex.Total(d2))
+                : "";
+        }
+
         root.SetActive(true);
         firstPanel.SetActive(false);
         fusionPanel.SetActive(true);

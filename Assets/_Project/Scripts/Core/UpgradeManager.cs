@@ -117,6 +117,8 @@ public class UpgradeManager : MonoBehaviour
         // 【P2-A4】扣料改到"选完才扣"。原来面板弹出时就先扣了，
         // 而界面写着"消耗 35 材料"（将来时）→ 玩家以为还要再付一次。
         MaterialWallet.mat = System.Math.Max(0m, MaterialWallet.mat - fusionCost);
+        // 【P2-C3】记进融合图鉴（幂等：重复合成同一条不会重复计数）
+        FusionCodex.Mark(upgradeID);
         GunManager.instance?.EquipCombo(upgradeID);
         if (secondSelectPanel != null)
             secondSelectPanel.SetActive(false);

@@ -45,11 +45,65 @@ public static class DataTest
         StageData();
         StageUi();
         StageSelect();
+        StageCodex();
     }
 
     // ============================================================
     // A) 数据层
     // ============================================================
+
+    /// <summary>【P2-C3】融合图鉴：清空 / 计数 / 全 30 条标记 / 去重 / Has。</summary>
+    static void StageCodex()
+    {
+        Debug.Log("[Test] ----- D 融合图鉴 -----");
+
+        WeaponDatabase db = Resources.Load<WeaponDatabase>("Data/WeaponDatabase");
+        if (db == null)
+        {
+            Fail("图鉴：取不到 WeaponDatabase");
+            return;
+        }
+        db.Rebuild();
+
+        FusionCodex.Reset();
+        Check("图鉴 清空后 = 0", FusionCodex.Count == 0, "count=" + FusionCodex.Count);
+
+        Check("图鉴 总数 = 配方数 " + db.recipes.Count,
+              FusionCodex.Total(db) == db.recipes.Count, "total=" + FusionCodex.Total(db));
+
+        int firstTrue = 0;
+        for (int i = 0; i < db.recipes.Count; i++)
+        {
+            WeaponDefinition w = db.Find(db.recipes[i].resultId);
+            if (w == null)
+            {
+                Fail("配方结果不存在：" + db.recipes[i].resultId);
+                continue;
+            }
+            if (FusionCodex.Mark(w.id))
+                firstTrue++;
+        }
+        Check("图鉴 全部首次标记都返回 true", firstTrue == db.recipes.Count, "true=" + firstTrue);
+        Check("图鉴 标记后计数 = 配方数", FusionCodex.Count == db.recipes.Count, "count=" + FusionCodex.Count);
+
+        int secondTrue = 0;
+        for (int i = 0; i < db.recipes.Count; i++)
+            if (FusionCodex.Mark(db.recipes[i].resultId))
+                secondTrue++;
+        Check("图鉴 重复标记不再增加", secondTrue == 0 && FusionCodex.Count == db.recipes.Count,
+              "dupTrue=" + secondTrue + " count=" + FusionCodex.Count);
+
+        int hasAll = 0;
+        for (int i = 0; i < db.recipes.Count; i++)
+            if (FusionCodex.Has(db.recipes[i].resultId))
+                hasAll++;
+        Check("图鉴 Has 全命中", hasAll == db.recipes.Count, "has=" + hasAll);
+
+        Check("图鉴 未标记的 id 返回 false", !FusionCodex.Has("NOT_A_REAL_ID"), "Has(NOT_A_REAL_ID)=false");
+
+        FusionCodex.Reset();
+        Check("图鉴 复位后 = 0（自测不留脏数据）", FusionCodex.Count == 0, "count=" + FusionCodex.Count);
+    }
 
     static void StageData()
     {

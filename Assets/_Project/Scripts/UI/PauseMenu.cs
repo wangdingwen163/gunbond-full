@@ -100,6 +100,9 @@ public class PauseMenu : MonoBehaviour
     {
         if (Time.frameCount == lastEscFrame)
             return;
+        // 【P2-C3】图鉴面板刚吃掉这一次 Esc → 别再关暂停菜单（否则一次 Esc 关两层）
+        if (CodexUI.lastEscFrame == Time.frameCount)
+            return;
         lastEscFrame = Time.frameCount;
 
         if (!built)
@@ -184,7 +187,7 @@ public class PauseMenu : MonoBehaviour
         dim.raycastTarget = true;
 
         var card = CreateUI("PauseCard", panel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(560f, 520f));
+            Vector2.zero, new Vector2(560f, 600f));
         var cardImg = card.AddComponent<Image>();
         cardImg.sprite = whiteSprite;
         cardImg.color = new Color(0.14f, 0.14f, 0.16f, 0.98f);
@@ -210,11 +213,14 @@ public class PauseMenu : MonoBehaviour
         volumeSlider = CreateVolumeSlider(card.transform);
         RefreshVolumeLabel(GameAudio.Volume);
 
-        CreateMenuButton(card.transform, "继续", new Vector2(0f, 214f),
+        CreateMenuButton(card.transform, "继续", new Vector2(0f, 262f),
             new Color(0.72f, 0.28f, 0.08f, 0.95f), Resume);
-        CreateMenuButton(card.transform, "重新开始", new Vector2(0f, 132f),
+        // 【P2-C3】入口（D10）：暂停菜单里给一个完整图鉴
+        CreateMenuButton(card.transform, "融合图鉴", new Vector2(0f, 184f),
+            new Color(0.20f, 0.34f, 0.30f, 0.95f), OpenCodex);
+        CreateMenuButton(card.transform, "重新开始", new Vector2(0f, 106f),
             new Color(0.28f, 0.28f, 0.3f, 0.95f), Restart);
-        CreateMenuButton(card.transform, "返回初始界面", new Vector2(0f, 50f),
+        CreateMenuButton(card.transform, "返回初始界面", new Vector2(0f, 28f),
             new Color(0.22f, 0.22f, 0.24f, 0.95f), ReturnToCover);
 
         hotkeyBtn = CreateHotkeyButton();
@@ -320,6 +326,14 @@ public class PauseMenu : MonoBehaviour
         if (panel != null)
             panel.SetActive(false);
         Time.timeScale = 1f;
+    }
+
+    /// <summary>【P2-C3】打开融合图鉴（叠在暂停面板之上；不改 timeScale，因为暂停已经是 0）。</summary>
+    void OpenCodex()
+    {
+        CodexUI.EnsureExists();
+        if (CodexUI.instance != null)
+            CodexUI.instance.Show();
     }
 
     void Restart()
