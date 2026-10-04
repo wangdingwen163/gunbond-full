@@ -327,7 +327,7 @@ public class PauseMenu : MonoBehaviour
         GameAudio.Save();
         isOpen = false;
         CoverUI.skipToGunSelect = true;
-        MaterialWallet.mat = 25;
+        MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
         Time.timeScale = 1f;
@@ -339,7 +339,7 @@ public class PauseMenu : MonoBehaviour
         GameAudio.Save();
         isOpen = false;
         CoverUI.skipToGunSelect = false;
-        MaterialWallet.mat = 25;
+        MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
         Time.timeScale = 1f;

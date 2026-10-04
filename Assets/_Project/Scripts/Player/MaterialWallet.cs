@@ -5,7 +5,11 @@ using UnityEngine.UI;
 
 public class MaterialWallet : MonoBehaviour
 {
-    public static decimal mat = 25;
+    /// <summary>【P2-C5c】开局材料。原来 25 &lt; 解锁阈值 50，而收支净负
+    ///   （击杀 +1 / 被咬 -3）→ 正常玩永远解锁不了合成，核心玩法验不到。
+    ///   鼎文拍板：改成 60（开局就能合成一次）。</summary>
+    public const decimal StartMaterial = 60;
+    public static decimal mat = StartMaterial;
     public static MaterialWallet instance;
 
     public Text mattext;

@@ -21,9 +21,11 @@ public static class FxScale
     public static float value = 0.35f;
 
     /// <summary>爆炸额外再乘一档（爆炸的粒子量基数太大，同样倍数还是过曝）。
-    ///   鼎文实测：合成爆裂/破片枪要调成 0.1 才舒服，而普通枪口 0.35 正好
+    ///   鼎文实测：全局调到 0.1 时爆炸才舒服（当时本系数 0.5 → 爆炸实际 0.05），
+    ///   而普通枪口 0.35 正好。
+    ///   调试面板可按 **8 / 9** 实时调这个值。
     ///   → 所以把爆炸单独压到 0.35 x 0.3 ≈ 0.105，普通枪口维持 0.35。</summary>
-    public const float ExplosionExtra = 0.3f;
+    public static float explosionExtra = 0.15f;   // 0.35 x 0.15 ≈ 0.0525，对上鼎文的口味
 
     /// <summary>可选的档位，给调试面板循环用。</summary>
     public static readonly float[] Steps = { 1.0f, 0.7f, 0.5f, 0.35f, 0.2f, 0.1f };
@@ -115,7 +117,7 @@ public static class FxScale
     /// <summary>爆炸专用：额外再压一档。</summary>
     public static void ApplyExplosion(GameObject go)
     {
-        ApplyIn(go, ExplosionExtra);
+        ApplyIn(go, explosionExtra);
     }
 
     /// <summary>对场景里所有粒子系统生效（含未激活）。给调试面板实时调参用。</summary>

@@ -243,7 +243,7 @@ public class PlayerHealth : MonoBehaviour
         DisablePlayerComponents();
 
         GameOverManager.instance?.ShowGameOver();
-        MaterialWallet.mat = 25;
+        MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;
         if (BuffChoiceUI.instance != null)
             BuffChoiceUI.instance.HideImmediate();

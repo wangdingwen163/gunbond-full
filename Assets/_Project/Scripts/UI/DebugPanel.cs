@@ -111,6 +111,11 @@ public class DebugPanel : MonoBehaviour
             Debug.Log("[DebugPanel] 特效强度复位 0.35");
             Toast("特效强度复位 0.35");
         }
+        // 【P2-C5c】爆炸单独调：8 更清爽 / 9 更明显
+        if (Input.GetKeyDown(KeyCode.Alpha8))
+            FxExplosionStep(-1);
+        if (Input.GetKeyDown(KeyCode.Alpha9))
+            FxExplosionStep(1);
 
         if (!built)
             TryBuild();
@@ -178,6 +183,7 @@ public class DebugPanel : MonoBehaviour
         sb.AppendLine("── GUNBOND 调试 · F1 隐藏 ──");
         sb.AppendLine("F2 材料+50  F3 无敌  F4 秒杀");
         sb.AppendLine("特效：F6 循环 / [ - 更清爽 / ] = 更明显 / 0 复位");
+        sb.AppendLine("爆炸：8 更清爽 / 9 更明显");
         sb.AppendLine();
         sb.AppendLine("材料      " + (long)MaterialWallet.mat);
         sb.AppendLine("时间缩放  " + Time.timeScale.ToString("0.00"));
@@ -190,7 +196,9 @@ public class DebugPanel : MonoBehaviour
         sb.AppendLine();
         sb.AppendLine("活敌人    " + AliveEnemyCount());
         sb.AppendLine("无敌      " + (GodMode ? "开" : "关"));
-        sb.AppendLine("特效强度  " + FxScale.value.ToString("0.00") + "   [F6]");
+        sb.AppendLine("特效强度  " + FxScale.value.ToString("0.00") + "   [F6/[/]]");
+        sb.AppendLine("爆炸系数  " + FxScale.explosionExtra.ToString("0.000") + "   [8/9]  有效 "
+                      + (FxScale.value * FxScale.explosionExtra).ToString("0.000"));
         sb.AppendLine();
         sb.AppendLine("── UI 出界自查（每 0.5s 刷）──");
         sb.Append(hudAudit);
@@ -289,6 +297,15 @@ public class DebugPanel : MonoBehaviour
     {
         toast = s;
         toastUntil = Time.unscaledTime + 1.5f;
+    }
+
+    /// <summary>【P2-C5c】只调爆炸系数（不动普通枪口）。dir<0 更清爽。</summary>
+    void FxExplosionStep(int dir)
+    {
+        float next = Mathf.Clamp(FxScale.explosionExtra * (dir > 0 ? 1.4f : 0.7f), 0.02f, 1f);
+        FxScale.explosionExtra = next;
+        Debug.Log("[DebugPanel] 爆炸系数 → " + next.ToString("0.000") + "（有效 " + (FxScale.value * next).ToString("0.000") + "）");
+        Toast("爆炸系数 " + next.ToString("0.000"));
     }
 
     /// <summary>【P2-C5】dir>0 = 更清爽，dir<0 = 更明显。同时写 Console 便于确认按键真生效。</summary>

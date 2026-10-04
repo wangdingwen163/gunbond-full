@@ -12,7 +12,11 @@ public class EnemyAttack : MonoBehaviour
     private EnemyKind kind;
 
     [Header("Material Loss Settings")]
-    public int materialLossPerAttack = 3;
+    // 【P2-C5c】★ 注意：**prefab 会覆盖这个值**。实机读到的其实是
+    //   Zombunny 0 / ZomBear 1 / Hellephant 0（见 _Imported\Prefabs\Enemies\*.prefab）。
+    //   所以之前“被咬一口扣 3”只是脚本默认值，**从未生效**（我上轮的经济分析把它算错了）。
+    //   这里保持 1，与实机量级一致；真要改扣料请改 prefab 或在这里加运行时统一覆盖。
+    public int materialLossPerAttack = 1;
 
     private void Awake()
     {
