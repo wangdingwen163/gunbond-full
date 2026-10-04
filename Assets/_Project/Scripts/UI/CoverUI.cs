@@ -136,7 +136,7 @@ public class CoverUI : MonoBehaviour
 
     void TryBuild()
     {
-        Canvas canvas = FindObjectOfType<Canvas>();
+        Canvas canvas = UiScaler.Main();
         if (canvas == null)
             return;
 

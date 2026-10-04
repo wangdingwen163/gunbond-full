@@ -143,7 +143,7 @@ public class CodexUI : MonoBehaviour
 
     void TryBuild()
     {
-        Canvas canvas = FindObjectOfType<Canvas>();
+        Canvas canvas = UiScaler.Main();
         if (canvas == null || bases.Count == 0 || mats.Count == 0)
             return;
 

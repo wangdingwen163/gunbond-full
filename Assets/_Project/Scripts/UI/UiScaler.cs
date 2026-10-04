@@ -33,6 +33,97 @@ public static class UiScaler
     public const float Match = 0.5f;
 
     static bool applied;
+    static Canvas mainCache;
+    static UnityEngine.SceneManagement.Scene cachedScene;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void DomainReset()
+    {
+        applied = false;
+        mainCache = null;
+    }
+
+    /// <summary>
+    /// 【P2-C2f】取"主 UI 画布"。★ 本轮的真正根因 ★
+    ///
+    /// 本工程同时存在**多个根 Canvas**，它们的 rect 和缩放各不相同：
+    ///     Canvas（主，手搭，1600x900）
+    ///     DamageCanvas / EnemyBarCanvas（伤害数字 / 敌人血条，1920x1080，自带 Scaler）
+    ///     BuffChoicePanel（运行时面板被挂错后变成的根画布，1920x1080）
+    /// 而所有面板原来都用 `FindObjectOfType&lt;Canvas&gt;()` 找画布 ——
+    /// **它返回哪一个是不确定的**。一旦盖到 1920x1080 那个上，
+    /// 整个面板的缩放/定位全错（实测：封面文字被推到屏幕外、按钮找不到）。
+    ///
+    /// 判据：优先取名字恰好是 "Canvas" 的根画布（场景里手搭的那个）；
+    ///   拿不到时再按"rect 最接近 1600x900"选。
+    /// 为什么名字优先：面板在 Awake 内向它时，rect 可能还是 0/旧值，靠尺寸判不准。
+    /// </summary>
+    public static Canvas Main()
+    {
+        // ★ 缓存必须**跟着场景作废** —— 否则第二局会直接复用第一局那个（正在销毁的）画布，
+        //   比不做缓存还糟。
+        var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        if (mainCache != null && cachedScene == active)
+            return mainCache;
+        mainCache = null;
+
+        Canvas[] all = Object.FindObjectsOfType<Canvas>(true);
+
+        // ★ 关键：优先只认**当前活动场景**里的画布。
+        //   LoadScene 时旧场景的对象要到帧末才销毁 → 第二局开局那一瞬间
+        //   第一局的 BuffChoicePanel / GunbondCover 等还在。
+        //   FindObjectOfType 很可能返回那个"正在销毁的" → 新面板挂在将死的画布上 →
+        //   帧末一起消失/或布局算错。实测就是"只有第二局出问题"。
+        Canvas fallback = null;
+
+        for (int i = 0; i < all.Length; i++)
+        {
+            Canvas c = all[i];
+            if (c == null || !c.isRootCanvas)
+                continue;
+
+            bool inActive = c.gameObject.scene == active;
+
+            // 1) 名字恰好是 "Canvas" 且属于当前场景 → 就是它
+            if (inActive && c.gameObject.name == "Canvas")
+            {
+                cachedScene = active;
+                return mainCache = c;
+            }
+
+            // 备选：名字对但场景不符（退化情形）
+            if (c.gameObject.name == "Canvas" && fallback == null)
+                fallback = c;
+        }
+
+        // 2) 没有叫 Canvas 的 → 在当前场景的根画布里挑 rect 最接近 1600x900 的
+        Canvas best = null;
+        float bestScore = float.MaxValue;
+        for (int i = 0; i < all.Length; i++)
+        {
+            Canvas c = all[i];
+            if (c == null || !c.isRootCanvas || c.gameObject.scene != active)
+                continue;
+            RectTransform rt = c.GetComponent<RectTransform>();
+            if (rt == null)
+                continue;
+            float score = Mathf.Abs(rt.rect.width - Reference.x) + Mathf.Abs(rt.rect.height - Reference.y);
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = c;
+            }
+        }
+
+        if (best == null)
+            best = fallback;
+
+        if (best != null && best.gameObject.name != "Canvas")
+            Debug.LogWarning("[UiScaler] 没找到名叫 Canvas 的主画布，退而取：" + best.gameObject.name);
+
+        cachedScene = active;
+        return mainCache = best;
+    }
 
     /// <summary>幂等：重复调用只补缺失的 Scaler，不会反复改已配好的值。</summary>
     public static void Apply()
@@ -53,6 +144,13 @@ public static class UiScaler
             {
                 s = c.gameObject.AddComponent<CanvasScaler>();
                 touched++;
+            }
+            else
+            {
+                // 【P2-C2f】**已经有 Scaler 的画布绝对不碰** ——
+                //   实测：DamageCanvas / EnemyBarCanvas 自带 1920x1080 基准的 Scaler，
+                //   我上一版把它们改成 1600x900 基准 → 血条/伤害数字全错位。
+                continue;
             }
 
             s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
