@@ -8,6 +8,7 @@ public class BuffChoiceUI : MonoBehaviour
 
     GameObject panel;
     GameObject[] cards = new GameObject[3];
+    Image[] cardImgs = new Image[3];    // 【P2-C5b】锁定期间卡片变暗，解锁后变亮
     Text[] playerTitles = new Text[3];
     Text[] playerDescs = new Text[3];
     Text[] enemyTexts = new Text[3];
@@ -29,7 +30,7 @@ public class BuffChoiceUI : MonoBehaviour
     //     ③ 这段时间遮罩呼吸闪烁 + 提示改为「稍等…」→ 足够显眼让他注意到
     float openedAt = -999f;
     float lastPressAt = -999f;
-    const float ArmDelay = 1.2f;
+    const float ArmDelay = 0.8f;   // 【P2-C5b】1.2 → 0.8（鼎文反馈等太久；配合卡片变亮提示）
 
     void ArmPanel()
     {
@@ -44,6 +45,18 @@ public class BuffChoiceUI : MonoBehaviour
     bool ArmedNow()
     {
         return Time.unscaledTime > openedAt + ArmDelay;
+    }
+
+    /// <summary>【P2-C5b】鼠标点击闸门：要求「这次按压的**按下时刻**」本身就在解锁之后。
+    ///   既能挡住「面板刚弹还在连点射击」，又不会因为同帧抢跑而漏掉正常点击。</summary>
+    bool ClickOk(GameObject go)
+    {
+        if (!ArmedNow())
+            return false;
+        ClickStamp cs = go != null ? go.GetComponent<ClickStamp>() : null;
+        if (cs == null)
+            return CanClick();      // 兜底（没有 ClickStamp 时退回旧逻辑）
+        return cs.downAt > openedAt + ArmDelay;
     }
 
     void HandleKeys()
@@ -92,7 +105,7 @@ public class BuffChoiceUI : MonoBehaviour
             if (Input.GetMouseButtonDown(0))
                 lastPressAt = Time.unscaledTime;
 
-            // 【P2-C5】刚弹出：遮罩呼吸 + 提示「稍等」→ 防「没注意到 + 误触」
+            // 【P2-C5b】刚弹出：遮罩呼吸 + 卡片压暗 + 提示「稍等」
             bool armed = ArmedNow();
             if (overlayImg != null)
             {
@@ -101,10 +114,19 @@ public class BuffChoiceUI : MonoBehaviour
                     : Mathf.Lerp(0.58f, 0.94f, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f));
                 overlayImg.color = new Color(0f, 0f, 0f, a);
             }
+            // 锁定期间卡片明显压暗，解锁后恢复 → 一眼能看出「现在能不能点」
+            for (int i = 0; i < cardImgs.Length; i++)
+            {
+                if (cardImgs[i] == null)
+                    continue;
+                Color c = cardImgs[i].color;
+                c.a = armed ? 0.96f : 0.45f;
+                cardImgs[i].color = c;
+            }
             if (hintText != null)
                 hintText.text = armed
-                    ? "玩家增益会永久保留，同时会强化一种敌人　│　点卡片选择 · 1/2/3 快捷 · 空格 跳过"
-                    : "稍等…（防止误触）　│　点卡片选择 · 1/2/3 快捷 · 空格 跳过";
+                    ? "鼠标点卡片选择　（也可按 1/2/3　空格 跳过）"
+                    : "稍等…（防止误触）　　马上就能点了";
 
             if (armed)
                 HandleKeys();
@@ -192,12 +214,16 @@ public class BuffChoiceUI : MonoBehaviour
         {
             int index = i;
             cards[i] = CreateCard(panel.transform, xs[i], out playerTitles[i], out playerDescs[i], out enemyTexts[i]);
+            cardImgs[i] = cards[i].GetComponent<Image>();
+            cards[i].AddComponent<ClickStamp>();
             var btn = cards[i].GetComponent<Button>();
-            btn.onClick.AddListener(() => { if (CanClick()) Choose(index); });
+            btn.onClick.AddListener(() => { if (ClickOk(cards[index])) Choose(index); });
         }
 
         var skip = CreateButton(panel.transform, "跳过（+" + skipMaterialReward + " 材料）", new Vector2(0f, 70f), new Vector2(340f, 64f), new Color(0.25f, 0.25f, 0.28f, 0.95f));
-        skip.onClick.AddListener(() => { if (CanClick()) Skip(); });
+        skip.gameObject.AddComponent<ClickStamp>();
+        GameObject skipGo = skip.gameObject;
+        skip.onClick.AddListener(() => { if (ClickOk(skipGo)) Skip(); });
 
         panel.SetActive(false);
     }

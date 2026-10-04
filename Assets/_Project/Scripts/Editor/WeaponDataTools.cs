@@ -209,8 +209,15 @@ public static class WeaponDataTools
                 w.pierceLimit = b.pierce + m.pierceAdd;
 
                 // 爆炸：半径取较大者，伤害相加（结果既能保留基础枪的爆炸，又叠加材料的）
-                float r = Mathf.Max(b.expR, m.expR);
-                float d = b.expDmg + m.expDmg;
+                // 【P2-C5b】材料带来的爆炸要按「基础枪射速」缩放：
+                //   原来 r = Max(b.expR, m.expR) —— 突击步枪（5 发/秒）也能吃到 r=2.5 的圈，
+                //   每发都炸 → 鼎文反馈「周边爆裂范围较大，有些夸张」。
+                //   现在：射速越快，材料爆炸越小
+                //   （SR/GL 1 发/秒 → 不变；AR 5 发/秒 → x0.45；FT 20 发/秒 → x0.35 下限）
+                float sps = b.interval > 0f ? 1f / b.interval : 1f;
+                float mScale = Mathf.Clamp(Mathf.Sqrt(1f / Mathf.Max(0.05f, sps)), 0.35f, 1f);
+                float r = Mathf.Max(b.expR, m.expR * mScale);
+                float d = b.expDmg + m.expDmg * mScale;
                 w.explosionRadius = r;
                 w.explosionDamage = d;
                 w.explosionYOffset = b.expY > 0f ? b.expY : 5f;

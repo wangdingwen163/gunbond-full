@@ -91,10 +91,13 @@ public static class DataTest
         CheckResult(db, "GL+BURN", 2, 3f, 10f, -1, 4f, false, false, 0f);     // 灼焰不碰爆炸，只加点燃
         CheckResult(db, "GL+BLAST", 2, 3f, 18f, -1, 0f, false, false, 0f);
         CheckResult(db, "SR+PIERCE", 1, 0f, 0f, 3, 0f, false, false, 0f);      // 穿甲 +3
-        CheckResult(db, "SG+FRAG", 1, 3f, 7f, 5, 3f, false, false, 0f);        // 破片：击杀点爆炸 + 溅射点燃
+        // 【P2-C5b】材料爆炸按「基础枪射速」缩放：射速越快，圆越小
+        //   SG 1.67 发/秒 → x0.7746；FT 20 发/秒 → x0.35 下限；AR 5 发/秒 → x0.4472
+        CheckResult(db, "SG+FRAG", 1, 2.32379f, 5.42218f, 5, 3f, false, false, 0f);  // 破片：击杀点爆炸 + 溅射点燃
         CheckResult(db, "AR+FROST", 0, 0f, 0f, -1, 0f, true, false, 0f);
         CheckResult(db, "AR+SIPHON", 0, 0f, 0f, -1, 0f, false, true, 0f);
-        CheckResult(db, "FT+BLAST", 3, 2.5f, 8f, -1, 0f, false, false, 0.5f);  // 喷火上的爆炸要节流
+        CheckResult(db, "AR+BLAST", 0, 1.11803f, 3.57771f, -1, 0f, false, false, 0f); // 连发步枪不该有 2.5 的圈
+        CheckResult(db, "FT+BLAST", 3, 0.875f, 2.8f, -1, 0f, false, false, 0.5f);  // 喷火上的爆炸要节流
 
         // ---- 结构断言：每条配方都能正反查得到 ----
         int unresolved = 0;

@@ -23,8 +23,8 @@ MonoBehaviour:
   ammoCost: 0.05
   pierceLimit: 0
   explosionAnchor: 2
-  explosionRadius: 3
-  explosionDamage: 7
+  explosionRadius: 1.05
+  explosionDamage: 2.45
   explosionYOffset: 5
   explosionFx: {fileID: 1137210093971800031, guid: 48a2338d5210ccd4b8c42030f6e0356e, type: 3}
   explosionSound: {fileID: 8300000, guid: 3a77defcde1caaa40b6f7502547e0c4e, type: 3}

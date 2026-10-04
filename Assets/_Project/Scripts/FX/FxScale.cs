@@ -20,8 +20,10 @@ public static class FxScale
     /// <summary>特效强度。1 = 原始大小，越小越清爽。默认 0.35。</summary>
     public static float value = 0.35f;
 
-    /// <summary>爆炸额外再乘一档（爆炸的粒子量基数太大，同样倍数还是过曝）。</summary>
-    public const float ExplosionExtra = 0.5f;
+    /// <summary>爆炸额外再乘一档（爆炸的粒子量基数太大，同样倍数还是过曝）。
+    ///   鼎文实测：合成爆裂/破片枪要调成 0.1 才舒服，而普通枪口 0.35 正好
+    ///   → 所以把爆炸单独压到 0.35 x 0.3 ≈ 0.105，普通枪口维持 0.35。</summary>
+    public const float ExplosionExtra = 0.3f;
 
     /// <summary>可选的档位，给调试面板循环用。</summary>
     public static readonly float[] Steps = { 1.0f, 0.7f, 0.5f, 0.35f, 0.2f, 0.1f };
