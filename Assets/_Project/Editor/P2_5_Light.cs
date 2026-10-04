@@ -22,6 +22,35 @@ public static class P2_5_Light
     const string FillName = "GUNBOND_FillLight";
     const int W = 1600, H = 900;
 
+    const string Marker = @"E:\openclaw\workspace\study-agent\.openclaw\tmp\gunbond\P2.5\shots\_light_done.txt";
+
+    // ★ 菜单时机不稳（实测：用户点的时候菜单项还没出现）→ 改为**自动跑**：
+    //   域重载后延迟一帧执行；已跑过则看 Marker 跳过。Play 模式不跑。
+    [InitializeOnLoadMethod]
+    static void AutoRun()
+    {
+        EditorApplication.delayCall += () =>
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (File.Exists(Marker)) return;
+            var cam = Camera.main;
+            if (cam == null)
+            {
+                Debug.LogWarning("[P2.5-①] 自动修光暂缓：当前场景没有 Main Camera（请打开 Gunbond_Main 场景后任意重编译/切回 Unity 会重试）");
+                return;
+            }
+            try
+            {
+                Fix();
+                File.WriteAllText(Marker, "done\n", new UTF8Encoding(false));
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[P2.5-①] 自动修光抛异常：" + e);
+            }
+        };
+    }
+
     [MenuItem("Tools/GUNBOND/修光（P2.5-①）", false, 20)]
     public static void Fix()
     {
