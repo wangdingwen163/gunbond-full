@@ -23,6 +23,14 @@ public class GunSelectUI : MonoBehaviour
     Sprite whiteSprite;
     bool built;
 
+    /// <summary>【P2-C2b 修复】"欠一次 ShowFirst"标记。
+    ///   重开一局时 CoverUI 跳过封面，由 UpgradeManager.Start() **同帧**调 ShowFirst()；
+    ///   但那一刻 Database（要等 GunManager.Awake）还没就绪 → TryBuild 主动推迟
+    ///   → ShowFirst 早退 → 之后没人再调 → 封面已隐藏 + timeScale=0 + 屏幕上没有任何可点的东西。
+    ///   （顶文实测："找不到点开始的地方"）
+    ///   所以请求必须**粘住**，等面板真的建好了在 Update 里补上。</summary>
+    bool wantFirst;
+
     /// <summary>【P2-C1 修复】布局用「设计宽度」，与 CanvasScaler 参考分辨率同口径。</summary>
     const float DesignWidth = 1600f;
     float rowUsableWidth = 1520f;
@@ -36,10 +44,12 @@ public class GunSelectUI : MonoBehaviour
     public static string DebugLayoutFirst = "(未构建)";
     public static string DebugLayoutFusion = "(未构建)";
 
-    /// <summary>【P2-B · M4】武器总表（唯一数据源）。</summary>
+    /// <summary>【P2-B · M4】武器总表（唯一数据源）。
+    ///   【P2-C2b】改用 GunManager.DatabaseAny —— 不再依赖 GunManager.instance 已就绪，
+    ///   否则重开一局时开局面板建不出来（“找不到点开始的地方”）。</summary>
     static WeaponDatabase Database
     {
-        get { return GunManager.instance != null ? GunManager.instance.Database : null; }
+        get { return GunManager.DatabaseAny; }
     }
     // ---- 输入护栏（刻意不碰 GraphicRaycaster / CanvasGroup）----
     // 【P2-C1 修复】旧规则有漏洞：按住开火时开面板 → 松手就被当成「点了卡片」。
@@ -115,6 +125,14 @@ public class GunSelectUI : MonoBehaviour
     {
         if (!built)
             TryBuild();
+
+        // 【P2-C2b 修复】开局面板"欠一次显示"就补上（详见 wantFirst 注释）
+        if (built && wantFirst)
+        {
+            wantFirst = false;
+            ShowFirst();
+            return;
+        }
 
         if (root == null || !root.activeSelf)
             return;
@@ -253,7 +271,10 @@ public class GunSelectUI : MonoBehaviour
         // 【M4 修复】面板没建起来时绝不锁 timeScale —— 那会把游戏卡死。
         if (!built || root == null)
         {
-            Debug.LogError("[GunSelectUI] 开局面板没能建起来（武器数据表未就绪？）→ 不锁 timeScale，避免卡死");
+            // 【P2-C2b】但也不能就这么把请求丢了（那就是"找不到点开始的地方"）。
+            //   粘住请求，Update() 会在面板建好后自动补调。
+            wantFirst = true;
+            Debug.LogWarning("[GunSelectUI] 开局面板尚未就绪（武器数据表未就绪？）→ 已记住请求，等建好自动显示");
             return;
         }
 

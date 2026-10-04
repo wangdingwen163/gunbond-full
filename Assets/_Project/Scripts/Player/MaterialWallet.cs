@@ -33,6 +33,10 @@ public class MaterialWallet : MonoBehaviour
     void Awake()
     {
         instance = this;
+        // 【P2-C2b】必须在任何 UI 建起来之前把画布缩放补上 ——
+        //   本工程 UI 全是运行时自建，而场景里原本**没有 CanvasScaler**，
+        //   不补的话小尺寸 Game 视图（实测 1170x669）会把靠边的 UI 顶出屏幕。
+        UiScaler.Apply();
         BuffRuntime.Reset();
         BuffRuntime.collectInterval = Mathf.Max(1, buffEvery);
         BuffRuntime.nextThreshold = BuffRuntime.collectInterval;

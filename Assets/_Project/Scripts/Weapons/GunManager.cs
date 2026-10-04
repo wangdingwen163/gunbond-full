@@ -45,6 +45,36 @@ public class GunManager : MonoBehaviour
         }
     }
 
+    static WeaponDatabase fallbackDb;
+
+    /// <summary>
+    /// 【P2-C2b 修复】**不依赖 GunManager 实例是否已 Awake** 的数据表入口。
+    /// 背景：重开一局时 MaterialWallet 在自己的 Awake 里创建 GunSelectUI，
+    ///   而 GunSelectUI 要立刻查数据表才能建卡；此时 GunManager.Awake 可能还没跑。
+    ///   原来 GunSelectUI 走 `GunManager.instance.Database` → instance 为 null → 献不到表
+    ///   → 建不出开局面板 → “找不到点开始的地方”（鼎文实测）。
+    /// 数据表本身就是 Resources 资源，根本不需要等任何实例。
+    /// </summary>
+    public static WeaponDatabase DatabaseAny
+    {
+        get
+        {
+            if (instance != null)
+                return instance.Database;
+
+            if (fallbackDb == null)
+            {
+                fallbackDb = Resources.Load<WeaponDatabase>(DbResourcePath);
+                if (fallbackDb != null)
+                    fallbackDb.Rebuild();
+                else
+                    Debug.LogError("[GunManager] 取不到 Resources/" + DbResourcePath +
+                                   " → 跑一次菜单 Tools/GUNBOND/生成武器数据库");
+            }
+            return fallbackDb;
+        }
+    }
+
     void Awake()
     {
         instance = this;
