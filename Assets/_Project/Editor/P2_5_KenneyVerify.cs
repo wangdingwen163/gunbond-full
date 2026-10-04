@@ -26,8 +26,17 @@ public static class P2_5_KenneyVerify
     static readonly Vector3 CamPos = new Vector3(1f, 15f, -22f);
     static readonly Vector3 CamRot = new Vector3(30f, 0f, 0f);
     const float CamOrthoSize = 6.75f;
+    // ★ 真机相机的**注视点**：从 (1,15,-22) 沿 30° 俯角打到 y=0 平面的落点
+    //   = (1, 0, 3.98) —— 竞技场必须以它为中心，否则主体会跑出屏幕
+    static readonly Vector3 ArenaCenter = new Vector3(1f, 0f, 4f);
 
     static Camera tempCam;
+
+    // 渲染期间要临时关掉的东西（完事原样恢复）
+    static readonly System.Collections.Generic.List<Light> mutedLights = new System.Collections.Generic.List<Light>();
+    static UnityEngine.Rendering.AmbientMode savedAmbMode;
+    static Color savedAmbLight;
+    static float savedAmbIntensity;
 
     // ============================================================ 自动执行
 
@@ -84,7 +93,8 @@ public static class P2_5_KenneyVerify
         finally
         {
             Object.DestroyImmediate(root);     // 用完立刻清掉，不留痕
-            Debug.Log("[P2.5] 临时对象已清除");
+            RestoreScene();                    // 原样恢复场景灯光/环境光
+            Debug.Log("[P2.5] 临时对象已清除，场景光照已恢复");
         }
     }
 
@@ -92,18 +102,31 @@ public static class P2_5_KenneyVerify
 
     static GameObject BuildTempScene()
     {
+        // ---- 先屏蔽场景原有灯光 + 接管环境光（否则与原灯双重打光 → 全白过曝）----
+        mutedLights.Clear();
+        foreach (var l in Object.FindObjectsOfType<Light>(true))
+        {
+            if (l.enabled) { mutedLights.Add(l); l.enabled = false; }
+        }
+        savedAmbMode = RenderSettings.ambientMode;
+        savedAmbLight = RenderSettings.ambientLight;
+        savedAmbIntensity = RenderSettings.ambientIntensity;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.30f, 0.33f, 0.38f);
+        RenderSettings.ambientIntensity = 1f;
+
         var root = new GameObject("__P2_5_TEMP__");
         SetLayerRecursive(root, TempLayer);
 
-        // 光（只照 Layer 30）
+        // 光（场景灯已被关，这一盏就是唯一光源）
         var lightGo = new GameObject("TempLight");
         lightGo.transform.SetParent(root.transform, false);
         var light = lightGo.AddComponent<Light>();
         light.type = LightType.Directional;
-        light.intensity = 1.2f;
-        light.color = new Color(1f, 0.96f, 0.9f);
+        light.intensity = 1.0f;
+        light.color = new Color(1f, 0.97f, 0.92f);
         light.cullingMask = 1 << TempLayer;
-        lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+        lightGo.transform.rotation = Quaternion.Euler(52f, -28f, 0f);
 
         // 相机（照抄真机；只照 Layer 30）
         var camGo = new GameObject("TempCam");
@@ -116,24 +139,22 @@ public static class P2_5_KenneyVerify
         tempCam.clearFlags = CameraClearFlags.SolidColor;
         tempCam.backgroundColor = new Color(0.16f, 0.19f, 0.25f);
         tempCam.cullingMask = 1 << TempLayer;
-        tempCam.allowHDR = true;
+        tempCam.allowHDR = false;          // 无 ACES 色调映射 → 关掉 HDR 防溢出
         camGo.transform.position = CamPos;
         camGo.transform.rotation = Quaternion.Euler(CamRot);
 
-        // 环境光保持场景原样，不修改任何全局设置
-
-        // 地面：mini-forest patch-grass（实测 1.0 x 1.0 网格）
+        // 地面：mini-forest patch-grass（实测 1.0 x 1.0 网格），以注视点为中心
         for (int x = -6; x <= 6; x++)
             for (int z = -4; z <= 4; z++)
-                Spawn("mini-forest/patch-grass", new Vector3(x, 0f, z), root);
+                Spawn("mini-forest/patch-grass", ArenaCenter + new Vector3(x, 0f, z), root);
 
-        // 敌人：cube-pets 三只（熊 / 兔 / 象）
-        var bear = Spawn("cube-pets/animal-polar",    new Vector3(-2.5f, 0f, 1.5f), root);
-        var bun  = Spawn("cube-pets/animal-bunny",    new Vector3( 0f,   0f, -1.5f), root);
-        var ele  = Spawn("cube-pets/animal-elephant", new Vector3( 2.5f, 0f, 1.5f), root);
+        // 敌人：cube-pets 三只（熊 / 兔 / 象）—— 摆成一只大（象）、一只中（熊）、一只小（兔）便于看体量差
+        Spawn("cube-pets/animal-elephant", ArenaCenter + new Vector3(-2.5f, 0f,  1.5f), root);
+        Spawn("cube-pets/animal-polar",    ArenaCenter + new Vector3( 0.5f, 0f,  1.8f), root);
+        Spawn("cube-pets/animal-bunny",    ArenaCenter + new Vector3( 3.0f, 0f,  1.2f), root);
 
         // 玩家：mini-forest archer + blaster-kit 枪
-        var hero = Spawn("mini-forest/character-archer", new Vector3(0f, 0f, 2.2f), root);
+        var hero = Spawn("mini-forest/character-archer", ArenaCenter + new Vector3(0.5f, 0f, -1.6f), root);
         if (hero != null)
         {
             hero.transform.localScale = Vector3.one * 1.6f;   // archer 原始仅 0.82 高
@@ -147,17 +168,22 @@ public static class P2_5_KenneyVerify
         }
 
         // 道具
-        Spawn("mini-forest/tree",        new Vector3(-5f, 0f, -3f), root);
-        Spawn("mini-forest/rocks-low",   new Vector3( 5f, 0f, -3f), root);
-        Spawn("mini-dungeon/barrel",     new Vector3( 4.5f, 0f, 2.5f), root);
-        Spawn("mini-dungeon/wood-structure", new Vector3(-4.5f, 0f, 2.5f), root);
+        Spawn("mini-forest/tree",            ArenaCenter + new Vector3(-5f, 0f, -3f), root);
+        Spawn("mini-forest/rocks-low",       ArenaCenter + new Vector3( 5f, 0f, -3f), root);
+        Spawn("mini-dungeon/barrel",         ArenaCenter + new Vector3( 4.5f, 0f, 2.5f), root);
+        Spawn("mini-dungeon/wood-structure", ArenaCenter + new Vector3(-4.5f, 0f, 2.5f), root);
 
-        // 相机位置/朝向（root 在原点且为单位变换，local == world）
-        camGo.transform.position = CamPos;
-        camGo.transform.rotation = Quaternion.Euler(CamRot);
-
-        Debug.Log("[P2.5] 临时场搭好：3 敌人(熊/兔/象) + 玩家(archer+枪) + 13x9 草地 + 道具");
+        Debug.Log("[P2.5] 临时场搭好：3 敌人(象/熊/兔) + 玩家(archer+枪) + 13x9 草地 + 道具，中心=" + ArenaCenter);
         return root;
+    }
+
+    static void RestoreScene()
+    {
+        foreach (var l in mutedLights) if (l != null) l.enabled = true;
+        mutedLights.Clear();
+        RenderSettings.ambientMode = savedAmbMode;
+        RenderSettings.ambientLight = savedAmbLight;
+        RenderSettings.ambientIntensity = savedAmbIntensity;
     }
 
     static void SetLayerRecursive(GameObject go, int layer)
@@ -225,11 +251,12 @@ public static class P2_5_KenneyVerify
                             { magenta++; badHere++; }
                         }
                     }
-                    foreach (var r in rends)
+                    // 全模型合并包围盒（比只取第一个 Renderer 准）
+                    if (rends.Length > 0)
                     {
-                        var b = r.bounds;
+                        var b = rends[0].bounds;
+                        for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
                         dim = string.Format("H={0:F2} W={1:F2} D={2:F2}", b.size.y, b.size.x, b.size.z);
-                        break;
                     }
                 }
 
