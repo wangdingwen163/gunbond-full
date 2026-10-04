@@ -24,6 +24,7 @@ public static class DataTest
 
         StageData();
         StageUi();
+        StageSelect();
 
         Debug.Log("[Test] ===== 通过 " + passed + " · 失败 " + failed + " =====");
         EditorApplication.Exit(failed == 0 ? 0 : 1);
@@ -218,6 +219,36 @@ public static class DataTest
         }
 
         Time.timeScale = 1f;   // ShowFirst/ShowFusion 会把它设成 0，编辑模式里恢复
+    }
+
+    static void StageSelect()
+    {
+        Debug.Log("[Test] ----- C 合成落地（SecondSelect）-----");
+
+        UpgradeManager um = UpgradeManager.instance;
+        GunManager gm = GunManager.instance;
+        if (um == null || gm == null)
+        {
+            Fail("缺少 UpgradeManager / GunManager 单例");
+            return;
+        }
+
+        string[] ids = { "SR+GL", "AR+SR", "AR+GL", "AR+FT", "SR+FT", "GL+FT" };
+        for (int i = 0; i < ids.Length; i++)
+        {
+            MaterialWallet.mat = 100m;
+            decimal before = MaterialWallet.mat;
+            um.SecondSelect(ids[i]);
+            decimal spent = before - MaterialWallet.mat;
+
+            WeaponRuntime wr = gm.currentWeapon as WeaponRuntime;
+            string got = (wr != null && wr.def != null) ? wr.def.id : "null";
+
+            Check("SecondSelect(" + ids[i] + ") 装备", got == ids[i], got);
+            Check("SecondSelect(" + ids[i] + ") 扣料 35", spent == 35m, spent.ToString());
+        }
+
+        MaterialWallet.mat = 25m;
     }
 
     static int CountCards(GunSelectUI ui, string fieldName, bool skipLabels)
