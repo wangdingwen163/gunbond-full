@@ -82,6 +82,9 @@ public static class FlameFx
         main.startSpeed = new ParticleSystem.MinMaxCurve(range * 1.1f, range * 1.6f);
         main.startLifetime = new ParticleSystem.MinMaxCurve(Mathf.Max(0.12f, range / 22f), Mathf.Max(0.2f, range / 14f));
 
+        // 【P2-C5】喷火也按总强度缩放（放在这里：上面刚重设过 speed / lifetime）
+        FxScale.Apply(ps);
+
         if (wasPlaying)
             ps.Play();
     }
@@ -119,6 +122,7 @@ public static class FlameFx
         shape.radius = 0.18f;
 
         Tint(ps, new Color(1f, 0.35f, 0.08f, 0.9f));
+        FxScale.Apply(ps);   // 【P2-C5】敌人身上的火按总强度缩放
         go.SetActive(true);
         ps.Play();
         return ps;
@@ -186,6 +190,7 @@ public static class FlameFx
         {
             Vector3 pos = point + Vector3.up * 0.45f;
             ParticleSystem exp = Object.Instantiate(fx, pos, Quaternion.identity);
+            FxScale.Apply(exp);   // 【P2-C5】爆炸特效按总强度缩放
             exp.Play();
             if (life <= 0f)
                 life = exp.main.duration + exp.main.startLifetime.constantMax;

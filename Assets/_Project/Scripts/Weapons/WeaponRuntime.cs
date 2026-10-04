@@ -78,6 +78,11 @@ public class WeaponRuntime : MonoBehaviour
         line = GetComponent<LineRenderer>();
         muzzle = GetComponent<ParticleSystem>();
 
+        // 【P2-C5】枪口粒子 / 火光按特效总强度缩放
+        //   （导入包默认开得很大，连射 / 喷火时直接糊住画面）
+        FxScale.Apply(muzzle);
+        FxScale.ApplyLight(muzzleLight);
+
         if (line != null)
             line.enabled = false;
         if (muzzleLight != null)
@@ -415,6 +420,7 @@ public class WeaponRuntime : MonoBehaviour
         if (def.explosionFx != null)
         {
             ParticleSystem exp = Instantiate(def.explosionFx, fxPos, Quaternion.identity);
+            FxScale.Apply(exp);   // 【P2-C5】爆炸特效按总强度缩放
             exp.Play();
             float life = def.explosionFxLifetime;
             if (life <= 0f)

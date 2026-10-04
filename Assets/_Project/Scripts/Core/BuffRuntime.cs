@@ -101,6 +101,16 @@ public static class BuffRuntime
     public static int nextThreshold = DefaultCollectInterval;
     public static int pendingOffers;
 
+    /// <summary>【P2-C5】已经发过多少次强化三选一。用于让间隔越往后越长。</summary>
+    public static int offersGiven;
+
+    /// <summary>【P2-C5】每次发卡后，下一次门槛额外多加这么多拾取物。
+    ///   原来门槛固定 20（collected >= nextThreshold，nextThreshold += 20），
+    ///   而后期杀怪快 → 单位时间内拾取变多 → 选卡弹得越来越密，打断手感。
+    ///   改成门槛递增（20 / 50 / 90 / 140 …）→ 后期反而更少弹。
+    /// </summary>
+    public const int IntervalGrowth = 10;
+
     public static bool uiOpen;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -120,6 +130,7 @@ public static class BuffRuntime
         collectInterval = DefaultCollectInterval;
         nextThreshold = collectInterval;
         pendingOffers = 0;
+        offersGiven = 0;
         uiOpen = false;
         CombatUtil.ResetDamageCarry();
     }
@@ -165,7 +176,9 @@ public static class BuffRuntime
         collected += amount;
         while (collected >= nextThreshold)
         {
-            nextThreshold += collectInterval;
+            // 【P2-C5】门槛递增：20 → +30 → +40 → +50 … 后期不会越来越频繁
+            nextThreshold += collectInterval + offersGiven * IntervalGrowth;
+            offersGiven++;
             pendingOffers++;
         }
     }

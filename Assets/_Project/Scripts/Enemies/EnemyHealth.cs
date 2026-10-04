@@ -84,7 +84,12 @@ public class EnemyHealth : MonoBehaviour
     private void Awake()
     {
         audioSource = GetComponent<AudioSource>();
-        enenrypar = GetComponentInChildren<ParticleSystem>();
+        // 【P2-C5】受击火花：导入包默认 startLifetime = 5s / startSpeed = 10，
+        //   每次挨打都在玩家眼前撒一把 5 秒不散的火花 → 按特效总强度缩放。
+        //   另外不能直接用 GetComponentInChildren：部分敌人身上 DeathParticles
+        //   排在 HitParticles 前面，会误取到「死亡爆炸」当受击特效。
+        enenrypar = FindHitParticles();
+        FxScale.Apply(enenrypar);
         enemyani = GetComponent<Animator>();
         enecollider = GetComponent<CapsuleCollider>();
 
@@ -96,6 +101,20 @@ public class EnemyHealth : MonoBehaviour
         baseHp = starth;
         maxHp = starth;                     // 【P2-A2】默认最大生命 = 当前生命
         baseScale = transform.localScale;
+    }
+
+    /// <summary>【P2-C5】优先取名字里带 Hit 的那个粒子系统；实在没有再退回第一个。</summary>
+    ParticleSystem FindHitParticles()
+    {
+        ParticleSystem[] all = GetComponentsInChildren<ParticleSystem>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null)
+                continue;
+            if (all[i].gameObject.name.Contains("Hit"))
+                return all[i];
+        }
+        return all.Length > 0 ? all[0] : null;
     }
 
     private void Start()

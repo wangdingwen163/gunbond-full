@@ -87,6 +87,8 @@ public class DebugPanel : MonoBehaviour
         }
         if (Input.GetKeyDown(KeyCode.F4))
             KillAll();
+        if (Input.GetKeyDown(KeyCode.F6))
+            CycleFxScale();
 
         if (!built)
             TryBuild();
@@ -151,7 +153,7 @@ public class DebugPanel : MonoBehaviour
     {
         var sb = new StringBuilder();
         sb.AppendLine("── GUNBOND 调试 · F1 隐藏 ──");
-        sb.AppendLine("F2 材料+50   F3 无敌   F4 秒杀全场");
+        sb.AppendLine("F2 材料+50  F3 无敌  F4 秒杀  F6 特效强度");
         sb.AppendLine();
         sb.AppendLine("材料      " + (long)MaterialWallet.mat);
         sb.AppendLine("时间缩放  " + Time.timeScale.ToString("0.00"));
@@ -164,6 +166,7 @@ public class DebugPanel : MonoBehaviour
         sb.AppendLine();
         sb.AppendLine("活敌人    " + AliveEnemyCount());
         sb.AppendLine("无敌      " + (GodMode ? "开" : "关"));
+        sb.AppendLine("特效强度  " + FxScale.value.ToString("0.00") + "   [F6]");
         if (Time.unscaledTime < toastUntil)
         {
             sb.AppendLine();
@@ -200,6 +203,23 @@ public class DebugPanel : MonoBehaviour
     {
         toast = s;
         toastUntil = Time.unscaledTime + 1.5f;
+    }
+
+    /// <summary>【P2-C5】F6 循环特效强度档位，场景里已存在的粒子立即跟着变。</summary>
+    void CycleFxScale()
+    {
+        float[] st = FxScale.Steps;
+        int next = 0;
+        for (int i = 0; i < st.Length; i++)
+        {
+            if (Mathf.Abs(st[i] - FxScale.value) < 0.001f)
+            {
+                next = (i + 1) % st.Length;
+                break;
+            }
+        }
+        FxScale.SetValue(st[next]);
+        Toast("特效强度 " + FxScale.value.ToString("0.00"));
     }
 
     static Sprite MakeWhiteSprite()
