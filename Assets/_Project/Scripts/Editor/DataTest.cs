@@ -46,12 +46,12 @@ public static class DataTest
         }
         db.Rebuild();
 
-        Check("weapons 数量 = 10", db.weapons.Count == 10, db.weapons.Count.ToString());
-        Check("starterWeapons 数量 = 4", db.starterWeapons.Count == 4, db.starterWeapons.Count.ToString());
-        Check("recipes 数量 = 6", db.recipes.Count == 6, db.recipes.Count.ToString());
+        Check("weapons 数量 = 15", db.weapons.Count == 15, db.weapons.Count.ToString());
+        Check("starterWeapons 数量 = 5", db.starterWeapons.Count == 5, db.starterWeapons.Count.ToString());
+        Check("recipes 数量 = 10", db.recipes.Count == 10, db.recipes.Count.ToString());
 
         // 初始枪顺序
-        string[] starterIds = { "GL", "SR", "AR", "FT" };
+        string[] starterIds = { "GL", "SR", "AR", "FT", "SG" };
         for (int i = 0; i < starterIds.Length && i < db.starterWeapons.Count; i++)
         {
             WeaponDefinition d = db.starterWeapons[i];
@@ -73,6 +73,11 @@ public static class DataTest
             { "AR+FT", 0, 7f,   0.2f,  0.2f,  0f },
             { "SR+FT", 1, 12f,  0.25f, 0.8f,  0f },
             { "GL+FT", 3, 2.5f, 0.1f,  0.15f, 0.4f },
+            { "SG",    1, 4f,   0.6f,  0.5f,  0f },
+            { "AR+SG", 1, 3f,   0.3f,  0.4f,  0f },
+            { "FT+SG", 1, 3f,   0.5f,  0.4f,  0f },
+            { "GL+SG", 2, 3f,   0.8f,  0.7f,  0f },
+            { "SG+SR", 1, 6f,   1.2f,  0.9f,  0f },
         };
 
         for (int i = 0; i < expect.GetLength(0); i++)
@@ -112,10 +117,11 @@ public static class DataTest
         // 每个基础枪的合成选项（集合，顺序另报）
         string[,] want =
         {
-            { "GL", "AR+GL|GL+FT|SR+GL" },
-            { "SR", "AR+SR|SR+FT|SR+GL" },
-            { "AR", "AR+FT|AR+GL|AR+SR" },
-            { "FT", "AR+FT|GL+FT|SR+FT" },
+            { "GL", "AR+GL|GL+FT|GL+SG|SR+GL" },
+            { "SR", "AR+SR|SG+SR|SR+FT|SR+GL" },
+            { "AR", "AR+FT|AR+GL|AR+SG|AR+SR" },
+            { "FT", "AR+FT|FT+SG|GL+FT|SR+FT" },
+            { "SG", "AR+SG|FT+SG|GL+SG|SG+SR" },
         };
         for (int i = 0; i < want.GetLength(0); i++)
         {
@@ -190,8 +196,8 @@ public static class DataTest
         {
             ui.ShowFirst();
             int firstCards = CountCards(ui, "firstPanel", true);
-            Debug.Log("[Test] 开局卡片数 = " + firstCards + "（期望 4；面板另有 Title/Hint 两个子物体不算）");
-            Check("开局卡片 = 4", firstCards == 4, firstCards.ToString());
+            Debug.Log("[Test] 开局卡片数 = " + firstCards + "（期望 5；面板另有 Title/Hint 两个子物体不算）");
+            Check("开局卡片 = 5", firstCards == 5, firstCards.ToString());
         }
         catch (System.Exception e)
         {
@@ -199,7 +205,7 @@ public static class DataTest
         }
 
         // 逐把基础枪打开合成面板，数卡片
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
         {
             um.selectedGun = i;
             try
@@ -209,8 +215,8 @@ public static class DataTest
                 ClearChildren(ui, "fusionRow");
                 ui.ShowFusion();
                 int fusionCards = CountCards(ui, "fusionRow", false);
-                Debug.Log("[Test] 槽位 " + i + "（" + um.CurrentGunId + "）合成卡片数 = " + fusionCards + "（期望 3）");
-                Check("槽位 " + i + " 合成卡片 = 3", fusionCards == 3, fusionCards.ToString());
+                Debug.Log("[Test] 槽位 " + i + "（" + um.CurrentGunId + "）合成卡片数 = " + fusionCards + "（期望 4）");
+                Check("槽位 " + i + " 合成卡片 = 4", fusionCards == 4, fusionCards.ToString());
             }
             catch (System.Exception e)
             {
@@ -233,7 +239,8 @@ public static class DataTest
             return;
         }
 
-        string[] ids = { "SR+GL", "AR+SR", "AR+GL", "AR+FT", "SR+FT", "GL+FT" };
+        string[] ids = { "SR+GL", "AR+SR", "AR+GL", "AR+FT", "SR+FT", "GL+FT",
+                         "AR+SG", "FT+SG", "GL+SG", "SG+SR" };
         for (int i = 0; i < ids.Length; i++)
         {
             MaterialWallet.mat = 100m;
