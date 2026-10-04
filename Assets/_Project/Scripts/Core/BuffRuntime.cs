@@ -229,6 +229,17 @@ public static class BuffRuntime
         return "";
     }
 
+    /// <summary>【P2-C2】非 0 项的个数 —— 给"要不要重排"这种每帧判断用（**不分配数组**）。</summary>
+    public static int EnemyBuffLineCount(EnemyKind kind)
+    {
+        var s = Get(kind);
+        int n = 0;
+        for (int i = 0; i < s.layers.Length; i++)
+            if (s.layers[i] > 0)
+                n++;
+        return n;
+    }
+
     /// <summary>【P2-C2】这类敌人**已经**攒下的强化，每项带层数。
     ///   例：{ "生命 +82% ×2", "速度 +18% ×1" }；从未被强化则返回空数组。</summary>
     public static string[] EnemyBuffLines(EnemyKind kind)
@@ -247,13 +258,75 @@ public static class BuffRuntime
         return list.ToArray();
     }
 
-    /// <summary>【P2-C2】压成一行（进化板收起态 / 强化卡片的"已有"行）。</summary>
-    public static string EnemyBuffSummary(EnemyKind kind)
+    /// <summary>【P2-C2】某个字符在 Noto Sans SC 里是不是**全角**（em ≈ 字号）。
+    ///   ⚠️ 坑：`% × · → … ：` 在中文字体里都是**全角**，不是半角！
+    ///   v1 把 `×`/`·` 当成 0.55 字号 → 估算低估 ~40% → 裁剪后实际仍然超宽。</summary>
+    static bool IsWideChar(char c)
+    {
+        switch (c)
+        {
+            case '%': case '·': case '×': case '→': case '…':
+            case '—': case '－':
+                return true;
+        }
+        return (c >= 0x1100 && c <= 0x115F) ||
+               (c >= 0x2E80 && c <= 0xA4CF) ||
+               (c >= 0xAC00 && c <= 0xD7A3) ||
+               (c >= 0xF900 && c <= 0xFAFF) ||
+               (c >= 0xFE30 && c <= 0xFE6F) ||
+               (c >= 0xFF00 && c <= 0xFF60) ||
+               (c >= 0xFFE0 && c <= 0xFFE6);
+    }
+
+    /// <summary>【P2-C2】估宽（不引 TextGenerator / Font）：分三档 + 5% 安全余量。
+    ///   分档依据是**实测** Noto Sans SC 的 advance（size=18）：
+    ///     全角（中文、% × · → … 全角标点）= 1.00 em
+    ///     数字 / 字母 = 0.556~0.722 em → 取 0.62
+    ///     空格 = 0.222 em → 取 0.25；()-. / = 0.28~0.39 → 取 0.35
+    ///   逐档取上界 + 5% 余量 → 估宽 ≥ 实宽（宁多裁一列，也不让它换行撞到下一行）。</summary>
+    public static int EstWidth(string s, int fontSize)
+    {
+        if (string.IsNullOrEmpty(s))
+            return 0;
+        float em = 0f;
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = s[i];
+            if (c == ' ') em += 0.25f;
+            else if (c == '(' || c == ')' || c == '-' || c == '.' || c == '/') em += 0.35f;
+            else if (IsWideChar(c)) em += 1f;
+            else em += 0.62f;
+        }
+        return Mathf.CeilToInt(em * fontSize * 1.05f);
+    }
+
+    /// <summary>【P2-C2】压成一行，且**保证不超宽**：按估算宽度逐项累加，放不下就停并补 "·…"。
+    ///   两个调用点的可用宽不一样（注意去掉前缀本身的宽）：
+    ///     * 进化板收起态：正文列 324px @18
+    ///     * 强化卡片"已有："行：336px 去掉 "已有：" 的 51px → 285px @17
+    ///   要看全部就按 Tab（展开态走 EnemyBuffLines，一项不省）。</summary>
+    public static string EnemyBuffSummary(EnemyKind kind, int maxWidth = 324, int fontSize = 18)
     {
         string[] lines = EnemyBuffLines(kind);
         if (lines.Length == 0)
             return "尚未被强化";
-        return string.Join(" · ", lines);
+
+        var sb = new System.Text.StringBuilder();
+        bool truncated = false;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string sep = sb.Length > 0 ? " · " : "";
+            if (sb.Length > 0 &&
+                EstWidth(sb.ToString(), fontSize) + EstWidth(sep + lines[i], fontSize) > maxWidth)
+            {
+                truncated = true;
+                break;
+            }
+            sb.Append(sep).Append(lines[i]);
+        }
+        if (truncated)
+            sb.Append(" ·…");
+        return sb.ToString();
     }
 
     /// <summary>【P2-C2】这类敌人当前的"身体颜色"—— 与 EnemyHealth.RefreshTint 的

@@ -29,14 +29,15 @@ public class EnemyBuffBoardUI : MonoBehaviour
     public KeyCode toggleKey = KeyCode.Tab;
 
     const int RowCount = 3;
-    const float WidthCompact = 452f;
+    const float WidthCompact = 468f;
     const float WidthDetail = 486f;
     const float TitleH = 30f;
     const float RowHCompact = 28f;
-    const float RowHDetail = 104f;
+    const float DetailNameH = 24f;   // 展开态的"名字行"高
+    const float DetailLineH = 26f;   // 展开态每项占一行
     const float PadTop = 8f;
     const float PadBottom = 8f;
-    const float NameColW = 112f;
+    const float NameColW = 124f;     // 「兔子　Lv.12」实测 112px，留 12px 余量
 
     static readonly EnemyKind[] Kinds =
     {
@@ -45,6 +46,7 @@ public class EnemyBuffBoardUI : MonoBehaviour
 
     GameObject root;
     Text title;
+    Text hint;                        // 右上角的「Tab 展开」（标题拆两截 —— "敌人进化 共 27 层 被强化 3/3（Tab 收起）" 实测 433px 超宽）
     Text[] nameTexts = new Text[RowCount];
     Text[] bodyTexts = new Text[RowCount];
 
@@ -55,6 +57,7 @@ public class EnemyBuffBoardUI : MonoBehaviour
 
     readonly int[] lastLayers = new int[RowCount];
     readonly float[] flashUntil = new float[RowCount];
+    readonly int[] layoutCounts = new int[RowCount];   // 【P2-C2】上次重排时各类敌人的项数（变了才重排）
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset()
@@ -79,7 +82,10 @@ public class EnemyBuffBoardUI : MonoBehaviour
         }
         instance = this;
         for (int i = 0; i < RowCount; i++)
+        {
             lastLayers[i] = -1;
+            layoutCounts[i] = -1;
+        }
     }
 
     void OnDestroy()
@@ -108,6 +114,8 @@ public class EnemyBuffBoardUI : MonoBehaviour
         if (Input.GetKeyDown(toggleKey))
         {
             detailed = !detailed;
+            for (int i = 0; i < RowCount; i++)
+                layoutCounts[i] = -1;   // 强制重排
             Layout();
         }
 
@@ -165,6 +173,8 @@ public class EnemyBuffBoardUI : MonoBehaviour
 
         title = CreateLabel(root.transform, "Title", "", 19, FontStyle.Bold,
             new Color(0.95f, 0.72f, 0.35f), TextAnchor.MiddleLeft);
+        hint = CreateLabel(root.transform, "Hint", "", 16, FontStyle.Normal,
+            new Color(0.62f, 0.66f, 0.72f), TextAnchor.UpperRight);
 
         for (int i = 0; i < RowCount; i++)
         {
@@ -179,35 +189,42 @@ public class EnemyBuffBoardUI : MonoBehaviour
         built = true;
     }
 
-    /// <summary>展开/收起时重排。行高 28 与 104 差太多，必须显式重算。</summary>
+    /// <summary>重排。两种模式的行高差别很大（收起 28 / 展开**按实际项数**），
+    ///   而且展开态行数会变（最多 7 项）—— 行高写死会直接压到下一行，必须显式重算。</summary>
     void Layout()
     {
-        float w = detailed ? WidthDetail : WidthCompact;
-        float rowH = detailed ? RowHDetail : RowHCompact;
-        float h = PadTop + TitleH + RowCount * rowH + PadBottom;
-
         var rt = root.GetComponent<RectTransform>();
-        rt.sizeDelta = new Vector2(w, h);
+        float w = detailed ? WidthDetail : WidthCompact;
 
-        // 标题：横向拉满，左右各留 10
+        // 标题 + 右上角提示：同一行，两个 label（合一个会超宽）
         SetTopLeft(title.rectTransform, 10f, -PadTop, -20f, TitleH);
+        if (hint != null)
+            SetTopLeft(hint.rectTransform, 10f, -PadTop, -20f, TitleH);
 
-        for (int i = 0; i < RowCount; i++)
+        if (!detailed)
         {
-            float y = -(PadTop + TitleH + i * rowH);
-            if (detailed)
+            float rowH = RowHCompact;
+            rt.sizeDelta = new Vector2(w, PadTop + TitleH + RowCount * rowH + PadBottom);
+            for (int i = 0; i < RowCount; i++)
             {
-                // 展开：名字占一行，明细从下一行开始
-                SetTopLeft(nameTexts[i].rectTransform, 10f, y, w - 20f, 24f);
-                SetTopLeft(bodyTexts[i].rectTransform, 10f, y - 24f, w - 20f, rowH - 24f);
-            }
-            else
-            {
+                float y = -(PadTop + TitleH + i * rowH);
                 SetTopLeft(nameTexts[i].rectTransform, 10f, y, NameColW, rowH);
                 SetTopLeft(bodyTexts[i].rectTransform, 10f + NameColW, y,
                            w - NameColW - 20f, rowH);
             }
+            return;
         }
+
+        float yy = -(PadTop + TitleH);
+        for (int i = 0; i < RowCount; i++)
+        {
+            int n = Mathf.Max(1, BuffRuntime.EnemyBuffLineCount(Kinds[i]));
+            float bodyH = n * DetailLineH;
+            SetTopLeft(nameTexts[i].rectTransform, 10f, yy, w - 20f, DetailNameH);
+            SetTopLeft(bodyTexts[i].rectTransform, 10f, yy - DetailNameH, w - 20f, bodyH);
+            yy -= DetailNameH + bodyH;
+        }
+        rt.sizeDelta = new Vector2(w, -yy + PadBottom);
     }
 
     void Refresh()
@@ -222,8 +239,12 @@ public class EnemyBuffBoardUI : MonoBehaviour
                 buffedKinds++;
         }
 
-        title.text = "敌人进化　共 " + totalLayers + " 层　被强化 " + buffedKinds + "/3　（"
-                     + toggleKey + (detailed ? " 收起）" : " 展开）");
+        if (detailed && DetailLayoutChanged())
+            Layout();   // 【P2-C2】展开态行高随项数变（最多 7 项）—— 不重排会压到下一行
+
+        title.text = "敌人进化　共 " + totalLayers + " 层　被强化 " + buffedKinds + "/3";
+        if (hint != null)
+            hint.text = toggleKey + (detailed ? " 收起" : " 展开");
 
         for (int i = 0; i < RowCount; i++)
         {
@@ -262,6 +283,22 @@ public class EnemyBuffBoardUI : MonoBehaviour
                 ? new Color(0.52f, 0.55f, 0.6f)
                 : (flash ? new Color(1f, 0.92f, 0.55f) : new Color(0.86f, 0.88f, 0.92f));
         }
+    }
+
+    /// <summary>某一类的项数变了 → 需要重排（**不分配数组**，可每帧调）。</summary>
+    bool DetailLayoutChanged()
+    {
+        bool changed = false;
+        for (int i = 0; i < RowCount; i++)
+        {
+            int n = BuffRuntime.EnemyBuffLineCount(Kinds[i]);
+            if (n != layoutCounts[i])
+            {
+                layoutCounts[i] = n;
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     // ---------- 小工具（与工程其它运行时 UI 同一套写法） ----------

@@ -374,18 +374,22 @@ public class BuffChoiceUI : MonoBehaviour
             playerTitles[i].text = o.playerTitle;
             playerDescs[i].text = o.playerDesc;
 
-            // 【P2-C2】敌人名 + 强化项 + 当前层数（改造自 P2-A2-④ “下一波预告”：
-            //   既然敌人强化已经可预判（A5-① 主题化配对），就应该把“这一卡会把它推到第几层”
-            //   提前告诉玩家，而不是等他进场才发现）
+            // 【P2-C2】敌人名 + 强化项 + 当前层数。层数**另起一行** ——
+            //   实测「大象 (Elephant) 变强　Lv.27 → Lv.28」= 393px > 卡片可用 336px，
+            //   硬塞在同一行会把卡面撑破。
             int nowLayers = BuffRuntime.Get(o.enemyKind).buffLayers;
-            enemyNames[i].text = o.enemyTitle + "　"
-                + (nowLayers <= 0 ? "首次强化" : ("Lv." + nowLayers + " → Lv." + (nowLayers + 1)));
-            // 颜色跟场上染色一致；未被强化过时退成橙红，保住“这是代价”的提示
-            Color tint = BuffRuntime.EnemyTint(o.enemyKind);
-            enemyNames[i].color = nowLayers > 0 ? tint : new Color(1f, 0.55f, 0.4f);
+            string lv = nowLayers <= 0
+                ? "首次强化（Lv.0 → Lv.1）"
+                : ("Lv." + nowLayers + " → Lv." + (nowLayers + 1));
 
-            enemyTexts[i].text = "本次：" + o.enemyDesc;
-            enemyStacks[i].text = "已有：" + BuffRuntime.EnemyBuffSummary(o.enemyKind);
+            enemyNames[i].text = o.enemyTitle;   // "兔子 (Bunny) 变强"
+            // 颜色跟场上染色一致；未被强化过时退成橙红，保住“这是代价”的提示
+            enemyNames[i].color = nowLayers > 0 ? BuffRuntime.EnemyTint(o.enemyKind)
+                                               : new Color(1f, 0.55f, 0.4f);
+
+            enemyTexts[i].text = "本次 " + lv + "\n" + o.enemyDesc;
+            // 336px 里 "已有：" 本身占 ~51px，摘要按剩余 285px 预算裁
+            enemyStacks[i].text = "已有：" + BuffRuntime.EnemyBuffSummary(o.enemyKind, 285, 17);
         }
 
         panel.transform.SetAsLastSibling();
