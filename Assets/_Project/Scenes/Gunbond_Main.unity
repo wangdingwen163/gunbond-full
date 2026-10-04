@@ -2599,7 +2599,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4ef87124571bbe74da779a76a87d4c5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  enemy: {fileID: 100000, guid: ffdde77c7de2ec246907b187471ed7d0, type: 3}
+  enemy: {fileID: 7148238798637670550, guid: cc32b2dabeaaf5547bfbb5e358541fbd, type: 3}
   point: {fileID: 1183769966}
   spawnInterval: 5
 --- !u!114 &935483221
