@@ -15,7 +15,29 @@ public static class DataTest
     static int passed;
     static int failed;
 
+    /// <summary>菜单入口（编辑器内手跑）。
+    ///   ⚠️ 会临时创建 Canvas / 单例对象，跑完场景可能被标记为「已修改」——
+    ///   如果不想存，关掉时选「不保存」即可。</summary>
+    [MenuItem("Tools/GUNBOND/自测（数据 + UI + 合成）", false, 102)]
+    public static void RunFromMenu()
+    {
+        Execute();
+        string s = "[Test] ===== 通过 " + passed + " · 失败 " + failed + " =====";
+        if (failed == 0)
+            Debug.Log(s);
+        else
+            Debug.LogError(s + "   ← 有失败项，往上翻红色行");
+    }
+
+    /// <summary>batchmode 入口：跑完按失败数退出。</summary>
     public static void Run()
+    {
+        Execute();
+        Debug.Log("[Test] ===== 通过 " + passed + " · 失败 " + failed + " =====");
+        EditorApplication.Exit(failed == 0 ? 0 : 1);
+    }
+
+    static void Execute()
     {
         passed = 0;
         failed = 0;
@@ -23,9 +45,6 @@ public static class DataTest
         StageData();
         StageUi();
         StageSelect();
-
-        Debug.Log("[Test] ===== 通过 " + passed + " · 失败 " + failed + " =====");
-        EditorApplication.Exit(failed == 0 ? 0 : 1);
     }
 
     // ============================================================
