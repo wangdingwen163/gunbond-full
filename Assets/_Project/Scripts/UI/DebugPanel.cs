@@ -33,6 +33,10 @@ public class DebugPanel : MonoBehaviour
     string toast = "";
     float toastUntil;
 
+    // 【P2-C5】UI 出界自查
+    string hudAudit = "(待检测)";
+    float hudAuditAt;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset()
     {
@@ -74,26 +78,44 @@ public class DebugPanel : MonoBehaviour
             visible = !visible;
             if (root != null)
                 root.SetActive(visible);
+            Debug.Log("[DebugPanel] 面板 " + (visible ? "开" : "关"));
         }
         if (Input.GetKeyDown(KeyCode.F2))
         {
             MaterialWallet.mat += 50;
+            Debug.Log("[DebugPanel] 材料 +50 → " + (long)MaterialWallet.mat);
             Toast("材料 +50 → " + (long)MaterialWallet.mat);
         }
         if (Input.GetKeyDown(KeyCode.F3))
         {
             GodMode = !GodMode;
+            Debug.Log("[DebugPanel] 无敌 " + (GodMode ? "开" : "关"));
             Toast("无敌 " + (GodMode ? "开" : "关"));
         }
         if (Input.GetKeyDown(KeyCode.F4))
             KillAll();
-        if (Input.GetKeyDown(KeyCode.F6))
-            CycleFxScale();
+
+        // 【P2-C5】F6 在部分笔记本上被 Fn 锁成媒体键 → 同时支持 - = [ ] 和小键盘
+        //   更清爽：[ / - / 小键盘- / F6    更明显：] / = / 小键盘+    复位：0
+        if (Input.GetKeyDown(KeyCode.F6)
+            || Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.LeftBracket)
+            || Input.GetKeyDown(KeyCode.KeypadMinus))
+            FxScaleStep(1);
+        if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.RightBracket)
+            || Input.GetKeyDown(KeyCode.KeypadPlus))
+            FxScaleStep(-1);
+        if (Input.GetKeyDown(KeyCode.Alpha0))
+        {
+            FxScale.SetValue(0.35f);
+            Debug.Log("[DebugPanel] 特效强度复位 0.35");
+            Toast("特效强度复位 0.35");
+        }
 
         if (!built)
             TryBuild();
         if (!visible || root == null)
             return;
+        UpdateHudAudit();
         Refresh();
     }
 
@@ -120,7 +142,7 @@ public class DebugPanel : MonoBehaviour
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = new Vector2(12f, -12f);
-        rt.sizeDelta = new Vector2(420f, 270f);
+        rt.sizeDelta = new Vector2(470f, 470f);
 
         var bg = root.AddComponent<Image>();
         bg.sprite = white;
@@ -153,7 +175,8 @@ public class DebugPanel : MonoBehaviour
     {
         var sb = new StringBuilder();
         sb.AppendLine("── GUNBOND 调试 · F1 隐藏 ──");
-        sb.AppendLine("F2 材料+50  F3 无敌  F4 秒杀  F6 特效强度");
+        sb.AppendLine("F2 材料+50  F3 无敌  F4 秒杀");
+        sb.AppendLine("特效：F6 循环 / [ - 更清爽 / ] = 更明显 / 0 复位");
         sb.AppendLine();
         sb.AppendLine("材料      " + (long)MaterialWallet.mat);
         sb.AppendLine("时间缩放  " + Time.timeScale.ToString("0.00"));
@@ -167,6 +190,9 @@ public class DebugPanel : MonoBehaviour
         sb.AppendLine("活敌人    " + AliveEnemyCount());
         sb.AppendLine("无敌      " + (GodMode ? "开" : "关"));
         sb.AppendLine("特效强度  " + FxScale.value.ToString("0.00") + "   [F6]");
+        sb.AppendLine();
+        sb.AppendLine("── UI 出界自查（每 0.5s 刷）──");
+        sb.Append(hudAudit);
         if (Time.unscaledTime < toastUntil)
         {
             sb.AppendLine();
@@ -196,7 +222,50 @@ public class DebugPanel : MonoBehaviour
             list[i].takedamage(99999, list[i].transform.position);
             n++;
         }
+        Debug.Log("[DebugPanel] 秒杀 " + n + " 只敌人");
         Toast("秒杀 " + n + " 只敌人");
+    }
+
+    /// <summary>
+    /// 【P2-C5】UI 出界自查：把场景里所有 UI 元素的四角换算成屏幕像素，
+    /// 超出 [0, Screen.width] x [0, Screen.height] 的全列出来。
+    /// 这样「看不到某个按钮」不用猜，面板上直接给出坐标。
+    /// </summary>
+    void UpdateHudAudit()
+    {
+        if (Time.unscaledTime < hudAuditAt)
+            return;
+        hudAuditAt = Time.unscaledTime + 0.5f;
+
+        var all = FindObjectsOfType<RectTransform>(true);
+        var sb = new StringBuilder();
+        int bad = 0;
+        var corners = new Vector3[4];
+        for (int i = 0; i < all.Length; i++)
+        {
+            RectTransform rt = all[i];
+            if (rt == null || !rt.gameObject.activeInHierarchy)
+                continue;
+            if (rt.GetComponentInParent<Canvas>() == null)
+                continue;
+
+            rt.GetWorldCorners(corners);
+            float minX = corners[0].x, minY = corners[0].y, maxX = corners[2].x, maxY = corners[2].y;
+            if (maxX - minX < 2f || maxY - minY < 2f)
+                continue;
+            if (minX < -1f || minY < -1f || maxX > Screen.width + 1f || maxY > Screen.height + 1f)
+            {
+                if (bad < 4)
+                    sb.AppendLine("  ! " + rt.name + "  x" + minX.ToString("0") + ".." + maxX.ToString("0")
+                                  + "  y" + minY.ToString("0") + ".." + maxY.ToString("0"));
+                bad++;
+            }
+        }
+
+        hudAudit = "屏 " + Screen.width + "x" + Screen.height + "\n"
+                   + (bad == 0
+                        ? "  (无 UI 出界)"
+                        : sb.ToString() + (bad > 4 ? "  …共 " + bad + " 个" : ""));
     }
 
     void Toast(string s)
@@ -205,20 +274,24 @@ public class DebugPanel : MonoBehaviour
         toastUntil = Time.unscaledTime + 1.5f;
     }
 
-    /// <summary>【P2-C5】F6 循环特效强度档位，场景里已存在的粒子立即跟着变。</summary>
-    void CycleFxScale()
+    /// <summary>【P2-C5】dir>0 = 更清爽，dir<0 = 更明显。同时写 Console 便于确认按键真生效。</summary>
+    void FxScaleStep(int dir)
     {
         float[] st = FxScale.Steps;
-        int next = 0;
+        int idx = 0;
+        float best = float.MaxValue;
         for (int i = 0; i < st.Length; i++)
         {
-            if (Mathf.Abs(st[i] - FxScale.value) < 0.001f)
+            float d = Mathf.Abs(st[i] - FxScale.value);
+            if (d < best)
             {
-                next = (i + 1) % st.Length;
-                break;
+                best = d;
+                idx = i;
             }
         }
+        int next = Mathf.Clamp(idx + (dir > 0 ? 1 : -1), 0, st.Length - 1);
         FxScale.SetValue(st[next]);
+        Debug.Log("[DebugPanel] 特效强度 → " + FxScale.value.ToString("0.00"));
         Toast("特效强度 " + FxScale.value.ToString("0.00"));
     }
 

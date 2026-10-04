@@ -47,7 +47,7 @@ public class GunSelectUI : MonoBehaviour
     //   按住开火 → 开面板 → 松手，那次按压早于 openedAt，直接挡掉。
     float openedAt = -999f;
     float lastPressAt = -999f;
-    const float ClickDelay = 0.15f;
+    const float ClickDelay = 0.35f;   // 【P2-C5】0.15 → 0.35：开合成面板时也少一点误触（但它是玩家主动按 E 开的，不用等太久）
 
     void ArmPanel()
     {

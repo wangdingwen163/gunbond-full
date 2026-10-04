@@ -223,8 +223,10 @@ public class PauseMenu : MonoBehaviour
 
     GameObject CreateHotkeyButton()
     {
+        // 【P2-C5】pivot 也贴右上角：不管画布多宽多窄，按钮整体都留在屏内
         var go = CreateUI("PauseHotkey", transform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-90f, -40f), new Vector2(150f, 48f));
+            new Vector2(-16f, -16f), new Vector2(150f, 48f));
+        go.GetComponent<RectTransform>().pivot = new Vector2(1f, 1f);
         var img = go.AddComponent<Image>();
         img.sprite = whiteSprite;
         img.color = new Color(0.12f, 0.12f, 0.14f, 0.85f);

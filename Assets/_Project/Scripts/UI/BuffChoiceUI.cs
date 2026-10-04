@@ -12,6 +12,8 @@ public class BuffChoiceUI : MonoBehaviour
     Text[] playerDescs = new Text[3];
     Text[] enemyTexts = new Text[3];
     BuffOffer[] currentOffers;
+    Text hintText;      // 【P2-C5】刚弹出时显示「稍等…」
+    Image overlayImg;   // 【P2-C5】刚弹出时呼吸闪烁
 
     [Header("Skip / 跳过（P2-A5-③ · 2026-10-02）")]
     [Tooltip("跳过一次强化能换到的材料数（原来什么都不给，是死按钮）")]
@@ -20,11 +22,14 @@ public class BuffChoiceUI : MonoBehaviour
     Sprite whiteSprite;
     bool built;
     // ---- 输入护栏（刻意不碰 GraphicRaycaster / CanvasGroup）----
-    // 【P2-C4 修复】与 GunSelectUI 同一个漏洞：按住开火时弹面板 → 松手就被当成「点了卡片」。
-    //   新规则：只认「面板打开之后新起的一次按压」（记录每次左键按下时刻 lastPressAt）。
+    // 【P2-C5 修复】鼎文反馈：「面板弹出时我还在打，容易误触，等发现已经过去了」。
+    //   三道防线：
+    //     ① 只认「面板打开之后新起的一次按压」（lastPressAt > openedAt）
+    //     ② 刚弹出的 ArmDelay 秒内**完全不接受任何选择**（点击和快捷键都不认）
+    //     ③ 这段时间遮罩呼吸闪烁 + 提示改为「稍等…」→ 足够显眼让他注意到
     float openedAt = -999f;
     float lastPressAt = -999f;
-    const float ClickDelay = 0.15f;
+    const float ArmDelay = 1.2f;
 
     void ArmPanel()
     {
@@ -33,7 +38,12 @@ public class BuffChoiceUI : MonoBehaviour
 
     bool CanClick()
     {
-        return lastPressAt > openedAt && Time.unscaledTime > openedAt + ClickDelay;
+        return lastPressAt > openedAt && ArmedNow();
+    }
+
+    bool ArmedNow()
+    {
+        return Time.unscaledTime > openedAt + ArmDelay;
     }
 
     void HandleKeys()
@@ -81,7 +91,23 @@ public class BuffChoiceUI : MonoBehaviour
         {
             if (Input.GetMouseButtonDown(0))
                 lastPressAt = Time.unscaledTime;
-            HandleKeys();
+
+            // 【P2-C5】刚弹出：遮罩呼吸 + 提示「稍等」→ 防「没注意到 + 误触」
+            bool armed = ArmedNow();
+            if (overlayImg != null)
+            {
+                float a = armed
+                    ? 0.72f
+                    : Mathf.Lerp(0.58f, 0.94f, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f));
+                overlayImg.color = new Color(0f, 0f, 0f, a);
+            }
+            if (hintText != null)
+                hintText.text = armed
+                    ? "玩家增益会永久保留，同时会强化一种敌人　│　点卡片选择 · 1/2/3 快捷 · 空格 跳过"
+                    : "稍等…（防止误触）　│　点卡片选择 · 1/2/3 快捷 · 空格 跳过";
+
+            if (armed)
+                HandleKeys();
             return;
         }
 
@@ -147,6 +173,7 @@ public class BuffChoiceUI : MonoBehaviour
         overlay.sprite = whiteSprite;
         overlay.color = new Color(0f, 0f, 0f, 0.72f);
         overlay.raycastTarget = true;
+        overlayImg = overlay;   // 【P2-C5】给「刚弹出时呼吸闪烁」用
 
         var nestedCanvas = panel.AddComponent<Canvas>();
         nestedCanvas.overrideSorting = true;
@@ -157,7 +184,8 @@ public class BuffChoiceUI : MonoBehaviour
         SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(900f, 56f));
 
         var hint = CreateLabel(panel.transform, "Hint", "玩家增益会永久保留，同时会强化一种敌人", 20, FontStyle.Normal, new Color(0.85f, 0.85f, 0.85f), TextAnchor.MiddleCenter);
-        SetRect(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(1000f, 36f));
+        SetRect(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(1200f, 36f));
+        hintText = hint;
 
         float[] xs = { -430f, 0f, 430f };
         for (int i = 0; i < 3; i++)
