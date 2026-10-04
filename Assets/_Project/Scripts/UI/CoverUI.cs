@@ -57,8 +57,17 @@ public class CoverUI : MonoBehaviour
         isOpen = !skip;
         Time.timeScale = 0f;
         TryBuild();
-        if (skip && panel != null)
-            panel.SetActive(false);
+        if (skip)
+        {
+            // 【P2-C2b 修复】跳过封面（重开一局）时，必须把场景里那套**遗留 start 按钮**
+            //   （“进入教程” / “开始”）一并收掉。
+            //   否则它会浮在选枪卡片上面 → 玩家不知道该点哪个。
+            //   以前它恰好被挤出屏幕（y707..749 > 屏高 669）所以看不出来，
+            //   补上 CanvasScaler 之后就会露出来。
+            HideTutorial();
+            if (panel != null)
+                panel.SetActive(false);
+        }
     }
 
     void Update()
