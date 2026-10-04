@@ -1,14 +1,14 @@
-// GUNBOND 路 P2.5 Kenney 绱犳潗楠岃瘉宸ュ叿锛圗ditor Only 路 涓存椂宸ュ叿锛岄獙璇佸畬鍙垹锛?
+// GUNBOND · P2.5 Kenney 素材验证工具（Editor Only · 临时工具，验证完可删）
 //
-// 鈽?v2 鏀瑰姩锛?026-10-04 娣卞锛岀涓€娆℃病璺戣捣鏉ヤ箣鍚庯級锛?
-//   1) 鏀逛负 **鍏ㄨ嚜鍔?*锛氱紪璇戝畬鎴愬悗鑷姩鎵ц涓€娆★紙涓嶄緷璧栫偣鑿滃崟锛夛紝鍐欏畬缁撴灉灏卞仠
-//   2) **涓嶅啀鏂板缓/淇濆瓨鍦烘櫙** 鈫?鏀逛负鍦ㄥ綋鍓嶅満鏅噷寤轰竴涓复鏃舵牴瀵硅薄锛屽嚭瀹屽浘绔嬪埢閿€姣?
-//      锛堝師鐗?NewScene 浼氬脊銆屼繚瀛樺満鏅?銆嶅璇濇锛屾槸瀹冩病璺戣捣鏉ョ殑鏈€鍙兘鍘熷洜锛?
-//   3) 鐢?*涓撶敤 Layer 30** 闅旂锛氫复鏃剁浉鏈?鐏厜鍙収 Layer 30 鈫?**瀹屽叏涓嶆薄鏌撲綘褰撳墠鍦烘櫙鐨勭敾闈?*
-//   4) 鐩告満鏀逛负**鐩存帴寮曠敤**锛堜笉鐢?Camera.main锛岄伩鍏嶅鐩告満姝т箟锛?
-//   5) 鍦?Play 妯″紡涓嬭嚜鍔?*绛夊緟**锛岄€€鍑?Play 鍚庤嚜鍔ㄦ墽琛?
+// ★ v2 改动（2026-10-04 深夜，第一次没跑起来之后）：
+//   1) 改为 **全自动**：编译完成后自动执行一次（不依赖点菜单），写完结果就停
+//   2) **不再新建/保存场景** → 改为在当前场景里建一个临时根对象，出完图立刻销毁
+//      （原版 NewScene 会弹「保存场景?」对话框，是它没跑起来的最可能原因）
+//   3) 用**专用 Layer 30** 隔离：临时相机/灯光只照 Layer 30 → **完全不污染你当前场景的画面**
+//   4) 相机改为**直接引用**（不用 Camera.main，避免多相机歧义）
+//   5) 在 Play 模式下自动**等待**，退出 Play 后自动执行
 //
-// 鑿滃崟锛堟墜鍔ㄩ噸璺戠敤锛夛細Tools 鈻?GUNBOND 鈻?P2.5-Kenney
+// 菜单（手动重跑用）：Tools ▸ GUNBOND ▸ P2.5-Kenney
 
 using System.Collections.Generic;
 using System.IO;
@@ -20,14 +20,14 @@ public static class P2_5_KenneyVerify
 {
     const string KenneyRoot = "Assets/_Project/Art/Kenney";
     const string OutDir      = @"E:\openclaw\workspace\study-agent\.openclaw\tmp\gunbond\P2.5\shots";
-    const int    TempLayer   = 30;   // 涓撶敤闅旂灞傦紙鐩告満/鐏厜鍙収杩欎竴灞傦級
+    const int    TempLayer   = 30;   // 专用隔离层（相机/灯光只照这一层）
 
-    // 娓告垙鐪熸満鐩告満锛堜粠 Gunbond_Main.unity 瀹炴祴鎶勫嚭锛?
+    // 游戏真机相机（从 Gunbond_Main.unity 实测抄出）
     static readonly Vector3 CamPos = new Vector3(1f, 15f, -22f);
     static readonly Vector3 CamRot = new Vector3(30f, 0f, 0f);
     const float CamOrthoSize = 6.75f;
-    // 鈽?鐪熸満鐩告満鐨?*娉ㄨ鐐?*锛氫粠 (1,15,-22) 娌?30掳 淇鎵撳埌 y=0 骞抽潰鐨勮惤鐐?
-    //   = (1, 0, 3.98) 鈥斺€?绔炴妧鍦哄繀椤讳互瀹冧负涓績锛屽惁鍒欎富浣撲細璺戝嚭灞忓箷
+    // ★ 真机相机的**注视点**：从 (1,15,-22) 沿 30° 俯角打到 y=0 平面的落点
+    //   = (1, 0, 3.98) —— 竞技场必须以它为中心，否则主体会跑出屏幕
     static readonly Vector3 ArenaCenter = new Vector3(1f, 0f, 4f);
 
     static Camera tempCam;
@@ -35,20 +35,20 @@ public static class P2_5_KenneyVerify
     static bool hasSavedPostFx;
     static float s_threshold, s_bloom, s_exposure, s_sat, s_vig, s_shStart, s_shWidth, s_shDesat, s_shDark;
 
-    // 娓叉煋鏈熼棿瑕佷复鏃跺叧鎺夌殑涓滆タ锛堝畬浜嬪師鏍锋仮澶嶏級
+    // 渲染期间要临时关掉的东西（完事原样恢复）
     static readonly System.Collections.Generic.List<Light> mutedLights = new System.Collections.Generic.List<Light>();
     static UnityEngine.Rendering.AmbientMode savedAmbMode;
     static Color savedAmbLight;
     static float savedAmbIntensity;
 
-    // ============================================================ 鑷姩鎵ц
+    // ============================================================ 自动执行
 
     [InitializeOnLoadMethod]
     static void AutoRun()
     {
         if (!System.IO.Directory.Exists(OutDir)) System.IO.Directory.CreateDirectory(OutDir);
         string done = Path.Combine(OutDir, "_auto_done.txt");
-        if (File.Exists(done)) return;                 // 宸茬粡鎴愬姛璺戣繃锛屼笉鍐嶆墦鎵?
+        if (File.Exists(done)) return;                 // 已经成功跑过，不再打扰
 
         double t0 = EditorApplication.timeSinceStartup;
         int waited = 0;
@@ -56,45 +56,45 @@ public static class P2_5_KenneyVerify
         EditorApplication.CallbackFunction tick = null;
         tick = () =>
         {
-            // 绛?Play 妯″紡缁撴潫锛堝缓鐗╀綋/娓叉煋蹇呴』鍦ㄩ潪 Play 涓嬪仛锛?
+            // 等 Play 模式结束（建物体/渲染必须在非 Play 下做）
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 waited++;
                 if (waited == 1)
-                    Debug.Log("[P2.5] 妫€娴嬪埌 Play 妯″紡 鈥斺€?閫€鍑?Play锛堟寜 鈻?鍋滄锛夊悗鎴戜細鑷姩寮€濮嬨€?);
+                    Debug.Log("[P2.5] 检测到 Play 模式 —— 退出 Play（按 ▶ 停止）后我会自动开始。");
                 if (EditorApplication.timeSinceStartup - t0 > 1800) EditorApplication.update -= tick;
                 return;
             }
             if (waited > 0)
-                Debug.Log("[P2.5] Play 妯″紡宸查€€鍑?鈥斺€?寮€濮嬭嚜鍔ㄩ獙璇佲€?);
+                Debug.Log("[P2.5] Play 模式已退出 —— 开始自动验证…");
             EditorApplication.update -= tick;
             try
             {
                 RunAll();
                 File.WriteAllText(done, System.DateTime.Now.ToString("s"), new UTF8Encoding(false));
-                Debug.Log("[P2.5] 鉁?鑷姩楠岃瘉瀹屾垚锛岀粨鏋滃湪锛? + OutDir);
+                Debug.Log("[P2.5] ✅ 自动验证完成，结果在：" + OutDir);
             }
             catch (System.Exception e)
             {
-                Debug.LogError("[P2.5] 鑷姩楠岃瘉澶辫触锛? + e);
+                Debug.LogError("[P2.5] 自动验证失败：" + e);
             }
         };
         EditorApplication.update += tick;
     }
 
-    [MenuItem("Tools/GUNBOND/P2.5-Kenney/鈽?鎵嬪姩璺戜竴閬嶏紙寤轰复鏃跺満 鈫?鎶ュ憡 鈫?涓ゅ紶鍥撅級", false, 20)]
+    [MenuItem("Tools/GUNBOND/P2.5-Kenney/★ 手动跑一遍（建临时场 → 报告 → 两张图）", false, 20)]
     public static void RunAll()
     {
-        // ---- 闃舵 1锛欿enney 缁煎悎鍦猴紙绱犳潗/鏉愯川/灏哄锛?---
+        // ---- 阶段 1：Kenney 综合场（素材/材质/尺寸）----
         var root = BuildTempScene();
-        if (root == null) { Debug.LogError("[P2.5] 涓存椂鍦哄缓涓嶈捣鏉ワ紝涓"); return; }
+        if (root == null) { Debug.LogError("[P2.5] 临时场建不起来，中止"); return; }
         try
         {
             Report();
             // ① 素材体检图（无后处理，纯粹看素材）
             if (tempPostFx != null) tempPostFx.effectOn = false;
             Shot(1600, 900, "kenney_native_1600x900.png", 0, 0);
-            // ② ★ 接近最终观感：开**游戏真正的后处理**
+            // ② 接近最终观感：开游戏真正的后处理
             if (tempPostFx != null) tempPostFx.effectOn = true;
             Shot(1600, 900, "look_withPostFx_1600x900.png", 0, 0);
             // ③ 后处理 + 像素化
@@ -105,10 +105,10 @@ public static class P2_5_KenneyVerify
         {
             Object.DestroyImmediate(root);
             RestoreScene();
-            Debug.Log("[P2.5] 闃舵 1 瀹屾垚锛圞enney 缁煎悎鍦猴級");
+            Debug.Log("[P2.5] 阶段 1 完成（Kenney 综合场）");
         }
 
-        // ---- 闃舵 2锛氬叚鍏冪礌 VFX 鍙鎬?----
+        // ---- 阶段 2：六元素 VFX 可读性 ----
         var root2 = BuildElementScene();
         try
         {
@@ -119,10 +119,10 @@ public static class P2_5_KenneyVerify
         {
             Object.DestroyImmediate(root2);
             RestoreScene();
-            Debug.Log("[P2.5] 闃舵 2 瀹屾垚锛堝叚鍏冪礌 VFX锛?);
+            Debug.Log("[P2.5] 阶段 2 完成（六元素 VFX）");
         }
 
-        // ---- 闃舵 3锛氭晫浜?Plan-A 涓夋€佹紨绀?----
+        // ---- 阶段 3：敌人 Plan-A 三态演示 ----
         var root3 = BuildPlanAScene();
         try
         {
@@ -133,13 +133,13 @@ public static class P2_5_KenneyVerify
         {
             Object.DestroyImmediate(root3);
             RestoreScene();
-            Debug.Log("[P2.5] 闃舵 3 瀹屾垚锛堟晫浜?Plan-A锛?);
+            Debug.Log("[P2.5] 阶段 3 完成（敌人 Plan-A）");
         }
 
-        Debug.Log("[P2.5] 鉁?鍏ㄩ儴瀹屾垚锛屽浘鍦細" + OutDir);
+        Debug.Log("[P2.5] ✅ 全部完成，图在：" + OutDir);
     }
 
-    // ============================================================ 鍑嗗鐏厜/鐜锛堝叡鐢級
+    // ============================================================ 准备灯光/环境（共用）
 
     static void PrepareLighting()
     {
@@ -178,7 +178,7 @@ public static class P2_5_KenneyVerify
         light.type = LightType.Directional;
         light.intensity = 1.05f;
         light.color = new Color(1f, 0.97f, 0.92f);
-        light.shadows = LightShadows.Soft;          // ★ 开阴影
+        light.shadows = LightShadows.Soft;          // 开阴影
         light.shadowStrength = 0.62f;
         light.cullingMask = 1 << TempLayer;
         lightGo.transform.rotation = Quaternion.Euler(52f, -28f, 0f);
@@ -193,11 +193,11 @@ public static class P2_5_KenneyVerify
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.13f, 0.16f, 0.22f);
         cam.cullingMask = 1 << TempLayer;
-        cam.allowHDR = true;                         // ★ 开 HDR（后处理需要）
+        cam.allowHDR = true;                         // 开 HDR（后处理需要）
         camGo.transform.position = CamPos;
         camGo.transform.rotation = Quaternion.Euler(CamRot);
 
-        // ★ 把游戏的后处理挂到临时相机上
+        // 把游戏的后处理挂到临时相机上
         tempPostFx = camGo.AddComponent<PostFxCamera>();
         if (hasSavedPostFx)
         {
@@ -235,17 +235,17 @@ public static class P2_5_KenneyVerify
         return go;
     }
 
-    // ============================================================ 闃舵 2锛氬叚鍏冪礌 VFX
+    // ============================================================ 阶段 2：六元素 VFX
 
-    // 娓告垙鐪熷疄鐨?6 鍏冪礌锛堜笌浠ｇ爜/鏁版嵁琛ㄤ竴鑷达級
-    static readonly string[] ElemNames = { "鐏肩儳 BURN", "绌块€?PIERCE", "鐖嗚 BLAST", "鐮寸墖 FRAG", "鍐板喕 FROST", "鍚歌 SIPHON" };
+    // 游戏真实的 6 元素（与代码/数据表一致）
+    static readonly string[] ElemNames = { "灼烧 BURN", "穿透 PIERCE", "爆裂 BLAST", "破片 FRAG", "冰冻 FROST", "吸血 SIPHON" };
     static readonly Color[] ElemColors = {
-        new Color(1.00f, 0.45f, 0.05f),  // 鐏肩儳 = 姗?
-        new Color(1.00f, 0.90f, 0.10f),  // 绌块€?= 榛?
-        new Color(1.00f, 0.15f, 0.10f),  // 鐖嗚 = 绾?
-        new Color(0.70f, 0.25f, 0.95f),  // 鐮寸墖 = 绱?
-        new Color(0.20f, 0.85f, 1.00f),  // 鍐板喕 = 闈?
-        new Color(0.25f, 0.95f, 0.35f),  // 鍚歌 = 缁?
+        new Color(1.00f, 0.45f, 0.05f),  // 灼烧 = 橙
+        new Color(1.00f, 0.90f, 0.10f),  // 穿透 = 黄
+        new Color(1.00f, 0.15f, 0.10f),  // 爆裂 = 红
+        new Color(0.70f, 0.25f, 0.95f),  // 破片 = 紫
+        new Color(0.20f, 0.85f, 1.00f),  // 冰冻 = 青
+        new Color(0.25f, 0.95f, 0.35f),  // 吸血 = 绿
     };
 
     static GameObject BuildElementScene()
@@ -255,28 +255,28 @@ public static class P2_5_KenneyVerify
         SetLayerRecursive(root, TempLayer);
         MakeCamAndLight(root, out Camera cam);
 
-        // 鍦伴潰锛氫竴鎺掕崏鍦扮綉鏍?
+        // 地面：一排草地网格
         for (int x = -6; x <= 6; x++)
             for (int z = -4; z <= 4; z++)
                 Spawn("mini-forest/patch-grass", ArenaCenter + new Vector3(x, 0f, z), root);
 
-        // 6 涓厓绱狅細姣忎釜 = 涓€涓彂鍏夌悆 + 鍦伴潰鍏夋檿 + 鍑犵矑椋炴暎绮掑瓙锛堢敤灏忕悆浠ｆ浛锛?
+        // 6 个元素：每个 = 一个发光球 + 地面光晕 + 几粒飞散粒子（用小球代替）
         for (int i = 0; i < 6; i++)
         {
             float px = ArenaCenter.x + (i - 2.5f) * 1.9f;
             float pz = ArenaCenter.z + 0.2f;
             var col = ElemColors[i];
 
-            // 涓荤悆锛堝彂鍏夛級
+            // 主球（发光）
             var mat = MakeEmissive(col, col, 2.2f);
             var ball = SpawnPrim(PrimitiveType.Sphere, new Vector3(px, 0.75f, pz), Vector3.one * 0.95f, mat, root);
             ball.name = "elem_" + i;
 
-            // 鍦伴潰鎶曞奖鍏夋檿
+            // 地面投影光晕
             var mat2 = MakeEmissive(col * 0.35f, col, 1.1f);
             SpawnPrim(PrimitiveType.Cylinder, new Vector3(px, 0.19f, pz), new Vector3(1.5f, 0.02f, 1.5f), mat2, root).name = "glow_" + i;
 
-            // 鍥涙暎绮掑瓙锛堝皬鐞冿級
+            // 四散粒子（小球）
             for (int k = 0; k < 4; k++)
             {
                 float a = k * 90f * Mathf.Deg2Rad + i * 0.6f;
@@ -288,11 +288,11 @@ public static class P2_5_KenneyVerify
             }
         }
 
-        Debug.Log("[P2.5] 鍏厓绱犲満鎼ソ锛氱伡鐑?绌块€?鐖嗚/鐮寸墖/鍐板喕/鍚歌");
+        Debug.Log("[P2.5] 六元素场搭好：灼烧/穿透/爆裂/破片/冰冻/吸血");
         return root;
     }
 
-    // ============================================================ 闃舵 3锛氭晫浜?Plan-A 涓夋€?
+    // ============================================================ 阶段 3：敌人 Plan-A 三态
 
     static GameObject BuildPlanAScene()
     {
@@ -303,8 +303,8 @@ public static class P2_5_KenneyVerify
 
         string[] packs = { "cube-pets/animal-polar", "cube-pets/animal-bunny", "cube-pets/animal-elephant" };
 
-        // 3 琛岋紙鐘舵€侊級 脳 3 鍒楋紙鏁屼汉锛?
-        // 琛?0 = 姝ｅ父銆€琛?1 = 鍙楀嚮闂櫧銆€琛?2 = 姝讳骸纰庡潡
+        // 3 行（状态） × 3 列（敌人）
+        // 行 0 = 正常　行 1 = 受击闪白　行 2 = 死亡碎块
         for (int col = 0; col < 3; col++)
         {
             for (int row = 0; row < 3; row++)
@@ -316,7 +316,7 @@ public static class P2_5_KenneyVerify
 
                 if (row == 1)
                 {
-                    // 鍙楀嚮鎬侊細鍏ㄨ韩鎺ㄧ櫧 + 楂樿嚜鍙戝厜锛堟ā鎷熼棯鐧斤級
+                    // 受击态：全身推白 + 高自发光（模拟闪白）
                     foreach (var r in go.GetComponentsInChildren<Renderer>(true))
                     {
                         var m = r.material;
@@ -327,7 +327,7 @@ public static class P2_5_KenneyVerify
                 }
                 else if (row == 2)
                 {
-                    // 姝讳骸鎬侊細鎶婃墍鏈夊瓙鍧楁寜闅忔満鏂瑰悜鎶涙暎 + 鏃嬭浆锛堟ā鎷熴€岀Н鏈ㄦ暎钀姐€嶏級
+                    // 死亡态：把所有子块按随机方向抛散 + 旋转（模拟「积木散落」）
                     var children = new System.Collections.Generic.List<Transform>();
                     foreach (Transform t in go.transform) children.Add(t);
                     var rng = new System.Random(1234 + col);
@@ -342,7 +342,7 @@ public static class P2_5_KenneyVerify
                             (float)(rng.NextDouble() * 360),
                             (float)(rng.NextDouble() * 180 - 90));
                     }
-                    // 纰庡潡绋嶅井鍙樻殫锛堝け鍘荤敓鍛藉姏锛?
+                    // 碎块稍微变暗（失去生命力）
                     foreach (var r in go.GetComponentsInChildren<Renderer>(true))
                     {
                         var m = r.material;
@@ -352,17 +352,17 @@ public static class P2_5_KenneyVerify
             }
         }
 
-        Debug.Log("[P2.5] Plan-A 婕旂ず鍦烘惌濂斤細3 鏁屼汉 脳 3 鎬侊紙姝ｅ父 / 鍙楀嚮闂櫧 / 姝讳骸纰庡潡锛?);
+        Debug.Log("[P2.5] Plan-A 演示场搭好：3 敌人 × 3 态（正常 / 受击闪白 / 死亡碎块）");
         return root;
     }
 
-    // ============================================================ 鍑哄浘
+    // ============================================================ 出图
 
-    // ============================================================ 寤轰复鏃跺満
+    // ============================================================ 建临时场
 
     static GameObject BuildTempScene()
     {
-        // ---- 鍏堝睆钄藉満鏅師鏈夌伅鍏?+ 鎺ョ鐜鍏夛紙鍚﹀垯涓庡師鐏弻閲嶆墦鍏?鈫?鍏ㄧ櫧杩囨洕锛?---
+        // ---- 先屏蔽场景原有灯光 + 接管环境光（否则与原灯双重打光 → 全白过曝）----
         mutedLights.Clear();
         foreach (var l in Object.FindObjectsOfType<Light>(true))
         {
@@ -378,7 +378,7 @@ public static class P2_5_KenneyVerify
         var root = new GameObject("__P2_5_TEMP__");
         SetLayerRecursive(root, TempLayer);
 
-        // 鍏夛紙鍦烘櫙鐏凡琚叧锛岃繖涓€鐩忓氨鏄敮涓€鍏夋簮锛?
+        // 光（场景灯已被关，这一盏就是唯一光源）
         var lightGo = new GameObject("TempLight");
         lightGo.transform.SetParent(root.transform, false);
         var light = lightGo.AddComponent<Light>();
@@ -388,7 +388,7 @@ public static class P2_5_KenneyVerify
         light.cullingMask = 1 << TempLayer;
         lightGo.transform.rotation = Quaternion.Euler(52f, -28f, 0f);
 
-        // 鐩告満锛堢収鎶勭湡鏈猴紱鍙収 Layer 30锛?
+        // 相机（照抄真机；只照 Layer 30）
         var camGo = new GameObject("TempCam");
         camGo.transform.SetParent(root.transform, false);
         tempCam = camGo.AddComponent<Camera>();
@@ -399,25 +399,25 @@ public static class P2_5_KenneyVerify
         tempCam.clearFlags = CameraClearFlags.SolidColor;
         tempCam.backgroundColor = new Color(0.16f, 0.19f, 0.25f);
         tempCam.cullingMask = 1 << TempLayer;
-        tempCam.allowHDR = false;          // 鏃?ACES 鑹茶皟鏄犲皠 鈫?鍏虫帀 HDR 闃叉孩鍑?
+        tempCam.allowHDR = false;          // 无 ACES 色调映射 → 关掉 HDR 防溢出
         camGo.transform.position = CamPos;
         camGo.transform.rotation = Quaternion.Euler(CamRot);
 
-        // 鍦伴潰锛歮ini-forest patch-grass锛堝疄娴?1.0 x 1.0 缃戞牸锛夛紝浠ユ敞瑙嗙偣涓轰腑蹇?
+        // 地面：mini-forest patch-grass（实测 1.0 x 1.0 网格），以注视点为中心
         for (int x = -6; x <= 6; x++)
             for (int z = -4; z <= 4; z++)
                 Spawn("mini-forest/patch-grass", ArenaCenter + new Vector3(x, 0f, z), root);
 
-        // 鏁屼汉锛歝ube-pets 涓夊彧锛堢唺 / 鍏?/ 璞★級鈥斺€?鎽嗘垚涓€鍙ぇ锛堣薄锛夈€佷竴鍙腑锛堢唺锛夈€佷竴鍙皬锛堝厰锛変究浜庣湅浣撻噺宸?
+        // 敌人：cube-pets 三只（熊 / 兔 / 象）—— 摆成一只大（象）、一只中（熊）、一只小（兔）便于看体量差
         Spawn("cube-pets/animal-elephant", ArenaCenter + new Vector3(-2.5f, 0f,  1.5f), root);
         Spawn("cube-pets/animal-polar",    ArenaCenter + new Vector3( 0.5f, 0f,  1.8f), root);
         Spawn("cube-pets/animal-bunny",    ArenaCenter + new Vector3( 3.0f, 0f,  1.2f), root);
 
-        // 鐜╁锛歮ini-forest archer + blaster-kit 鏋?
+        // 玩家：mini-forest archer + blaster-kit 枪
         var hero = Spawn("mini-forest/character-archer", ArenaCenter + new Vector3(0.5f, 0f, -1.6f), root);
         if (hero != null)
         {
-            hero.transform.localScale = Vector3.one * 1.6f;   // archer 鍘熷浠?0.82 楂?
+            hero.transform.localScale = Vector3.one * 1.6f;   // archer 原始仅 0.82 高
             var gun = Spawn("blaster-kit/blaster-a", Vector3.zero, root);
             if (gun != null)
             {
@@ -427,13 +427,13 @@ public static class P2_5_KenneyVerify
             }
         }
 
-        // 閬撳叿
+        // 道具
         Spawn("mini-forest/tree",            ArenaCenter + new Vector3(-5f, 0f, -3f), root);
         Spawn("mini-forest/rocks-low",       ArenaCenter + new Vector3( 5f, 0f, -3f), root);
         Spawn("mini-dungeon/barrel",         ArenaCenter + new Vector3( 4.5f, 0f, 2.5f), root);
         Spawn("mini-dungeon/wood-structure", ArenaCenter + new Vector3(-4.5f, 0f, 2.5f), root);
 
-        Debug.Log("[P2.5] 涓存椂鍦烘惌濂斤細3 鏁屼汉(璞?鐔?鍏? + 鐜╁(archer+鏋? + 13x9 鑽夊湴 + 閬撳叿锛屼腑蹇?" + ArenaCenter);
+        Debug.Log("[P2.5] 临时场搭好：3 敌人(象/熊/兔) + 玩家(archer+枪) + 13x9 草地 + 道具，中心=" + ArenaCenter);
         return root;
     }
 
@@ -456,14 +456,14 @@ public static class P2_5_KenneyVerify
     {
         string p = KenneyRoot + "/" + rel + ".fbx";
         var asset = AssetDatabase.LoadAssetAtPath<GameObject>(p);
-        if (asset == null) { Debug.LogWarning("[P2.5] 鎵句笉鍒版ā鍨嬶細" + p); return null; }
+        if (asset == null) { Debug.LogWarning("[P2.5] 找不到模型：" + p); return null; }
         var inst = (GameObject)Object.Instantiate(asset);
         inst.name = Path.GetFileNameWithoutExtension(rel);
         inst.transform.SetParent(root.transform, true);
         inst.transform.position = pos;
         SetLayerRecursive(inst, TempLayer);
-        // 淇濆簳锛氳嫢 FBX 鑷姩鎸傝创鍥炬病鐢熸晥锛屾墜鍔ㄦ寕涓婅鍖呯殑 colormap.png
-        // 锛堢敤 renderer.material 鐢熸垚瀹炰緥锛屼笉鍔ㄨ祫浜ф湰浣擄級
+        // 保底：若 FBX 自动挂贴图没生效，手动挂上该包的 colormap.png
+        // （用 renderer.material 生成实例，不动资产本体）
         string pack = rel.Substring(0, rel.IndexOf('/'));
         var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(KenneyRoot + "/" + pack + "/colormap.png");
         if (atlas != null)
@@ -481,14 +481,14 @@ public static class P2_5_KenneyVerify
         return inst;
     }
 
-    // ============================================================ 鎶ュ憡
+    // ============================================================ 报告
 
-    [MenuItem("Tools/GUNBOND/P2.5-Kenney/鈶?鍙墦鍗版姤鍛婏紙娲嬬孩 / 鍔ㄧ敾鍚?/ 灏哄锛?, false, 1)]
+    [MenuItem("Tools/GUNBOND/P2.5-Kenney/① 只打印报告（洋红 / 动画名 / 尺寸）", false, 1)]
     public static void Report()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("=============== P2.5 Kenney 楠岃瘉鎶ュ憡 ===============");
-        sb.AppendLine("鏃堕棿锛? + System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+        sb.AppendLine("=============== P2.5 Kenney 验证报告 ===============");
+        sb.AppendLine("时间：" + System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
 
         string[] dirs = { "cube-pets", "blaster-kit", "mini-forest", "mini-dungeon" };
         int magenta = 0, totalMat = 0;
@@ -496,7 +496,7 @@ public static class P2_5_KenneyVerify
         foreach (var d in dirs)
         {
             string abs = KenneyRoot + "/" + d;
-            if (!AssetDatabase.IsValidFolder(abs)) { sb.AppendLine("\n### " + d + "  (鐩綍涓嶅瓨鍦?"); continue; }
+            if (!AssetDatabase.IsValidFolder(abs)) { sb.AppendLine("\n### " + d + "  (目录不存在)"); continue; }
             sb.AppendLine("\n### " + d);
 
             foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { abs }))
@@ -527,7 +527,7 @@ public static class P2_5_KenneyVerify
                             { magenta++; badHere++; }
                         }
                     }
-                    // 鍏ㄦā鍨嬪悎骞跺寘鍥寸洅锛堟瘮鍙彇绗竴涓?Renderer 鍑嗭級
+                    // 全模型合并包围盒（比只取第一个 Renderer 准）
                     if (rends.Length > 0)
                     {
                         var b = rends[0].bounds;
@@ -539,26 +539,26 @@ public static class P2_5_KenneyVerify
                 sb.AppendLine(string.Format("  {0,-24} clips={1,-2} {2,-26} {3}{4}",
                     Path.GetFileNameWithoutExtension(p), clips.Count, dim,
                     clips.Count > 0 ? "[" + string.Join(", ", clips.ToArray()) + "]" : "",
-                    badHere > 0 ? "  <<< 娲嬬孩 x" + badHere : ""));
+                    badHere > 0 ? "  <<< 洋红 x" + badHere : ""));
             }
         }
 
-        sb.AppendLine("\n=============== 姹囨€?===============");
-        sb.AppendLine("鏉愯川鎬绘暟 = " + totalMat + "   娲嬬孩/涓hader = " + magenta);
+        sb.AppendLine("\n=============== 汇总 ===============");
+        sb.AppendLine("材质总数 = " + totalMat + "   洋红/丢shader = " + magenta);
         sb.AppendLine(magenta == 0
-            ? "缁撹锛氣渽 Kenney 绱犳潗鍦?Built-in RP 涓?**鏃犳磱绾?*锛屽彲鐩存帴浣跨敤"
-            : "缁撹锛氿煍?瀛樺湪娲嬬孩鏉愯川锛岄渶瑕佽浆鎹?閲嶈 shader");
+            ? "结论：✅ Kenney 素材在 Built-in RP 下 **无洋红**，可直接使用"
+            : "结论：🔴 存在洋红材质，需要转换/重设 shader");
 
         Debug.Log(sb.ToString());
         System.IO.Directory.CreateDirectory(OutDir);
         File.WriteAllText(Path.Combine(OutDir, "kenney_report.txt"), sb.ToString(), new UTF8Encoding(false));
     }
 
-    // ============================================================ 鍑哄浘
+    // ============================================================ 出图
 
     static void Shot(int rw, int rh, string file, int upW, int upH)
     {
-        if (tempCam == null) { Debug.LogError("[P2.5] 涓存椂鐩告満涓嶅瓨鍦紙瑕佸厛寤哄満锛?); return; }
+        if (tempCam == null) { Debug.LogError("[P2.5] 临时相机不存在（要先建场）"); return; }
         System.IO.Directory.CreateDirectory(OutDir);
 
         var rt = new RenderTexture(rw, rh, 24, RenderTextureFormat.ARGB32);
@@ -575,7 +575,7 @@ public static class P2_5_KenneyVerify
 
         string outPath = Path.Combine(OutDir, file);
         File.WriteAllBytes(outPath, tex.EncodeToPNG());
-        Debug.Log("[P2.5] 鍑哄浘锛? + outPath + "  (" + rw + "x" + rh + ")");
+        Debug.Log("[P2.5] 出图：" + outPath + "  (" + rw + "x" + rh + ")");
 
         if (upW > 0 && upH > 0)
         {
@@ -595,7 +595,7 @@ public static class P2_5_KenneyVerify
             big.Apply();
             string up = Path.Combine(OutDir, Path.GetFileNameWithoutExtension(file) + "_UPSCALED_" + upW + "x" + upH + ".png");
             File.WriteAllBytes(up, big.EncodeToPNG());
-            Debug.Log("[P2.5] 鍍忕礌鍖栨斁澶у浘锛? + up);
+            Debug.Log("[P2.5] 像素化放大图：" + up);
             Object.DestroyImmediate(big);
         }
 
