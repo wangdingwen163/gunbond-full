@@ -25,6 +25,7 @@ public class CoverUI : MonoBehaviour
     }
 
     GameObject panel;
+    Canvas parentCanvas;   // 【P2-C2e】诊断用：封面到底挂到了哪个画布上
     GameObject settingsPanel;
     GameObject tutorialPanel;
     GameObject oldStartPanel;
@@ -76,6 +77,10 @@ public class CoverUI : MonoBehaviour
             TryBuild();
         if (!built)
             return;
+
+        // 【P2-C2e】建好后下一帧打一次布局诊断（那时 rect 才是真的）
+        if (!diagDone && Time.frameCount > diagFrame)
+            LogLayoutDiag();
 
         Watchdog();
     }
@@ -135,13 +140,64 @@ public class CoverUI : MonoBehaviour
         if (canvas == null)
             return;
 
+        parentCanvas = canvas;
         uiFont = LoadChineseFont();
         whiteSprite = MakeWhiteSprite();
         Build(canvas.transform);
         built = true;
+        diagFrame = Time.frameCount;
         Time.timeScale = 0f;
         if (!isOpen && panel != null)
             panel.SetActive(false);
+    }
+
+    int diagFrame;
+    bool diagDone;
+
+    /// <summary>
+    /// 【P2-C2e】一次性布局诊断：把封面挂到哪个画布、画布多大/缩放多少/位置多少、
+    /// 封面 panel 的实际尺寸与屏幕坐标全打出来。
+    /// 为什么需要：出界自查只能告诉你"谁出界了"，不能告诉你"画布到底发生了什么" ——
+    ///   已经为这个坑来回折腾了好几轮，这次要一次看穿。
+    /// </summary>
+    void LogLayoutDiag()
+    {
+        diagDone = true;
+        var sb = new System.Text.StringBuilder();
+
+        sb.Append("[CoverUI] 布局诊断\n    父画布: ")
+          .Append(parentCanvas != null ? parentCanvas.gameObject.name : "(null)");
+        if (parentCanvas != null)
+        {
+            RectTransform crt = parentCanvas.GetComponent<RectTransform>();
+            sb.Append("  isRoot=").Append(parentCanvas.isRootCanvas)
+              .Append("  renderMode=").Append((int)parentCanvas.renderMode)
+              .Append("  scaleFactor=").Append(parentCanvas.scaleFactor.ToString("0.###"));
+            if (crt != null)
+                sb.Append("\n    画布 rect ")
+                  .Append(crt.rect.width.ToString("0")).Append('x').Append(crt.rect.height.ToString("0"))
+                  .Append("  sizeDelta ").Append(crt.sizeDelta.ToString("0"))
+                  .Append("  anchoredPos ").Append(crt.anchoredPosition.ToString("0"))
+                  .Append("  pivot ").Append(crt.pivot.ToString("0.##"))
+                  .Append("  localScale ").Append(crt.localScale.ToString("0.###"));
+        }
+
+        if (panel != null)
+        {
+            RectTransform prt = panel.GetComponent<RectTransform>();
+            if (prt != null)
+            {
+                Vector3[] cs = new Vector3[4];
+                prt.GetWorldCorners(cs);
+                sb.Append("\n    封面 panel rect ")
+                  .Append(prt.rect.width.ToString("0")).Append('x').Append(prt.rect.height.ToString("0"))
+                  .Append("  屏幕角 x").Append(cs[0].x.ToString("0")).Append("..").Append(cs[2].x.ToString("0"))
+                  .Append(" y").Append(cs[0].y.ToString("0")).Append("..").Append(cs[2].y.ToString("0"));
+            }
+        }
+
+        sb.Append("\n    屏 ").Append(Screen.width).Append('x').Append(Screen.height);
+        Debug.Log(sb.ToString());
     }
 
     void Build(Transform canvas)
