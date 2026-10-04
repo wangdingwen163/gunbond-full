@@ -22,16 +22,7 @@ public class GunSelectUI : MonoBehaviour
     Sprite whiteSprite;
     bool built;
 
-    /// <summary>【P2-B3】是否走数据表（GunManager 开关开着 + 已加载到表）。</summary>
-    static bool DataDriven
-    {
-        get
-        {
-            GunManager gm = GunManager.instance;
-            return gm != null && gm.UseDataDriven && gm.Database != null;
-        }
-    }
-
+    /// <summary>【P2-B · M4】武器总表（唯一数据源）。</summary>
     static WeaponDatabase Database
     {
         get { return GunManager.instance != null ? GunManager.instance.Database : null; }
@@ -72,10 +63,14 @@ public class GunSelectUI : MonoBehaviour
 
         if (fusionPanel != null && fusionPanel.activeSelf)
         {
-            int gun = UpgradeManager.instance != null ? UpgradeManager.instance.selectedGun : 0;
-            var options = FusionOptions(gun);
-            if (n < options.Length)
-                PickFusionDirect(options[n].code);
+            WeaponDatabase db = Database;
+            if (db != null)
+            {
+                string baseId = UpgradeManager.instance != null ? UpgradeManager.instance.CurrentGunId : null;
+                var options = db.OptionsFor(baseId);
+                if (n < options.Count)
+                    PickFusionDirect(options[n].id);
+            }
         }
         else if (firstPanel != null && firstPanel.activeSelf)
         {
@@ -152,10 +147,10 @@ public class GunSelectUI : MonoBehaviour
             new Color(0.78f, 0.76f, 0.7f), TextAnchor.MiddleCenter);
         SetRect(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(1000f, 32f));
 
-        if (DataDriven)
+        // 【P2-B · M4】开局四选一完全由数据表决定（starterWeapons 的顺序 = 从左到右）
+        var starters = Database != null ? Database.starterWeapons : null;
+        if (starters != null)
         {
-            // 【P2-B3】开局四选一也由数据表决定（starterWeapons 的顺序 = 从左到右）
-            var starters = Database.starterWeapons;
             float step = 410f;
             float left = -((starters.Count - 1) * step) * 0.5f;
             for (int i = 0; i < starters.Count; i++)
@@ -167,17 +162,6 @@ public class GunSelectUI : MonoBehaviour
                 CreateGunCard(firstPanel.transform, new Vector2(left + step * idx, 20f),
                     d.displayName, d.description, d.cardColor, () => PickFirst(idx));
             }
-        }
-        else
-        {
-            CreateGunCard(firstPanel.transform, new Vector2(-620f, 20f), "榴弹发射器",
-                "命中爆炸，范围伤害", new Color(0.72f, 0.42f, 0.12f, 0.95f), () => PickFirst(0));
-            CreateGunCard(firstPanel.transform, new Vector2(-210f, 20f), "狙击枪",
-                "穿透射击，远程点杀", new Color(0.22f, 0.42f, 0.62f, 0.95f), () => PickFirst(1));
-            CreateGunCard(firstPanel.transform, new Vector2(210f, 20f), "突击步枪",
-                "连射稳定，续航输出", new Color(0.28f, 0.55f, 0.32f, 0.95f), () => PickFirst(2));
-            CreateGunCard(firstPanel.transform, new Vector2(620f, 20f), "火焰喷射器",
-                "按住喷火，近距持续伤害\n射程可调", new Color(0.78f, 0.22f, 0.08f, 0.95f), () => PickFirst(3));
         }
 
         var fTitle = CreateLabel(fusionPanel.transform, "FTitle", "合成第二把枪", 42, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
@@ -269,103 +253,27 @@ public class GunSelectUI : MonoBehaviour
         for (int i = fusionRow.childCount - 1; i >= 0; i--)
             Destroy(fusionRow.GetChild(i).gameObject);
 
-        // 【P2-B3】数据路径：选项 = 当前枪在融合表里能配出的结果，卡片文案也从表里来
-        if (DataDriven)
-        {
-            string baseId = UpgradeManager.instance != null ? UpgradeManager.instance.CurrentGunId : null;
-            var defs = Database.OptionsFor(baseId);
-            float step = 430f;
-            float left = -((defs.Count - 1) * step) * 0.5f;
-            for (int i = 0; i < defs.Count; i++)
-            {
-                WeaponDefinition d = defs[i];
-                if (d == null)
-                    continue;
-                CreateGunCard(fusionRow, new Vector2(left + step * i, 0f),
-                    d.displayName, d.description, d.cardColor, () => PickFusion(d.id));
-            }
+        // 【P2-B · M4】选项 = 当前枪在融合表里能配出的结果，卡片文案也从表里来
+        WeaponDatabase db = Database;
+        if (db == null)
             return;
-        }
 
-        int gun = UpgradeManager.instance != null ? UpgradeManager.instance.selectedGun : 0;
-        var options = FusionOptions(gun);
-        float spacing = 430f;
-        float startX = -((options.Length - 1) * spacing) * 0.5f;
-        for (int i = 0; i < options.Length; i++)
+        string baseId = UpgradeManager.instance != null ? UpgradeManager.instance.CurrentGunId : null;
+        var defs = db.OptionsFor(baseId);
+        float step = 430f;
+        float left = -((defs.Count - 1) * step) * 0.5f;
+        for (int i = 0; i < defs.Count; i++)
         {
-            var o = options[i];
-            int idx = i;
-            CreateGunCard(fusionRow, new Vector2(startX + spacing * idx, 0f), o.title, o.desc, o.color, () => PickFusion(o.code));
-        }
-    }
-
-    struct FusionOpt
-    {
-        public string code;
-        public string title;
-        public string desc;
-        public Color color;
-    }
-
-    static FusionOpt[] FusionOptions(int selected)
-    {
-        var ls = new FusionOpt
-        {
-            code = "LS",
-            title = "狙击榴弹",
-            desc = "指向准心的爆炸激光",
-            color = new Color(0.55f, 0.35f, 0.18f, 0.95f)
-        };
-        var la = new FusionOpt
-        {
-            code = "LA",
-            title = "突击榴弹",
-            desc = "连射命中爆炸",
-            color = new Color(0.5f, 0.45f, 0.18f, 0.95f)
-        };
-        var asg = new FusionOpt
-        {
-            code = "AS",
-            title = "狙突击",
-            desc = "穿透连射",
-            color = new Color(0.25f, 0.48f, 0.5f, 0.95f)
-        };
-        var af = new FusionOpt
-        {
-            code = "AF",
-            title = "火焰机枪",
-            desc = "无喷火，击中点燃\n每秒 3 伤 · 伤害 7\n间隔 0.2 · 耗材 0.2",
-            color = new Color(0.72f, 0.22f, 0.1f, 0.95f)
-        };
-        var sf = new FusionOpt
-        {
-            code = "SF",
-            title = "火焰狙击枪",
-            desc = "命中 12 伤，留下 2.5 秒火墙\n火墙每秒 3 伤 · 间隔 0.25\n耗材 0.8",
-            color = new Color(0.78f, 0.28f, 0.08f, 0.95f)
-        };
-        var lf = new FusionOpt
-        {
-            code = "LF",
-            title = "喷火榴弹",
-            desc = "喷火伤害 2.5，烧死爆炸\n半径 3 · 爆炸伤 7\n间隔 0.1 · 耗材 0.15",
-            color = new Color(0.7f, 0.18f, 0.08f, 0.95f)
-        };
-
-        switch (selected)
-        {
-            case 0:
-                return new[] { ls, la, lf };
-            case 1:
-                return new[] { ls, asg, sf };
-            case 2:
-                return new[] { la, asg, af };
-            case 3:
-                return new[] { af, sf, lf };
-            default:
-                return new[] { ls, la, asg };
+            WeaponDefinition d = defs[i];
+            if (d == null)
+                continue;
+            CreateGunCard(fusionRow, new Vector2(left + step * i, 0f),
+                d.displayName, d.description, d.cardColor, () => PickFusion(d.id));
         }
     }
+
+    // 【P2-B · M4】原 FusionOptions() 硬编码表已删除
+    //   —— 融合选项现在来自 WeaponDatabase.OptionsFor(当前枪 id)，文案/颜色也从表里取。
 
     void CreateGunCard(Transform parent, Vector2 pos, string title, string desc, Color color, UnityEngine.Events.UnityAction onClick)
     {

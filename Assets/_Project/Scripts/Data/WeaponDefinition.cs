@@ -108,6 +108,9 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("灼烧是否在「直接命中」时附加。原 WeaponFlameNade = false（只在爆炸溅射时点燃）")]
     public bool burnOnHit = true;
 
+    [Tooltip("高频命中的伤害合并窗口（秒）：> 0 = 每这么多秒把累计伤害合成一个大数字（火焰类专用，0 = 不合并）")]
+    public float damageMergeWindow = 0f;
+
     [Tooltip("命中后留一条灼烧弹道（原 WeaponFlameSniper）。只有 Pierce 模式用")]
     public bool fireTrail = false;
     public float trailDuration = 0f;

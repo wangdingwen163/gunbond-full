@@ -18,12 +18,6 @@ public class PlayerHealth : MonoBehaviour
     private PlayerMovement playerMovement;
     private float lastHurtTime = -999f;
     private float regenAccumulator;
-    private AssaultRifle AssaultRifle;
-    private GrenadeLauncher GrenadeLauncher;
-    private SniperRifle SniperRifle;
-    private WeaponSniperNade gun;
-    private WeaponSniperAssault Gun;
-    private WeaponAssaultNade GetGun;
 
     public Text playerhealth;
     public Text hujiaText;
@@ -37,12 +31,6 @@ public class PlayerHealth : MonoBehaviour
         playaudio = GetComponent<AudioSource>();
         animator = GetComponent<Animator>();
         playerMovement = GetComponent<PlayerMovement>();
-        AssaultRifle = GetComponentInChildren<AssaultRifle>();
-        gun = GetComponentInChildren<WeaponSniperNade>();
-        GetGun = GetComponentInChildren<WeaponAssaultNade>();
-        Gun = GetComponentInChildren<WeaponSniperAssault>();
-        SniperRifle = GetComponentInChildren<SniperRifle>();
-        GrenadeLauncher = GetComponentInChildren<GrenadeLauncher>();
 
         fullMax = starthealth;
         maxHealth = starthealth;

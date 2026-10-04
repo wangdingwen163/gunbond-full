@@ -271,7 +271,7 @@ public class EnemyHealth : MonoBehaviour
     private float hitFxWindow = -999f;
     private int hitFxCount;
 
-    public void takedamage(int amount, Vector3 hitpoint)
+    public void takedamage(int amount, Vector3 hitpoint, float mergeWindow = 0f)
     {
         if (isdead == true)
             return;
@@ -316,7 +316,7 @@ public class EnemyHealth : MonoBehaviour
 
         // 【P2-A2-③ · 2026-10-02】受击伤害数字：
         // 让「伤害强化 / 首击减伤 / 冰冻易伤」都能被看见（之前只存在于面板文字里）
-        DamageNumberUI.instance?.Show(hitpoint, amount, vulnerableHit);
+        DamageNumberUI.instance?.Show(hitpoint, amount, vulnerableHit, transform, mergeWindow);
 
         starth -= amount;
         if (starth <= 0)

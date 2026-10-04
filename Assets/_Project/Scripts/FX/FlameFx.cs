@@ -161,19 +161,38 @@ public static class FlameFx
 
     public static void PlayExplosion(Vector3 point)
     {
-        var boom = Object.FindObjectOfType<GrenadeLauncher>();
-        if (boom != null && boom.ExplosionFX != null)
+        // 【P2-B · M4】原来靠 Object.FindObjectOfType<GrenadeLauncher>() 借它的爆炸特效，
+        // 旧武器类已删 → 改成从武器数据表里取第一个配了爆炸特效的定义。
+        ParticleSystem fx = null;
+        AudioClip snd = null;
+        float life = 0f;
+
+        WeaponDatabase db = GunManager.instance != null ? GunManager.instance.Database : null;
+        if (db != null)
+        {
+            for (int i = 0; i < db.weapons.Count; i++)
+            {
+                WeaponDefinition d = db.weapons[i];
+                if (d == null || d.explosionFx == null)
+                    continue;
+                fx = d.explosionFx;
+                snd = d.explosionSound;
+                life = d.explosionFxLifetime;
+                break;
+            }
+        }
+
+        if (fx != null)
         {
             Vector3 pos = point + Vector3.up * 0.45f;
-            ParticleSystem exp = Object.Instantiate(boom.ExplosionFX, pos, Quaternion.identity);
+            ParticleSystem exp = Object.Instantiate(fx, pos, Quaternion.identity);
             exp.Play();
-            float t = boom.explosionDestroyTime;
-            if (t <= 0f)
-                t = exp.main.duration + exp.main.startLifetime.constantMax;
-            Object.Destroy(exp.gameObject, Mathf.Max(0.2f, t));
+            if (life <= 0f)
+                life = exp.main.duration + exp.main.startLifetime.constantMax;
+            Object.Destroy(exp.gameObject, Mathf.Max(0.2f, life));
 
-            if (boom.ExplosionSound != null)
-                AudioManager.PlayOneShotAt(boom.ExplosionSound, pos, 1f);
+            if (snd != null)
+                AudioManager.PlayOneShotAt(snd, pos, 1f);
         }
         else
         {

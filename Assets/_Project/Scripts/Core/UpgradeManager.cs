@@ -78,17 +78,7 @@ public class UpgradeManager : MonoBehaviour
         get
         {
             GunManager gm = GunManager.instance;
-            if (gm != null && gm.UseDataDriven)
-                return gm.StarterId(selectedGun);
-
-            switch (selectedGun)
-            {
-                case 0: return "GL";
-                case 1: return "SR";
-                case 2: return "AR";
-                case 3: return "FT";
-            }
-            return null;
+            return gm != null ? gm.StarterId(selectedGun) : null;
         }
     }
 

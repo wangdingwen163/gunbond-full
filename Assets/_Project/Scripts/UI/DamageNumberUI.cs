@@ -32,6 +32,9 @@ public class DamageNumberUI : MonoBehaviour
     public int maxNumbers = 96;
     public bool showNumbers = true;
 
+    [Tooltip("全局默认的「合并窗口」（秒）：0 = 不合并。武器可逐把覆盖（WeaponDefinition.damageMergeWindow）")]
+    public float mergeWindowDefault = 0f;
+
     Canvas canvas;
     Camera cam;
     Font font;
@@ -47,6 +50,25 @@ public class DamageNumberUI : MonoBehaviour
     }
 
     readonly List<Num> pool = new List<Num>();
+
+    /// <summary>
+    /// 【P2-B 追加】高频命中的累加桶。
+    /// 火焰喷射 20 次/秒 —— 不合并的话同屏会有十几个 "1" 糊成一团（实测会被误读成 "11"）。
+    /// 以「敌人 Transform 的 InstanceID」为键，到达窗口后结算成一个大数字。
+    /// </summary>
+    class Acc
+    {
+        public Transform key;
+        public int total;
+        public float startAt;
+        public float window;
+        public Vector3 pos;
+        public bool vulnerable;
+        public bool active;
+    }
+
+    readonly Dictionary<int, Acc> accs = new Dictionary<int, Acc>();
+    readonly List<int> accDone = new List<int>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset()
@@ -153,7 +175,54 @@ public class DamageNumberUI : MonoBehaviour
     /// <summary>在世界坐标 worldPos 处弹一个伤害数字。vulnerable = 是否吃到「冰冻易伤」。</summary>
     public void Show(Vector3 worldPos, int amount, bool vulnerable)
     {
+        Show(worldPos, amount, vulnerable, null, 0f);
+    }
+
+    /// <summary>
+    /// 【P2-B 追加】带合并的版本。
+    /// mergeWindow &gt; 0 且 mergeKey != null 时，把窗口内的多次命中累加成一个数字。
+    /// mergeKey == null 或 mergeWindow &lt;= 0 时行为与上面**完全一致**（其他武器不受影响）。
+    /// </summary>
+    public void Show(Vector3 worldPos, int amount, bool vulnerable, Transform mergeKey, float mergeWindow)
+    {
         if (!showNumbers || canvas == null)
+            return;
+
+        float window = mergeWindow > 0f ? mergeWindow : mergeWindowDefault;
+
+        if (mergeKey == null || window <= 0f)
+        {
+            Emit(worldPos, amount, vulnerable);
+            return;
+        }
+
+        int id = mergeKey.GetInstanceID();
+        Acc a;
+        if (!accs.TryGetValue(id, out a))
+        {
+            a = new Acc();
+            accs[id] = a;
+        }
+
+        if (!a.active)
+        {
+            a.active = true;
+            a.key = mergeKey;
+            a.startAt = Time.unscaledTime;
+            a.window = window;
+            a.total = 0;
+            a.vulnerable = false;
+        }
+
+        a.total += amount;
+        a.vulnerable |= vulnerable;   // 窗口内只要吃过一次易伤 => 整包用青色
+        a.pos = worldPos;
+    }
+
+    /// <summary>真正弹出一个数字（「直达」与「合并结算」都走这里）。</summary>
+    void Emit(Vector3 worldPos, int amount, bool vulnerable)
+    {
+        if (canvas == null)
             return;
         if (cam == null)
             cam = Camera.main;
@@ -187,6 +256,9 @@ public class DamageNumberUI : MonoBehaviour
         float now = Time.unscaledTime;
         float life = Mathf.Max(0.05f, lifetime);
 
+        if (accs.Count > 0)
+            FlushAccs(now);
+
         for (int i = 0; i < pool.Count; i++)
         {
             Num n = pool[i];
@@ -207,5 +279,27 @@ public class DamageNumberUI : MonoBehaviour
             c.a = 1f - t;
             n.text.color = c;
         }
+    }
+
+    /// <summary>把到期的累加桶结算成一个大数字。</summary>
+    void FlushAccs(float now)
+    {
+        accDone.Clear();
+        foreach (KeyValuePair<int, Acc> kv in accs)
+        {
+            Acc a = kv.Value;
+            if (a == null || a.key == null || !a.active)
+            {
+                accDone.Add(kv.Key);
+                continue;
+            }
+            if (now - a.startAt >= a.window)
+            {
+                Emit(a.pos, a.total, a.vulnerable);
+                accDone.Add(kv.Key);
+            }
+        }
+        for (int i = 0; i < accDone.Count; i++)
+            accs.Remove(accDone[i]);
     }
 }

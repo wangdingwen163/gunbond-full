@@ -33,6 +33,7 @@ MonoBehaviour:
   jetRadius: 0.7
   burnDps: 0
   burnOnHit: 1
+  damageMergeWindow: 0.4
   fireTrail: 0
   trailDuration: 0
   trailDps: 0

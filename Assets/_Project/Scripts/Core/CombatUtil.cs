@@ -76,7 +76,7 @@ public static class CombatUtil
         return Physics.SphereCastAll(origin, r, dir, maxDist, mask);
     }
 
-    public static bool HurtEnemy(Collider col, int baseDamage, Vector3 point)
+    public static bool HurtEnemy(Collider col, int baseDamage, Vector3 point, float mergeWindow = 0f)
     {
         if (col == null)
             return false;
@@ -87,11 +87,11 @@ public static class CombatUtil
         if (enemy == null || enemy.isdead)
             return false;
 
-        enemy.takedamage(PlayerDamage(baseDamage), point);
+        enemy.takedamage(PlayerDamage(baseDamage), point, mergeWindow);
         return enemy.isdead;
     }
 
-    public static bool HurtEnemy(Collider col, float baseDamage, Vector3 point)
+    public static bool HurtEnemy(Collider col, float baseDamage, Vector3 point, float mergeWindow = 0f)
     {
         if (col == null)
             return false;
@@ -102,7 +102,7 @@ public static class CombatUtil
         if (enemy == null || enemy.isdead)
             return false;
 
-        enemy.takedamage(PlayerDamage(baseDamage), point);
+        enemy.takedamage(PlayerDamage(baseDamage), point, mergeWindow);
         return enemy.isdead;
     }
 

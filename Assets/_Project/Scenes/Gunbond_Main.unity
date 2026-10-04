@@ -890,6 +890,9 @@ MonoBehaviour:
   btn_SA: {fileID: 1374053733}
   selectedGun: -1
   material: 0
+  fusionThreshold: 50
+  fusionCost: 35
+  fusionKey: 101
 --- !u!4 &320875981
 Transform:
   m_ObjectHideFlags: 0
@@ -993,7 +996,7 @@ MonoBehaviour:
         m_MethodName: EquipWeapon
         m_Mode: 2
         m_Arguments:
-          m_ObjectArgument: {fileID: 1893149004}
+          m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.MonoBehaviour, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
@@ -1535,7 +1538,7 @@ MonoBehaviour:
         m_MethodName: EquipWeapon
         m_Mode: 2
         m_Arguments:
-          m_ObjectArgument: {fileID: 1893149008}
+          m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.MonoBehaviour, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
@@ -2872,7 +2875,7 @@ MonoBehaviour:
         m_MethodName: EquipWeapon
         m_Mode: 2
         m_Arguments:
-          m_ObjectArgument: {fileID: 1893149005}
+          m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.MonoBehaviour, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
@@ -3821,14 +3824,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 465bd7648610930409c0f53b80f61a75, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  allWeapons:
-  - {fileID: 1893149005}
-  - {fileID: 1893149010}
-  - {fileID: 1893149004}
-  - {fileID: 1893149009}
-  - {fileID: 1893149008}
-  - {fileID: 1893149007}
+  allWeapons: []
   currentWeapon: {fileID: 0}
+  useDataDriven: 1
 --- !u!4 &1252278537 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 400080, guid: f1d84cc28597f5641a3d9cbc4df7e306, type: 3}
@@ -4052,22 +4050,7 @@ PrefabInstance:
       addedObject: {fileID: 1893149001}
     - targetCorrespondingSourceObject: {fileID: 100006, guid: f1d84cc28597f5641a3d9cbc4df7e306, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1893149009}
-    - targetCorrespondingSourceObject: {fileID: 100006, guid: f1d84cc28597f5641a3d9cbc4df7e306, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1893149008}
-    - targetCorrespondingSourceObject: {fileID: 100006, guid: f1d84cc28597f5641a3d9cbc4df7e306, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1893149007}
-    - targetCorrespondingSourceObject: {fileID: 100006, guid: f1d84cc28597f5641a3d9cbc4df7e306, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1893149005}
-    - targetCorrespondingSourceObject: {fileID: 100006, guid: f1d84cc28597f5641a3d9cbc4df7e306, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1893149004}
-    - targetCorrespondingSourceObject: {fileID: 100006, guid: f1d84cc28597f5641a3d9cbc4df7e306, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1893149010}
+      addedObject: {fileID: 1893149003}
   m_SourcePrefab: {fileID: 100100000, guid: f1d84cc28597f5641a3d9cbc4df7e306, type: 3}
 --- !u!1 &1374053733
 GameObject:
@@ -4137,7 +4120,7 @@ MonoBehaviour:
         m_MethodName: EquipWeapon
         m_Mode: 2
         m_Arguments:
-          m_ObjectArgument: {fileID: 1893149007}
+          m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.MonoBehaviour, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
@@ -4382,7 +4365,7 @@ MonoBehaviour:
         m_MethodName: EquipWeapon
         m_Mode: 2
         m_Arguments:
-          m_ObjectArgument: {fileID: 1893149009}
+          m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.MonoBehaviour, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
@@ -4855,7 +4838,7 @@ MonoBehaviour:
         m_MethodName: EquipWeapon
         m_Mode: 2
         m_Arguments:
-          m_ObjectArgument: {fileID: 1893149008}
+          m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.MonoBehaviour, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
@@ -5378,7 +5361,7 @@ MonoBehaviour:
         m_MethodName: EquipWeapon
         m_Mode: 2
         m_Arguments:
-          m_ObjectArgument: {fileID: 1893149009}
+          m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.MonoBehaviour, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
@@ -10836,7 +10819,7 @@ ParticleSystemRenderer:
   m_MeshWeighting2: 1
   m_MeshWeighting3: 1
   m_MaskInteraction: 0
---- !u!114 &1893149004
+--- !u!114 &1893149003
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -10845,106 +10828,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 1893148995}
   m_Enabled: 0
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e123b19cd617b1f44863749c1656395f, type: 3}
+  m_Script: {fileID: 11500000, guid: b127b51b30a07594aac75bb82c0d2fd8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  dam: 10
-  timebetween: 1
-  lightDuration: 0.3
-  crosshair: {fileID: 0}
-  crosshairHeight: 0.2
---- !u!114 &1893149005
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1893148995}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5dc28d009369ae74c98acb9d932d5a3e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  timebetween: 1
-  lightDuration: 0.1
-  laserDuration: 0.1
-  explosionRadius: 3
-  explosionDamage: 10
-  explosionYOffset: 5
-  ExplosionFX: {fileID: 1137210093971800031, guid: 48a2338d5210ccd4b8c42030f6e0356e, type: 3}
-  ExplosionSound: {fileID: 8300000, guid: 3a77defcde1caaa40b6f7502547e0c4e, type: 3}
-  explosionDestroyTime: 0.5
---- !u!114 &1893149007
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1893148995}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 257191e5aec47d14b9dd25ebb350299c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  dam: 15
-  timebetween: 0.8
-  crosshair: {fileID: 0}
-  crosshairHeight: 0.2
---- !u!114 &1893149008
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1893148995}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 500e553e2a5b5484d85228aac2a2ef06, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  timebetween: 0.5
-  explosionRadius: 2
-  explosionDamage: 5
-  explosionYOffset: 5
-  ExplosionFX: {fileID: 1137210093971800031, guid: 48a2338d5210ccd4b8c42030f6e0356e, type: 3}
-  ExplosionSound: {fileID: 8300000, guid: 3a77defcde1caaa40b6f7502547e0c4e, type: 3}
-  explosionDestroyTime: 0.5
---- !u!114 &1893149009
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1893148995}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 08401b1dbdc28a545bd81a8976de13cf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  timebetween: 2
-  crosshair: {fileID: 0}
-  crosshairHeight: 0.1
-  explosionPrefab: {fileID: 1137210093971800029, guid: 48a2338d5210ccd4b8c42030f6e0356e, type: 3}
-  explosionRadius: 4
-  explosionDamage: 15
-  explosionYOffset: 5
-  explosionDestroyTime: 1
-  laserDamage: 15
-  laserThickness: 0.25
---- !u!114 &1893149010
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1893148995}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1ab1178ac282cbc4c9c21155607fe3be, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  dam: 5
-  timebetween: 0.2
+  def: {fileID: 0}
 --- !u!1 &1901534550 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 175746, guid: ad67cddd729fb4342be2063a3f5ad7cc, type: 3}
@@ -11312,7 +11199,7 @@ MonoBehaviour:
         m_MethodName: EquipWeapon
         m_Mode: 2
         m_Arguments:
-          m_ObjectArgument: {fileID: 1893149010}
+          m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.MonoBehaviour, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
@@ -11552,7 +11439,7 @@ MonoBehaviour:
         m_MethodName: EquipWeapon
         m_Mode: 2
         m_Arguments:
-          m_ObjectArgument: {fileID: 1893149007}
+          m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.MonoBehaviour, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0

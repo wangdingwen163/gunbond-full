@@ -331,7 +331,7 @@ public class WeaponRuntime : MonoBehaviour
         if (enemy == null || enemy.isdead || !seenSet.Add(enemy))
             return;
 
-        bool killed = CombatUtil.HurtEnemy(col, def.damage, point);
+        bool killed = CombatUtil.HurtEnemy(col, def.damage, point, def.damageMergeWindow);
         ApplyOnHit(enemy, killed);
     }
 

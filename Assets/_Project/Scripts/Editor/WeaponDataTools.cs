@@ -145,6 +145,7 @@ public static class WeaponDataTools
         ft.explosionDamage = 0f;
         ft.burnDps = 0f;                // 原 WeaponFlamethrower 并没有点燃，只是直伤
         ft.fireTrail = false;
+        ft.damageMergeWindow = 0.4f;    // 20 次/秒 → 每 0.4s 合成一个大数字（否则 "1" 刷屏）
         Save(ft);
 
         // ---------------- 融合结果 ----------------
@@ -267,6 +268,7 @@ public static class WeaponDataTools
         glFt.burnDps = 3f;
         glFt.burnOnHit = false;
         glFt.fireTrail = false;
+        glFt.damageMergeWindow = 0.4f;
         Save(glFt);
 
         // ---------------- 总表 ----------------
@@ -323,23 +325,8 @@ public static class WeaponDataTools
             Debug.Log("[WeaponDataTools] 校验通过：融合表引用齐全，id 无重复。");
     }
 
-    /// <summary>对拍用：一键切换 GunManager.useDataDriven。</summary>
-    [MenuItem("Tools/GUNBOND/切换数据驱动（对拍用）", false, 102)]
-    public static void ToggleDataDriven()
-    {
-        GunManager gm = UnityEngine.Object.FindObjectOfType<GunManager>(true);
-        if (gm == null)
-        {
-            Debug.LogError("[WeaponDataTools] 当前场景里找不到 GunManager（先打开 Gunbond_Main 场景）");
-            return;
-        }
-
-        gm.useDataDriven = !gm.useDataDriven;
-        EditorUtility.SetDirty(gm);
-        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gm.gameObject.scene);
-        Debug.Log("[WeaponDataTools] useDataDriven = " + gm.useDataDriven +
-                  "（对象：" + gm.gameObject.name + "）→ 按 Ctrl+S 保存场景后进 Play");
-    }
+    // 【P2-B · M4】原来的「切换数据驱动（对拍用）」菜单已删除
+    //   —— useDataDriven 开关随旧路径一起下线，现在只有数据驱动一条路。
 
     static int CountProblems()
     {
@@ -379,6 +366,10 @@ public static class WeaponDataTools
     // ============================================================
     // 小工具
     // ============================================================
+
+    // 【P2-B · M4】一次性的「M4 迁移主场景到数据驱动」菜单已删除
+    //   —— 迁移已于 2026-10-04 执行完毕（host = GunBarrelEnd，移除 6 个旧组件）。
+    //   如需重跑，从 git 历史取回本次提交之前的版本。
 
     static void EnsureFolders()
     {
