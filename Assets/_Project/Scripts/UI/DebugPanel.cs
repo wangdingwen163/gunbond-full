@@ -37,6 +37,7 @@ public class DebugPanel : MonoBehaviour
     string hudAudit = "(待检测)";
     float hudAuditAt;
     string lastAuditSig = "";
+    string lastSizeSig = "";   // 【P2-C2 事故】尺寸非法清单的签名（变了才打日志）
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset()
@@ -250,6 +251,9 @@ public class DebugPanel : MonoBehaviour
         var sb = new StringBuilder();
         var sig = new StringBuilder();
         int bad = 0;
+        var sizeSb = new StringBuilder();
+        var sizeSig = new StringBuilder();
+        int badSize = 0;
         var corners = new Vector3[4];
         for (int i = 0; i < all.Length; i++)
         {
@@ -261,6 +265,24 @@ public class DebugPanel : MonoBehaviour
 
             rt.GetWorldCorners(corners);
             float minX = corners[0].x, minY = corners[0].y, maxX = corners[2].x, maxY = corners[2].y;
+
+            // 【P2-C2 事故】尺寸非法必须**先于**下面的 min/max 判断检查。
+            //   原因：负宽矩形的 minX > maxX → (maxX-minX) 为负 → 被当成"太小"直接 continue，
+            //   于是"文字竖着铺满屏幕"这种灾难在自查里**完全看不见**（鼎文实测到）。
+            //   Text 在 Wrap 模式下装在非正宽度里会每个字折一行 —— 比出界严重得多。
+            if (rt.rect.width <= 0.01f || rt.rect.height <= 0.01f)
+            {
+                if (rt.GetComponent<Text>() != null || rt.GetComponent<Image>() != null)
+                {
+                    sizeSig.Append(rt.name).Append('|');
+                    if (badSize < 4)
+                        sizeSb.AppendLine("  !! " + rt.name + "  尺寸 "
+                            + rt.rect.width.ToString("0.#") + "x" + rt.rect.height.ToString("0.#"));
+                    badSize++;
+                }
+                continue;
+            }
+
             if (maxX - minX < 2f || maxY - minY < 2f)
                 continue;
             if (minX < -1f || minY < -1f || maxX > Screen.width + 1f || maxY > Screen.height + 1f)
@@ -276,7 +298,22 @@ public class DebugPanel : MonoBehaviour
         hudAudit = "屏 " + Screen.width + "x" + Screen.height + "\n"
                    + (bad == 0
                         ? "  (无 UI 出界)"
-                        : sb.ToString() + (bad > 4 ? "  …共 " + bad + " 个" : ""));
+                        : sb.ToString() + (bad > 4 ? "  …共 " + bad + " 个" : ""))
+                   + (badSize == 0 ? "" : ("\n  ⚠ 尺寸非法 " + badSize + " 个\n" + sizeSb.ToString()));
+
+        // 【P2-C2】尺寸非法优先报（它比出界严重：文字会每字折一行，看起来像整个 UI 崩了）
+        string ssz = sizeSig.ToString();
+        if (badSize > 0 && ssz != lastSizeSig)
+        {
+            lastSizeSig = ssz;
+            Debug.LogError("[DebugPanel] ⚠ UI 尺寸非法 " + badSize
+                + " 个 —— 文字会每字折一行糊满屏幕！\n" + sizeSb.ToString());
+        }
+        else if (badSize == 0 && lastSizeSig.Length > 0)
+        {
+            lastSizeSig = "";
+            Debug.Log("[DebugPanel] UI 尺寸已全部合法");
+        }
 
         // 【P2-C5】同一份清单同时打 Console（只在变化时打）——
         //   这样鼎文可以直接复制文本给我，不用辛苦读面板

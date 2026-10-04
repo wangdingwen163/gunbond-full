@@ -196,10 +196,13 @@ public class EnemyBuffBoardUI : MonoBehaviour
         var rt = root.GetComponent<RectTransform>();
         float w = detailed ? WidthDetail : WidthCompact;
 
-        // 标题 + 右上角提示：同一行，两个 label（合一个会超宽）
-        SetTopLeft(title.rectTransform, 10f, -PadTop, -20f, TitleH);
+        // 标题 + 右上角提示：同一行、两个 label（合一个会超宽）。
+        //   ⚠️ 【P2-C2 事故修复】锚点是 (0,1) 即**非拉伸** → sizeDelta 就是宽高，**必须为正**。
+        //   第一版照搬"拉伸锚点"的写法传了 -20（本意左右各内缩 10）→
+        //   宽度变成 -20 → Text(Wrap) 每字折一行 → 文字竖着糊在屏幕左侧（鼎文实测到）。
+        SetTopLeft(title.rectTransform, 10f, -PadTop, w - 130f, TitleH);
         if (hint != null)
-            SetTopLeft(hint.rectTransform, 10f, -PadTop, -20f, TitleH);
+            SetTopLeft(hint.rectTransform, w - 120f, -PadTop, 110f, TitleH);
 
         if (!detailed)
         {
@@ -309,9 +312,22 @@ public class EnemyBuffBoardUI : MonoBehaviour
         return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
     }
 
-    /// <summary>左上角锚定：x/y 是相对面板左上角的内缩量（向下为负）。</summary>
+    /// <summary>左上角锚定：x/y 是相对面板左上角的内缩量（向下为负），w/h 是**宽高**。</summary>
+    /// <remarks>
+    /// 【P2-C2 事故】本方法把锚点设成 (0,1)（**非拉伸**），所以 sizeDelta 直接就是宽高。
+    /// 如果按"拉伸锚点"的习惯传负数（-20 = 左右各内缩 10），宽度就真变成 -20：
+    /// Text 在 Wrap 模式下会**每个字折一行**，整块文字竖着铺下来，看起来像整个 UI 崩了。
+    /// 这里直接拦下并报错 —— 宁可留一行红日志，也不让负宽矩形落到屏幕上。
+    /// </remarks>
     void SetTopLeft(RectTransform rt, float x, float y, float w, float h)
     {
+        if (w <= 0f || h <= 0f)
+        {
+            Debug.LogError("[EnemyBuffBoardUI] 非法尺寸 " + w + "x" + h
+                + "（锚点非拉伸时 sizeDelta 就是宽高，不能传负数）");
+            w = Mathf.Max(1f, w);
+            h = Mathf.Max(1f, h);
+        }
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
