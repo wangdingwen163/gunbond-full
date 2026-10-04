@@ -116,6 +116,16 @@ public class GunSelectUI : MonoBehaviour
         if (canvas == null)
             return;
 
+        // 【M4 修复】武器数据表可能还没就绪：
+        //   MaterialWallet.Awake() 会创建本 UI，而它比同一物体上的 GunManager.Awake() 更早执行
+        //   → 此刻 GunManager.instance 还是 null → Database == null。
+        // 绝不能在这一刻把 built 置真：否则开局面板一张卡都没有 → 玩家选不了枪 →
+        // ShowFirst() 已经把 Time.timeScale 设成 0 → 整个游戏卡死。
+        // （2026-10-04 实测踩到：画面彻底不动）
+        // 什么都不做，等 Update() 下一帧再试。
+        if (Database == null)
+            return;
+
         uiFont = LoadChineseFont();
         whiteSprite = MakeWhiteSprite();
         Build(canvas.transform);
@@ -162,6 +172,11 @@ public class GunSelectUI : MonoBehaviour
                 CreateGunCard(firstPanel.transform, new Vector2(left + step * idx, 20f),
                     d.displayName, d.description, d.cardColor, () => PickFirst(idx));
             }
+            Debug.Log("[GunSelectUI] 开局卡片 " + starters.Count + " 张（数据表已就绪）");
+        }
+        else
+        {
+            Debug.LogError("[GunSelectUI] 数据表里没有 starterWeapons → 开局会没有可选的枪");
         }
 
         var fTitle = CreateLabel(fusionPanel.transform, "FTitle", "合成第二把枪", 42, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
@@ -181,8 +196,13 @@ public class GunSelectUI : MonoBehaviour
     {
         if (!built)
             TryBuild();
-        if (root == null)
+
+        // 【M4 修复】面板没建起来时绝不锁 timeScale —— 那会把游戏卡死。
+        if (!built || root == null)
+        {
+            Debug.LogError("[GunSelectUI] 开局面板没能建起来（武器数据表未就绪？）→ 不锁 timeScale，避免卡死");
             return;
+        }
 
         if (UpgradeManager.instance != null)
         {
@@ -203,7 +223,7 @@ public class GunSelectUI : MonoBehaviour
     {
         if (!built)
             TryBuild();
-        if (root == null)
+        if (!built || root == null)
             return;
 
         RebuildFusion();

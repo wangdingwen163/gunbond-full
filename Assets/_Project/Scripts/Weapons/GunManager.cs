@@ -9,7 +9,10 @@ using UnityEngine;
 ///   新增一条融合 = 改数据表，不改代码。
 ///
 /// 原来的旧路径（反射按类名找 10 个硬编码武器类 + 两套 switch）已随 M4 删除。
+/// 【执行顺序】设为 -100，保证 GunManager.Awake() 比同物体上的其他组件（尤其 MaterialWallet，
+/// 它会在 Awake 里创建 GunSelectUI）更早跑 —— 否则 instance 还没赋值，UI 会拿不到数据表。
 /// </summary>
+[DefaultExecutionOrder(-100)]
 public class GunManager : MonoBehaviour
 {
     public static GunManager instance;
