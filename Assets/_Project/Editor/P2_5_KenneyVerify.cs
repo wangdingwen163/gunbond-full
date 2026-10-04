@@ -112,7 +112,7 @@ public static class P2_5_KenneyVerify
         savedAmbLight = RenderSettings.ambientLight;
         savedAmbIntensity = RenderSettings.ambientIntensity;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.30f, 0.33f, 0.38f);
+        RenderSettings.ambientLight = new Color(0.22f, 0.24f, 0.30f);
         RenderSettings.ambientIntensity = 1f;
 
         var root = new GameObject("__P2_5_TEMP__");
@@ -123,7 +123,7 @@ public static class P2_5_KenneyVerify
         lightGo.transform.SetParent(root.transform, false);
         var light = lightGo.AddComponent<Light>();
         light.type = LightType.Directional;
-        light.intensity = 1.0f;
+        light.intensity = 0.92f;
         light.color = new Color(1f, 0.97f, 0.92f);
         light.cullingMask = 1 << TempLayer;
         lightGo.transform.rotation = Quaternion.Euler(52f, -28f, 0f);
@@ -202,6 +202,22 @@ public static class P2_5_KenneyVerify
         inst.transform.SetParent(root.transform, true);
         inst.transform.position = pos;
         SetLayerRecursive(inst, TempLayer);
+        // 保底：若 FBX 自动挂贴图没生效，手动挂上该包的 colormap.png
+        // （用 renderer.material 生成实例，不动资产本体）
+        string pack = rel.Substring(0, rel.IndexOf('/'));
+        var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(KenneyRoot + "/" + pack + "/colormap.png");
+        if (atlas != null)
+        {
+            foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+            {
+                var m = r.material;
+                if (m != null && m.HasProperty("_MainTex") && m.GetTexture("_MainTex") == null)
+                {
+                    m.SetTexture("_MainTex", atlas);
+                    if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
+                }
+            }
+        }
         return inst;
     }
 
