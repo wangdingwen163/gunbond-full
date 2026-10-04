@@ -27,6 +27,29 @@ public class EnemyHealth : MonoBehaviour
     [Header("Markers / 战局标记（P2-A2 2026-10-02）")]
     [Tooltip("被强化过的敌人红色标记强度（每层）")]
     public float buffMarkStrength = 0.25f;
+
+    // ---- 【P2-C5f】灼烧状态（纯视觉）----
+    //   之前燃烧只有一个「头顶一把小火」的粒子，鼎文反馈“能看到但不明显”。
+    //   现在叠加身体整体橙红呼吸染色（同样走 MaterialPropertyBlock）。
+    bool burning;
+    float burnUntil;
+
+    /// <summary>由 EnemyBurn 每次跳伤时调用，维持「正在燃烧」的视觉。</summary>
+    public void SetBurning(float duration)
+    {
+        burning = true;
+        burnUntil = Time.time + Mathf.Max(0.2f, duration);
+        RefreshTint();
+    }
+
+    /// <summary>熄火（燃烧结束时叫）。</summary>
+    public void StopBurning()
+    {
+        if (!burning)
+            return;
+        burning = false;
+        RefreshTint();
+    }
     private Renderer[] markerRends;
     private MaterialPropertyBlock markerMpb;
     private Color markerColor = new Color(0f, 0f, 0f, 0f);
@@ -177,6 +200,20 @@ public class EnemyHealth : MonoBehaviour
 
         TickSplit();
         TickFrozen();
+        TickBurn();
+    }
+
+    /// <summary>【P2-C5f】燃烧期间每帧刷新——颜色在呼吸变化，不刷就看不出脉动。</summary>
+    void TickBurn()
+    {
+        if (!burning)
+            return;
+        if (Time.time >= burnUntil)
+        {
+            StopBurning();
+            return;
+        }
+        RefreshTint();
     }
 
     /// <summary>
@@ -230,6 +267,13 @@ public class EnemyHealth : MonoBehaviour
         Color c;
         if (frozen)
             c = new Color(0.12f, 0.45f, 1f, 1f);   // 【P2-A3b】加深加饱和（原 0.45/0.78/1 太淡，看不出）
+        else if (burning)
+        {
+            // 【P2-C5f】灼烧：橙红 ↔ 亮黄 呼吸（约 1.4s 一个周期）
+            //   比“头顶一把小火”显眼得多，而且远距离也能一眼分辨
+            float k = 0.5f + 0.5f * Mathf.Sin(Time.time * 9f);
+            c = Color.Lerp(new Color(1f, 0.28f, 0.04f), new Color(1f, 0.78f, 0.22f), k);
+        }
         else if (layers > 0)
             c = Color.Lerp(Color.white, new Color(1f, 0.25f, 0.15f), Mathf.Clamp01(layers * buffMarkStrength));
         else

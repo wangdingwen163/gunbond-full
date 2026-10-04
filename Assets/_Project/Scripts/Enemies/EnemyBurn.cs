@@ -25,6 +25,7 @@ public class EnemyBurn : MonoBehaviour
         burn.explodeOnKill = explodeOnBurnKill || burn.explodeOnKill;
         burn.endTime = Time.time + duration;
         burn.EnsureFire();
+        target.SetBurning(duration);   // 【P2-C5f】身体橙红染色（比头顶一把火显眼）
     }
 
     void Awake()
@@ -64,6 +65,7 @@ public class EnemyBurn : MonoBehaviour
         bool lethal = enemy.starth <= amount;
         Vector3 p = transform.position + Vector3.up * 0.8f;
         enemy.takedamage(amount, p);
+        enemy.SetBurning(1.5f);   // 【P2-C5f】每次跳伤续上视觉
 
         if (lethal && explodeOnKill)
         {
@@ -75,6 +77,8 @@ public class EnemyBurn : MonoBehaviour
 
     void Clear()
     {
+        if (enemy != null)
+            enemy.StopBurning();   // 【P2-C5f】炎火
         if (fire != null)
         {
             Destroy(fire.gameObject);

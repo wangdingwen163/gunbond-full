@@ -108,21 +108,22 @@ public static class FlameFx
         main.playOnAwake = false;
         main.startLifetime = 0.45f;
         main.startSpeed = 1.4f;
-        main.startSize = 0.35f;
+        main.startSize = 0.5f;    // 【P2-C5f】0.35 → 0.5：燃烧是状态标记，要看得见
         main.startColor = new Color(1f, 0.5f, 0.12f, 1f);
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.maxParticles = 40;
         main.gravityModifier = -0.6f;
 
         var emission = ps.emission;
-        emission.rateOverTime = 18f;
+        emission.rateOverTime = 24f;   // 【P2-C5f】18 → 24，让头顶的火更成规模
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Hemisphere;
         shape.radius = 0.18f;
 
         Tint(ps, new Color(1f, 0.35f, 0.08f, 0.9f));
-        FxScale.Apply(ps);   // 【P2-C5】敌人身上的火按总强度缩放
+        // 【P2-C5f】故意**不**这里缩：燃烧是玩法状态标记，不是花哨特效，
+        //   缩了玩家就看不见了（之前就是被 FxScale 缩到 0.35 才“不明显”）
         go.SetActive(true);
         ps.Play();
         return ps;
