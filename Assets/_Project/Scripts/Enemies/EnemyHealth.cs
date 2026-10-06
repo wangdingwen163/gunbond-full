@@ -98,6 +98,9 @@ public class EnemyHealth : MonoBehaviour
     public bool isdead = false;
     private bool isth = false;
 
+    [Tooltip("【P2.5-③】死亡后多久开始下沉消失（秒）。KayKit 的 Death_A 没有 StartSinking 动画事件，改由代码补；老素材仍由 clip 事件触发（重复调用无害）。")]
+    public float deathSinkDelay = 1.2f;
+
     [Header("Drop Settings")]
     public GameObject dropPrefab;          // ⭐ 死亡掉落实体
     public float dropHeightOffset = 0.2f;  // ⭐ 掉落物的 Y 偏移
@@ -439,6 +442,11 @@ public class EnemyHealth : MonoBehaviour
             HeartPickup.Spawn(transform.position + Vector3.up * dropHeightOffset);
 
         if (enemyani != null) enemyani.SetTrigger("DEA");
+
+        // 【P2.5-③】老素材靠 Death clip 上的 StartSinking 动画事件消失；
+        //   换成 KayKit 骷髅后新 clip 无该事件 -> 尸体永久躺在原地。代码补上。
+        if (deathSinkDelay > 0f) Invoke("StartSinking", deathSinkDelay);
+        else StartSinking();
         var colliders = GetComponentsInChildren<Collider>(true);
         for (int i = 0; i < colliders.Length; i++)
             colliders[i].enabled = false;
