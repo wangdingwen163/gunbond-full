@@ -150,8 +150,7 @@ Transform:
   m_LocalPosition: {x: 0.0032758429, y: 0.095810905, z: -0.074703634}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1468296258}
+  m_Children: []
   m_Father: {fileID: 904075505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7575119
@@ -47551,12 +47550,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1468296257}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.1836374, y: -0.18363757, z: 0.63082963, w: 0.7311693}
-  m_LocalPosition: {x: -0.39915612, y: 0.07352549, z: -0.27435833}
-  m_LocalScale: {x: 61.254364, y: 61.254364, z: 61.254364}
+  m_LocalRotation: {x: -0.31966466, y: -0.3739495, z: -0.58603835, w: -0.64384425}
+  m_LocalPosition: {x: 0.3719747, y: 0.8944795, z: 0.2299613}
+  m_LocalScale: {x: 45.307205, y: 45.307186, z: 45.307194}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 851050}
+  m_Father: {fileID: 1636798525}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!23 &1468296259
 MeshRenderer:
@@ -51617,6 +51616,7 @@ Transform:
   - {fileID: 1125455390}
   - {fileID: 23272179}
   - {fileID: 638306097}
+  - {fileID: 1636798525}
   m_Father: {fileID: 1252278537}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!95 &1609684414
@@ -52443,6 +52443,38 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1636778910}
   m_Mesh: {fileID: -2432090755550338912, guid: 53d763c719c8bba40a7b23154e550d32, type: 3}
+--- !u!1 &1636798524
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1636798525}
+  m_Layer: 0
+  m_Name: GunMount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1636798525
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1636798524}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1.3519782, y: 1.3519782, z: 1.3519782}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1468296258}
+  m_Father: {fileID: 1609684413}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1638750216
 GameObject:
   m_ObjectHideFlags: 0
