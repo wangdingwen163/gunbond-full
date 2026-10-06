@@ -1,4 +1,4 @@
-// P2.5-⑩b 环境 V2：100x100 竞技场 -> 石砖大平面(贴图平铺) + 稀疏道具 + 沿边界墙段
+// P2.5-⑩d 环境 V4：墙加碰撞 + 地面铺真地砖（不再是一块平板）+ 列出场景里所有渲染物（找旧遮挡物）
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -9,119 +9,115 @@ using UnityEngine;
 public static class P2_5_EnvDungeon
 {
     const string OutDir = @"E:\openclaw\workspace\study-agent\.openclaw\tmp\gunbond\P2.5\shots";
-    const string ArtDir = "Assets/_Project/Art/KayKit/Dungeon";
-    const float ARENA = 100f;
-    const float PROP_STEP = 10f;   // 道具网格间距
-    const float WALL_STEP = 6.25f; // 墙段间距
+    const string ArtDir = @"Assets/_Project/Art/KayKit/Dungeon";
+    const float ARENA = 60f;
+    const float TILE = 4f;       // 每块地砖 4 单位 -> 15x15
+    const float WALL_STEP = 5f;
 
-    [MenuItem("Tools/GUNBOND/环境-地牢 V2（P2.5-⑩b）", false, 36)]
+    [MenuItem("Tools/GUNBOND/环境-地牢 V4（P2.5-⑩d）", false, 38)]
     public static void Run()
     {
         Directory.CreateDirectory(OutDir);
         var sb = new StringBuilder();
-        sb.AppendLine("================ P2.5-10b EnvDungeon V2 ================");
+        sb.AppendLine("== P2.5-10d EnvDungeon V4 ==");
         var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/Gunbond_Main.unity", OpenSceneMode.Single);
-
-        GameObject ground = GameObject.Find("ground");
-        Bounds gb = UnionBounds(ground);
-        sb.AppendLine("ground size=" + gb.size.ToString("F1"));
-        float ax = ARENA, az = ARENA;
-        Vector3 c = Vector3.zero;
-        float top = 0.02f;
 
         var old = GameObject.Find("ENV_Dungeon");
         if (old != null) Object.DestroyImmediate(old);
         var root = new GameObject("ENV_Dungeon");
-
-        // 1) 石砖大平面（用 dungeon_texture 平铺）
-        var plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        plane.name = "DungeonFloor";
-        plane.transform.SetParent(root.transform, false);
-        plane.transform.position = new Vector3(c.x, top, c.z);
-        plane.transform.localScale = new Vector3(ax / 10f, 1f, az / 10f);
-        plane.layer = 3;
+        float top = 0.03f;
         var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtDir + "/dungeon_texture.png");
-        var mat = new Material(Shader.Find("Standard"));
-        // 【P2.5-10c】dungeon_texture.png 是 KayKit 的调色板图集，不是可平铺地面贴图 -> 直接铺会成"彩条"，改纯色石砖
-        mat.mainTexture = null;
-        sb.AppendLine("floor: 纯色石砖 (不用 atlas)");
-        sb.AppendLine("atlas=" + (tex != null ? tex.name : "none"));
-        mat.color = new Color(0.62f, 0.62f, 0.66f);
-        plane.GetComponent<Renderer>().sharedMaterial = mat;
 
-        // 2) 稀疏道具（10x10 网格随机挑，跳过中心出生区）
-        string[] props = { "column", "barrel_large", "crates_stacked", "barrel_small_stack", "table_long" };
-        var rnd = new System.Random(20261006);
-        int madeP = 0;
-        for (float x = -ax * 0.5f + PROP_STEP * 0.5f; x < ax * 0.5f; x += PROP_STEP)
-            for (float z = -az * 0.5f + PROP_STEP * 0.5f; z < az * 0.5f; z += PROP_STEP)
-            {
-                if (Mathf.Abs(x) < 8f && Mathf.Abs(z) < 8f) continue;      // 中心留空
-                if (rnd.NextDouble() < 0.45) continue;                      // 稀疏
-                string pr = props[rnd.Next(props.Length)];
-                float jx = (float)(rnd.NextDouble() * 4 - 2), jz = (float)(rnd.NextDouble() * 4 - 2);
-                var g = Spawn(pr, root.transform, new Vector3(x + jx, top, z + jz), 1.5f, 0, sb, true, (float)(rnd.NextDouble() * 360));
-                if (g != null) madeP++;
-            }
-        sb.AppendLine("props=" + madeP);
-        foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+        // 0) 摊开场景里所有渲染物（找"旧地上的遮挡物"）
+        sb.AppendLine("---- 场景现有渲染物（排除 ENV_Dungeon）----");
+        var seen = new HashSet<GameObject>();
+        foreach (var r in Object.FindObjectsOfType<Renderer>(true))
         {
-            var m = r.sharedMaterial;
-            sb.AppendLine("  mat " + r.name + " shader=" + (m == null || m.shader == null ? "NULL" : m.shader.name) + " tex=" + (m != null && m.HasProperty("_MainTex") && m.GetTexture("_MainTex") != null ? m.GetTexture("_MainTex").name : "none") + " color=" + (m != null && m.HasProperty("_Color") ? m.color.ToString("F2") : "-"));
-            break;
+            if (r is ParticleSystemRenderer) continue;
+            var t = r.transform; bool mine = false;
+            while (t != null) { if (t.name == "ENV_Dungeon") { mine = true; break; } t = t.parent; }
+            if (mine) continue;
+            var rootGo = r.transform.root.gameObject;
+            if (!seen.Add(rootGo)) continue;
+            sb.AppendLine("   [" + rootGo.name + "] layer=" + rootGo.layer + " enabled=" + r.enabled + " bounds=" + r.bounds.ToString("F1"));
         }
 
-        // 3) 沿边界铺墙段（视觉；碰撞沿用场景原有 4 面隐形墙）
+        // 1) 地砖（4 单位一块，15x15）
+        int n = Mathf.RoundToInt(ARENA / TILE);
+        var tiles = new GameObject("Tiles");
+        tiles.transform.SetParent(root.transform, false);
+        int madeT = 0;
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++)
+            {
+                float x = -ARENA * 0.5f + TILE * (i + 0.5f);
+                float z = -ARENA * 0.5f + TILE * (j + 0.5f);
+                float jx = ((i * 37 + j * 91) % 7 - 3) * 0.02f, jz = ((i * 53 + j * 29) % 7 - 3) * 0.02f;
+                var t = Spawn("floor_tile_large", tiles.transform, new Vector3(x + jx, top, z + jz), TILE, 1, sb, true, ((i + j) % 4) * 90f);
+                if (t != null) madeT++;
+            }
+        sb.AppendLine("tiles=" + madeT + " (" + n + "x" + n + " @ " + TILE + ")");
+
+        // 2) 兜底大平面（防缝，深色）+ 碰撞层
+        var plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        plane.name = "FloorBase";
+        plane.transform.SetParent(root.transform, false);
+        plane.transform.position = new Vector3(0f, -0.02f, 0f);
+        plane.transform.localScale = new Vector3(ARENA / 10f + 0.6f, 1f, ARENA / 10f + 0.6f);
+        plane.layer = 3;
+        var fm = new Material(Shader.Find("Standard"));
+        fm.color = new Color(0.22f, 0.22f, 0.24f);
+        plane.GetComponent<Renderer>().sharedMaterial = fm;
+
+        // 3) 墙 + 每段加碰撞
         int madeW = 0;
         for (int s = 0; s < 4; s++)
         {
-            float len = (s < 2) ? ax : az;
-            int n = Mathf.RoundToInt(len / WALL_STEP);
-            for (int k = 0; k < n; k++)
+            int cnt = Mathf.RoundToInt(ARENA / WALL_STEP);
+            for (int k = 0; k < cnt; k++)
             {
-                float u = -len * 0.5f + (len / n) * (k + 0.5f);
+                float u = -ARENA * 0.5f + (ARENA / cnt) * (k + 0.5f);
                 Vector3 pos; float ry;
-                if (s == 0) { pos = new Vector3(u, top, az * 0.5f); ry = 180f; }
-                else if (s == 1) { pos = new Vector3(u, top, -az * 0.5f); ry = 0f; }
-                else if (s == 2) { pos = new Vector3(ax * 0.5f, top, u); ry = 90f; }
-                else { pos = new Vector3(-ax * 0.5f, top, u); ry = 270f; }
-                var w = Spawn("wall", root.transform, pos, 2.2f, 0, sb, true, ry);
-                if (w != null) madeW++;
+                if (s == 0) { pos = new Vector3(u, top, ARENA * 0.5f); ry = 180f; }
+                else if (s == 1) { pos = new Vector3(u, top, -ARENA * 0.5f); ry = 0f; }
+                else if (s == 2) { pos = new Vector3(ARENA * 0.5f, top, u); ry = 90f; }
+                else { pos = new Vector3(-ARENA * 0.5f, top, u); ry = 270f; }
+                var w = Spawn("wall", root.transform, pos, 2.4f, 0, sb, true, ry);
+                if (w == null) continue;
+                var b = UnionBounds(w);
+                var bc = w.AddComponent<BoxCollider>();
+                bc.center = w.transform.InverseTransformPoint(b.center);
+                Vector3 ls = w.transform.lossyScale;
+                bc.size = new Vector3(b.size.x / Mathf.Max(1e-4f, ls.x), b.size.y / Mathf.Max(1e-4f, ls.y), b.size.z / Mathf.Max(1e-4f, ls.z));
+                madeW++;
             }
         }
-        sb.AppendLine("walls=" + madeW);
+        sb.AppendLine("walls=" + madeW + " (with colliders)");
 
-        // 【P2.5-10c】道具/墙的 OBJ 材质没拿到图集 -> 统一挂上 dungeon_texture（OBJ 的 UV 已指向它）
+        // 4) 图集
         if (tex != null)
         {
-            int fixedM = 0;
+            int fx = 0;
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
             {
-                if (r.gameObject.name == "DungeonFloor") continue;
+                if (r.gameObject.name == "FloorBase") continue;
                 var m = r.sharedMaterial;
-                if (m == null || m.shader == null || m.shader.name.Contains("InternalError")) { m = new Material(Shader.Find("Standard")); }
+                if (m == null || m.shader == null || m.shader.name.Contains("InternalError")) m = new Material(Shader.Find("Standard"));
                 if (m.HasProperty("_MainTex")) { m.SetTexture("_MainTex", tex); if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white); }
-                r.sharedMaterial = m; fixedM++;
+                r.sharedMaterial = m; fx++;
             }
-            sb.AppendLine("prop materials fixed=" + fixedM);
+            sb.AppendLine("materials fixed=" + fx);
         }
 
-        // 隐藏旧地面外观（旧碰撞保留）
-        int hid = 0;
-        if (ground != null) foreach (var r in ground.GetComponentsInChildren<Renderer>(true)) { r.enabled = false; hid++; }
-        sb.AppendLine("oldGroundHidden=" + hid);
-
         UnityEditor.AI.NavMeshBuilder.BuildNavMesh();
-        sb.AppendLine("navmesh rebuilt");
-
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         sb.AppendLine("scene saved");
-        if (Camera.main != null) Shot(Camera.main, "env_dungeon_v2_wide.png", sb);
+        if (Camera.main != null) Shot(Camera.main, "env_v4_wide.png", sb);
         Debug.Log(sb.ToString());
-        File.WriteAllText(Path.Combine(OutDir, "envdungeon_v2_report.txt"), sb.ToString(), new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(OutDir, "env_v4_report.txt"), sb.ToString(), new UTF8Encoding(false));
         AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
-        Debug.Log("[P2.5-10b] DONE");
+        Debug.Log("[P2.5-10d] DONE");
     }
 
     static GameObject Spawn(string name, Transform parent, Vector3 pos, float target, int mode, StringBuilder sb, bool quiet, float rotY = 0f)
@@ -144,11 +140,10 @@ public static class P2_5_EnvDungeon
     static void SetLayer(GameObject go, int l) { go.layer = l; foreach (Transform t in go.transform) SetLayer(t.gameObject, l); }
     static Bounds UnionBounds(GameObject root)
     {
-        if (root == null) return new Bounds(Vector3.zero, Vector3.one * 100f);
         bool first = true; Bounds b = default;
         foreach (var r in root.GetComponentsInChildren<Renderer>(true))
         { if (r is ParticleSystemRenderer) continue; if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds); }
-        if (first) b = new Bounds(Vector3.zero, Vector3.one * 100f);
+        if (first) b = new Bounds(root.transform.position, Vector3.one);
         return b;
     }
     static void Shot(Camera c, string file, StringBuilder sb)
