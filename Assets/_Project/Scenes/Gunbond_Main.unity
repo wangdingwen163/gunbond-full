@@ -2569,7 +2569,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4ef87124571bbe74da779a76a87d4c5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  enemy: {fileID: 813093926416344493, guid: 46c5367e5318cae449f72917dfa8dd4d, type: 3}
+  enemy: {fileID: 5601353951931784060, guid: 0b785c452ffd3984abfc042ee9ffc072, type: 3}
   point: {fileID: 1079263339}
   spawnInterval: 2
 --- !u!4 &935483219
@@ -2599,7 +2599,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4ef87124571bbe74da779a76a87d4c5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  enemy: {fileID: 7148238798637670550, guid: cc32b2dabeaaf5547bfbb5e358541fbd, type: 3}
+  enemy: {fileID: 3071998973919708404, guid: 6015a1524119b884b89b817ea63478e1, type: 3}
   point: {fileID: 1183769966}
   spawnInterval: 5
 --- !u!114 &935483221
@@ -2614,7 +2614,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4ef87124571bbe74da779a76a87d4c5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  enemy: {fileID: 104722, guid: 2f8e5dcb17eda3542bf9cd4ef63425e3, type: 3}
+  enemy: {fileID: 8522810055912739903, guid: 95e658fc4c4f1e445bccc6bccf25bad3, type: 3}
   point: {fileID: 51012970}
   spawnInterval: 10
 --- !u!1 &963194225
