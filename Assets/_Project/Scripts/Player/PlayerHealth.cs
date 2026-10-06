@@ -243,7 +243,8 @@ public class PlayerHealth : MonoBehaviour
 
         DisablePlayerComponents();
 
-        GameOverManager.instance?.ShowGameOver();
+        // 【P2.5-④】延后面板，让 die 倒下动画先演完（原来同帧弹面板，玩家看不到倒下）
+        StartCoroutine(ShowGameOverDelayed(1.1f));
         MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;
         if (BuffChoiceUI.instance != null)
@@ -258,6 +259,12 @@ public class PlayerHealth : MonoBehaviour
     {
         if (playerMovement != null) playerMovement.enabled = false;
         GunManager.instance?.DisableAll();
+    }
+
+    IEnumerator ShowGameOverDelayed(float delay)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+        GameOverManager.instance?.ShowGameOver();
     }
 
     IEnumerator RestartAfterDelay(float delay)

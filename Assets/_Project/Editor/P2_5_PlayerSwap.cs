@@ -1,4 +1,4 @@
-// P2.5-④ 换玩家：Knight（KayKit CC0）—— 场景里的 Player.fbx 实例只换外观
+// P2.5-⑤ 玩家换 Ranger（KayKit CC0）+ 枪挂 handslot.r（3 种朝向出图对比）
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -13,114 +13,153 @@ public static class P2_5_PlayerSwap
     const string OutDir     = @"E:\openclaw\workspace\study-agent\.openclaw\tmp\gunbond\P2.5\shots";
     const string ArtRoot    = "Assets/_Project/Art/KayKit";
     const string CtrlFolder = "Assets/_Project/Art/KayKit/Controllers";
-    const string KnightFbx  = ArtRoot + "/Adventurers/Knight.fbx";
+    const string CharName   = "Ranger";
+    const string GunName    = "SpaceRanger_Rifle";
 
-    [MenuItem("Tools/GUNBOND/换玩家-Knight（P2.5-④）", false, 32)]
+    [MenuItem("Tools/GUNBOND/换玩家-Ranger+挂枪（P2.5-⑤）", false, 33)]
     public static void Run()
     {
         Directory.CreateDirectory(OutDir);
         var sb = new StringBuilder();
-        sb.AppendLine("================ P2.5-④ 换玩家：Knight ================");
-
+        sb.AppendLine("================ P2.5-⑤ 玩家 Ranger + 挂枪 ================");
         var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/Gunbond_Main.unity", OpenSceneMode.Single);
-        sb.AppendLine("打开场景: " + scene.path + "  根对象=" + scene.rootCount);
+        sb.AppendLine("场景: " + scene.path + " 根对象=" + scene.rootCount);
 
         var pm = Object.FindObjectOfType<PlayerMovement>();
-        if (pm == null) { Debug.LogError("[P2.5-④] 找不到 PlayerMovement"); return; }
+        if (pm == null) { Debug.LogError("[P2.5-⑤] 找不到 PlayerMovement"); return; }
         var player = pm.gameObject;
-        sb.AppendLine("玩家对象: " + player.name + "  pos=" + player.transform.position.ToString("F2"));
+        sb.AppendLine("玩家: " + player.name);
 
-        // 现有层级（只用来看，不删）
-        sb.AppendLine("--- 现有渲染器 ---");
-        foreach (var r in player.GetComponentsInChildren<Renderer>(true))
-            sb.AppendLine("   " + PathOf(r.transform) + "  [" + r.GetType().Name + "] enabled=" + r.enabled);
+        // 0) 清掉上一次的 Visual_*
+        var kill = new List<GameObject>();
+        foreach (Transform c in player.transform) if (c.name.StartsWith("Visual_")) kill.Add(c.gameObject);
+        foreach (var g in kill) { sb.AppendLine("  移除旧外观 " + g.name); Object.DestroyImmediate(g); }
 
-        // 旧外观：量尺寸（跳过带 gun 的节点），再禁用
+        // 1) 参考尺寸 = 原始 Player.fbx 身体（排除 Visual_* / gun）
         bool first = true; Bounds ob = default; int oldN = 0;
         foreach (var r in player.GetComponentsInChildren<Renderer>(true))
         {
             if (r is ParticleSystemRenderer) continue;
-            if (HasGun(r.transform)) { sb.AppendLine("   [保留] " + PathOf(r.transform)); continue; }
+            if (IsUnderVisualOrGun(r.transform)) continue;
             if (first) { ob = r.bounds; first = false; } else ob.Encapsulate(r.bounds);
             r.enabled = false; oldN++;
         }
-        sb.AppendLine("旧外观禁用 " + oldN + " 个渲染器   bounds size=" + ob.size.ToString("F2"));
+        sb.AppendLine("  原始身体渲染器 " + oldN + " 个，参考高 " + ob.size.y.ToString("F3"));
 
-        // 控制器
+        // 2) 控制器
         var ctrl = MakeCtrl(sb);
 
-        // 挂 Knight
-        var model = AssetDatabase.LoadAssetAtPath<GameObject>(KnightFbx);
-        if (model == null) { Debug.LogError("[P2.5-④] 找不到 " + KnightFbx); return; }
+        // 3) 挂 Ranger
+        string charPath = ArtRoot + "/Adventurers/" + CharName + ".fbx";
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>(charPath);
+        if (model == null) { Debug.LogError("[P2.5-⑤] 缺 " + charPath); return; }
         var vis = (GameObject)Object.Instantiate(model, player.transform);
-        vis.name = "Visual_Knight";
-        vis.transform.localPosition = Vector3.zero;
-        vis.transform.localRotation = Quaternion.identity;
-        vis.transform.localScale = Vector3.one;
-        FixTex(vis, "knight", ArtRoot + "/Adventurers", sb);
-
+        vis.name = "Visual_" + CharName;
+        vis.transform.localPosition = Vector3.zero; vis.transform.localRotation = Quaternion.identity; vis.transform.localScale = Vector3.one;
+        FixTex(vis, CharName.ToLowerInvariant(), ArtRoot + "/Adventurers", sb);
         Bounds vb = UnionBounds(vis);
         float scl = (vb.size.y > 1e-4f) ? (ob.size.y / vb.size.y) : 1f;
         vis.transform.localScale = Vector3.one * scl;
         Bounds vb2 = UnionBounds(vis);
         vis.transform.position += new Vector3(ob.center.x - vb2.center.x, ob.min.y - vb2.min.y, ob.center.z - vb2.center.z);
-        sb.AppendLine("Knight 原始高 " + vb.size.y.ToString("F3") + " -> 缩放 " + scl.ToString("F3"));
+        sb.AppendLine("  Ranger 原始高 " + vb.size.y.ToString("F3") + " -> 缩放 " + scl.ToString("F3"));
 
-        // Animator 落模型根；移除根上的旧 Animator
         var rootAn = player.GetComponent<Animator>();
-        if (rootAn != null) { Object.DestroyImmediate(rootAn); sb.AppendLine("移除玩家根上的旧 Animator（Player.fbx 自带）"); }
-        var an = vis.GetComponent<Animator>();
-        if (an == null) an = vis.AddComponent<Animator>();
-        an.runtimeAnimatorController = ctrl;
-        an.applyRootMotion = false;
-        sb.AppendLine("Animator 落在 " + vis.name);
+        if (rootAn != null) { Object.DestroyImmediate(rootAn); sb.AppendLine("  移除根上旧 Animator"); }
+        var an = vis.GetComponent<Animator>(); if (an == null) an = vis.AddComponent<Animator>();
+        an.runtimeAnimatorController = ctrl; an.applyRootMotion = false;
 
-        // 存场景（先存，再出图）
+        // 4) 挂枪到 handslot.r
+        var hand = FindBone(vis, "handslot.r");
+        sb.AppendLine("  handslot.r = " + (hand != null));
+        GameObject gun = null;
+        if (hand != null)
+        {
+            string gp = ArtRoot + "/Adventurers/" + GunName + ".fbx";
+            var gm = AssetDatabase.LoadAssetAtPath<GameObject>(gp);
+            if (gm == null) sb.AppendLine("  X 缺枪 " + gp);
+            else
+            {
+                gun = (GameObject)Object.Instantiate(gm, hand);
+                gun.name = "Gun_" + GunName;
+                gun.transform.localPosition = Vector3.zero;
+                gun.transform.localRotation = Quaternion.identity;
+                gun.transform.localScale = Vector3.one;
+                var gb = UnionBounds(gun);
+                float longest = Mathf.Max(gb.size.x, Mathf.Max(gb.size.y, gb.size.z));
+                float k = (longest > 1e-5f) ? (1.1f / longest) : 1f;
+                gun.transform.localScale = Vector3.one * k;
+                var gb2 = UnionBounds(gun);
+                sb.AppendLine("  枪原始最长边 " + longest.ToString("F4") + " -> 缩放 x" + k.ToString("F1") + " -> 世界尺寸 " + gb2.size.ToString("F3"));
+            }
+        }
+
+        // 5) 出图：3 种枪朝向（特写）
+        // 【客观选朝向】枪的长轴=Y，算它与角色前向的点积，取最大者 = 枪口朝前
+        if (gun != null)
+        {
+            float bestDot = -2f, bestZ = 0f;
+            float[] cands = { 0f, 90f, -90f, 180f };
+            foreach (var rz in cands)
+            {
+                gun.transform.localRotation = Quaternion.Euler(0f, 0f, rz);
+                float dot = Vector3.Dot(gun.transform.up, player.transform.forward);
+                sb.AppendLine("  rotZ=" + rz.ToString("F0") + "  枪管·前向 = " + dot.ToString("F3"));
+                if (dot > bestDot) { bestDot = dot; bestZ = rz; }
+            }
+            gun.transform.localRotation = Quaternion.Euler(0f, 0f, bestZ);
+            sb.AppendLine("  >>> 选定 rotZ=" + bestZ.ToString("F0") + "  (dot=" + bestDot.ToString("F3") + ")");
+        }
+        CaptureClose(player.transform.position, 1.5f, "ranger_final_back", sb);
+        CaptureSide(player.transform.position, 1.5f, "ranger_final_side", sb);
+
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         sb.AppendLine("场景已保存");
-
-        // 出图
-        CaptureClose(player.transform.position, 1.6f, "swap_player_close", sb);
-        if (Camera.main != null) Shot(Camera.main, "swap_player_wide.png", sb);
+        if (Camera.main != null) Shot(Camera.main, "ranger_wide.png", sb);
 
         Debug.Log(sb.ToString());
-        File.WriteAllText(Path.Combine(OutDir, "playerswap_report.txt"), sb.ToString(), new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(OutDir, "rangerswap_report.txt"), sb.ToString(), new UTF8Encoding(false));
         AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
-        Debug.Log("[P2.5-4] DONE");
+        Debug.Log("[P2.5-5] DONE");
     }
 
-    static string PathOf(Transform t)
+    static bool IsUnderVisualOrGun(Transform t)
     {
-        var s = t.name;
-        while (t.parent != null) { t = t.parent; s = t.name + "/" + s; }
-        return s;
-    }
-    static bool HasGun(Transform t)
-    {
-        while (t != null) { if (t.name.ToLowerInvariant().Contains("gun")) return true; t = t.parent; }
+        while (t != null)
+        {
+            string n = t.name.ToLowerInvariant();
+            if (n.StartsWith("visual_") || n.Contains("gun")) return true;
+            t = t.parent;
+        }
         return false;
+    }
+    static Transform FindBone(GameObject go, string name)
+    {
+        foreach (var t in go.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+        return null;
     }
     static void FixTex(GameObject inst, string key, string dir, StringBuilder sb)
     {
         Texture2D tex = null;
         if (Directory.Exists(dir))
             foreach (var f in Directory.GetFiles(dir, "*.png"))
-                if (Path2(f).Contains(key)) { tex = AssetDatabase.LoadAssetAtPath<Texture2D>(f.Replace('\\', '/')); break; }
-        if (tex == null) { sb.AppendLine("   ! 找不到 Knight 贴图"); return; }
+            {
+                string n = System.IO.Path.GetFileNameWithoutExtension(f).ToLowerInvariant();
+                if (n == key + "_texture" || n == key) { tex = AssetDatabase.LoadAssetAtPath<Texture2D>(f.Replace('\\','/')); break; }
+            }
+        if (tex == null) { sb.AppendLine("  ! 缺贴图 " + key); return; }
         foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
         {
             var m = r.sharedMaterial;
             if (m == null || m.shader == null || m.shader.name.Contains("InternalError")) { m = new Material(Shader.Find("Standard")); r.sharedMaterial = m; }
             if (m.HasProperty("_MainTex")) { m.SetTexture("_MainTex", tex); if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white); }
         }
-        sb.AppendLine("   贴图: " + tex.name);
+        sb.AppendLine("  贴图 " + tex.name);
     }
-    static string Path2(string f) { return System.IO.Path.GetFileNameWithoutExtension(f).ToLowerInvariant(); }
-
     static AnimatorController MakeCtrl(StringBuilder sb)
     {
-        string p = CtrlFolder + "/Knight_player.controller";
+        string p = CtrlFolder + "/" + CharName + "_player.controller";
         AssetDatabase.DeleteAsset(p);
         var ctrl = AnimatorController.CreateAnimatorControllerAtPath(p);
         ctrl.AddParameter("walk", AnimatorControllerParameterType.Bool);
@@ -134,7 +173,7 @@ public static class P2_5_PlayerSwap
         var t1 = idle.AddTransition(walk); t1.AddCondition(AnimatorConditionMode.If, 0f, "walk"); t1.hasExitTime = false; t1.duration = 0.12f;
         var t2 = walk.AddTransition(idle); t2.AddCondition(AnimatorConditionMode.IfNot, 0f, "walk"); t2.hasExitTime = false; t2.duration = 0.12f;
         var t3 = sm.AddAnyStateTransition(die); t3.AddCondition(AnimatorConditionMode.If, 0f, "die"); t3.hasExitTime = false; t3.duration = 0.1f; t3.canTransitionToSelf = false;
-        sb.AppendLine("控制器 " + p + "  idle=" + (idle.motion != null) + " walk=" + (walk.motion != null) + " die=" + (die.motion != null));
+        sb.AppendLine("  控制器 " + p + " idle=" + (idle.motion != null) + " walk=" + (walk.motion != null) + " die=" + (die.motion != null));
         return ctrl;
     }
     static AnimationClip Clip(string rig, string group, string name)
@@ -142,11 +181,9 @@ public static class P2_5_PlayerSwap
         string p = ArtRoot + "/Anim/Rig_" + rig + "_" + group + ".fbx";
         AnimationClip loose = null;
         foreach (var o in AssetDatabase.LoadAllAssetsAtPath(p))
-        {
-            var c = o as AnimationClip; if (c == null || c.name.StartsWith("__preview__")) continue;
-            if (c.name == name) return c;
-            if (loose == null && c.name.ToLowerInvariant().Contains(name.ToLowerInvariant())) loose = c;
-        }
+        { var c = o as AnimationClip; if (c == null || c.name.StartsWith("__preview__")) continue;
+          if (c.name == name) return c;
+          if (loose == null && c.name.ToLowerInvariant().Contains(name.ToLowerInvariant())) loose = c; }
         return loose;
     }
     static Bounds UnionBounds(GameObject root)
@@ -156,9 +193,21 @@ public static class P2_5_PlayerSwap
         { if (r is ParticleSystemRenderer) continue; if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds); }
         return b;
     }
+    static void CaptureSide(Vector3 focus, float ortho, string tag, StringBuilder sb)
+    {
+        var tmp = new GameObject("P2_5_SideCam");
+        var c = tmp.AddComponent<Camera>();
+        c.orthographic = true; c.orthographicSize = ortho;
+        c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0.50f, 0.50f, 0.55f);
+        float d = 6f;
+        c.transform.position = focus + new Vector3(d * 0.866f, d * 0.5f, 0f);
+        c.transform.rotation = Quaternion.Euler(30f, 90f, 0f);
+        Shot(c, tag + ".png", sb);
+        Object.DestroyImmediate(tmp);
+    }
     static void CaptureClose(Vector3 focus, float ortho, string tag, StringBuilder sb)
     {
-        var tmp = new GameObject("P2_5_CloseCam2");
+        var tmp = new GameObject("P2_5_CloseCam3");
         var c = tmp.AddComponent<Camera>();
         c.orthographic = true; c.orthographicSize = ortho;
         c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0.50f, 0.50f, 0.55f);
