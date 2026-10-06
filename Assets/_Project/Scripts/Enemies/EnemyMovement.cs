@@ -12,6 +12,8 @@ public class EnemyMovement : MonoBehaviour
     private float baseSpeed;
     private float cloneUnfrozenSpeed;
     private bool capturedCloneSpeed;
+    private float repathTimer;
+    private Vector3 lastDest;
 
     private void Awake()
     {
@@ -31,8 +33,25 @@ public class EnemyMovement : MonoBehaviour
 
         if (enemyHealth.isdead == false && !myph.ispd)
         {
+            nav.enabled = true;
             nav.speed = CurrentSpeed();
-            nav.SetDestination(player.transform.position);
+
+            // 【P2.5-⑪】目标点钳到最近可站立点：玩家走进 NavMesh 覆盖之外/空洞时，
+            // 敌人原本会集体 CALC_FAIL 冻结。先 SamplePosition 兜底。
+            Vector3 target = player.transform.position;
+            NavMeshHit hit;
+            if (NavMesh.SamplePosition(target, out hit, 4f, NavMesh.AllAreas))
+                target = hit.position;
+
+            // 【P2.5-⑪】节流：不再每帧 SetDestination
+            // （每帧重算 -> pathPending -> remainingDistance = Infinity，且每帧重算路径）
+            repathTimer -= Time.deltaTime;
+            if (repathTimer <= 0f || (target - lastDest).sqrMagnitude > 0.25f)
+            {
+                nav.SetDestination(target);
+                lastDest = target;
+                repathTimer = 0.15f;
+            }
         }
         else
             nav.enabled = false;
