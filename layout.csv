@@ -1,0 +1,114 @@
+# GUNBOND 场景布局  ——  只改数字，不要改列名/顺序
+#
+# name  = 道具名（可用清单在文件末尾）
+# x, z  = 道具在地面上的位置（米）。场地范围 -40..40；中心空场 |x|<14 且 |z|<14 请留空
+# rotY  = 绕 Y 轴旋转（0..360）。建议用 15 / 37 / 323 这类，别用 0/90/180/270
+# scale = 统一缩放（1.00 = 原大小；大件当骨架建议 0.6~1.5）
+# solid = 1 有碰撞（玩家要绕、敌人自动绕开） / 0 纯装饰（可穿过，只适合矮小件）
+# 高度 y 不用管：重建时工具会自动把每件贴到地砖面
+#
+# ---- 分隔线以下每行一个道具 ----
+name,x,z,rotY,scale,solid
+barrel_large,-30.40,-29.00,205,0.97,1
+barrel_large,-29.80,-17.20,27,0.90,1
+barrel_small,-30.40,24.90,88,1.44,1
+barrel_small,-25.40,31.20,175,1.44,1
+barrel_small,-19.40,25.30,359,1.44,1
+barrel_small,-14.20,-9.60,132,1.38,1
+barrel_small,11.60,17.20,36,1.38,1
+barrel_small,31.20,-26.40,240,1.44,1
+barrel_small_stack,-18.40,-19.60,352,1.03,1
+bed_floor,24.60,-27.40,96,1.75,1
+bed_floor,29.20,-22.40,12,1.75,1
+bottle_A_green,-30.60,-20.90,0,1.63,0
+bottle_A_green,-3.00,3.00,0,1.63,0
+bottle_B_brown,-19.30,-25.90,0,1.63,0
+bottle_C_green,-30.90,27.90,0,1.63,0
+box_small,-8.60,20.40,54,1.63,1
+box_stacked,-29.60,21.63,158,0.60,1
+box_stacked,-20.18,27.78,300,0.60,1
+box_stacked,-18.38,-16.42,290,0.60,1
+candle_melted,22.60,-29.59,0,1.50,0
+candle_triple,-25.87,-21.25,0,1.50,0
+candle_triple,-22.47,-25.35,0,1.50,0
+candle_triple,-6.27,-19.25,0,1.50,0
+candle_triple,-4.07,-0.05,0,1.50,0
+candle_triple,0.13,-4.25,0,1.50,0
+candle_triple,0.13,4.15,0,1.50,0
+candle_triple,4.33,-0.05,0,1.50,0
+candle_triple,25.33,-24.45,0,1.50,0
+chest,21.42,-21.56,204,1.81,1
+chest_gold,28.42,-29.43,318,1.50,1
+coin_stack_medium,-24.51,20.38,0,1.81,0
+coin_stack_medium,-2.91,-3.02,0,1.81,0
+coin_stack_medium,3.09,2.98,0,1.81,0
+coin_stack_small,-28.84,-18.38,0,1.75,0
+coin_stack_small,-27.34,24.62,0,1.81,0
+coin_stack_small,24.26,28.82,0,1.81,0
+column,20.60,24.60,0,1.06,1
+column,27.80,20.40,0,1.06,1
+crates_stacked,-31.02,-29.96,34,0.78,1
+crates_stacked,-28.52,27.54,22,0.78,1
+crates_stacked,-26.79,19.44,72,0.78,1
+crates_stacked,-23.56,23.21,128,0.78,1
+crates_stacked,-17.16,-30.98,118,0.78,1
+keg,-29.21,-22.59,140,0.75,1
+keg,-17.41,19.19,42,0.78,1
+pillar,25.40,25.60,18,1.15,1
+pillar_decorated,30.49,29.35,64,1.15,1
+plate_food_A,-25.34,-19.50,0,1.50,0
+plate_food_B,-20.70,-23.50,0,1.50,0
+plate_small,-27.90,-24.30,0,1.50,0
+plate_small,3.00,-3.00,0,1.56,0
+plate_stack,-21.19,24.20,0,1.63,0
+plate_stack,13.21,-18.60,0,1.56,0
+plate_stack,29.81,-20.60,0,1.63,0
+rubble_half,29.51,23.31,240,0.88,1
+rubble_large,21.60,30.20,128,0.65,1
+stool,-28.40,-21.40,77,1.70,1
+stool,-27.40,-17.60,12,1.70,1
+stool,-24.20,-17.80,150,1.70,1
+stool,-24.10,-18.30,206,1.70,1
+stool,-23.30,-27.10,132,1.70,1
+stool,-19.90,-22.70,318,1.70,1
+stool,16.80,-13.40,88,1.70,1
+stool,26.40,-19.80,150,1.70,1
+table_long,-26.50,-20.00,18,1.63,1
+table_long,-21.80,-24.60,104,1.63,1
+table_medium,-27.60,-25.80,42,1.50,1
+table_medium,-25.80,-15.60,72,1.50,1
+trunk_large_A,-30.20,-26.80,96,1.38,1
+trunk_large_B,-22.40,29.60,64,1.38,1
+trunk_large_C,-16.60,-26.20,268,1.38,1
+trunk_medium_A,19.80,-27.60,66,1.60,1
+trunk_medium_C,-18.90,22.40,210,1.50,1
+trunk_small_A,-12.40,14.20,204,1.60,1
+trunk_small_C,17.40,7.60,300,1.60,1
+
+# ================= 可用道具名（复制到上面） =================
+#  banner_blue banner_brown banner_green banner_patternA_blue banner_patternA_brown banner_patternA_green
+#  banner_patternA_red banner_patternA_white banner_patternA_yellow banner_patternB_blue banner_patternB_brown
+#  banner_patternB_green banner_patternB_red banner_patternB_white banner_patternB_yellow banner_patternC_blue
+#  banner_patternC_brown banner_patternC_green banner_patternC_red banner_patternC_white banner_patternC_yellow
+#  banner_red banner_shield_blue banner_shield_brown banner_shield_green banner_shield_red banner_shield_white
+#  banner_shield_yellow banner_thin_blue banner_thin_brown banner_thin_green banner_thin_red banner_thin_white
+#  banner_thin_yellow banner_triple_blue banner_triple_brown banner_triple_green banner_triple_red
+#  banner_triple_white banner_triple_yellow banner_white banner_yellow barrel_large barrel_large_decorated
+#  barrel_small barrel_small_stack barrier barrier_colum_half barrier_column barrier_corner barrier_half
+#  bed_decorated bed_floor bed_frame bottle_A_brown bottle_A_green bottle_A_labeled_brown bottle_A_labeled_green
+#  bottle_B_brown bottle_B_green bottle_C_brown bottle_C_green box_large box_small box_small_decorated box_stacked
+#  candle candle_lit candle_melted candle_thin candle_thin_lit candle_triple chair chest chest_gold chest_gold_lid
+#  chest_lid coin coin_stack_large coin_stack_medium coin_stack_small column crates_stacked floor_dirt_large
+#  floor_dirt_large_rocky floor_dirt_small_A floor_dirt_small_B floor_dirt_small_C floor_dirt_small_corner
+#  floor_dirt_small_D floor_dirt_small_weeds floor_tile_big_grate floor_tile_big_grate_open floor_tile_big_spikes
+#  floor_tile_extralarge_grates floor_tile_extralarge_grates_open floor_tile_grate floor_tile_grate_open
+#  floor_tile_large floor_tile_large_rocks floor_tile_small floor_tile_small_broken_A floor_tile_small_broken_B
+#  floor_tile_small_corner floor_tile_small_decorated floor_tile_small_weeds_A floor_tile_small_weeds_B
+#  floor_wood_large floor_wood_large_dark floor_wood_small floor_wood_small_dark keg keg_decorated key keyring
+#  keyring_hanging pillar pillar_decorated plate plate_food_A plate_food_B plate_small plate_stack rubble_half
+#  rubble_large shelf_large shelf_small shelf_small_candles shelves spikes stool sword_shield sword_shield_broken
+#  sword_shield_gold table_long table_long_broken table_long_decorated_A table_long_decorated_C
+#  table_long_tablecloth table_long_tablecloth_decorated_A table_medium table_medium_broken
+#  table_medium_decorated_A table_medium_tablecloth table_medium_tablecloth_decorated_B table_small
+#  table_small_decorated_A table_small_decorated_B torch torch_lit torch_mounted trunk_large_A trunk_large_B
+#  trunk_large_C trunk_medium_A trunk_medium_B trunk_medium_C trunk_small_A trunk_small_B trunk_small_C wall
