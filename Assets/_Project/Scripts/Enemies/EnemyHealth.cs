@@ -115,7 +115,10 @@ public class EnemyHealth : MonoBehaviour
         // 整个敌人身上的粒子都缩（受击 + 死亡）；
         // 注意这里**不用** ApplyExplosion —— 受击火花基础值本来就小，再压一半就看不见了
         FxScale.ApplyIn(gameObject, 1f);
+        // 【P2.5-②】换皮后 Animator 搬到了模型根（Visual_Kenney）上。
+        //   这里改成「先自己，再子级」，两种摆法都能取到；否则第 438 行 SetTrigger 会空引用。
         enemyani = GetComponent<Animator>();
+        if (enemyani == null) enemyani = GetComponentInChildren<Animator>(true);
         enecollider = GetComponent<CapsuleCollider>();
 
         // 新增：空值判断，避免缺少组件导致空引用报错
@@ -435,7 +438,7 @@ public class EnemyHealth : MonoBehaviour
         if (UnityEngine.Random.Range(0, 10) == 0)
             HeartPickup.Spawn(transform.position + Vector3.up * dropHeightOffset);
 
-        enemyani.SetTrigger("DEA");
+        if (enemyani != null) enemyani.SetTrigger("DEA");
         var colliders = GetComponentsInChildren<Collider>(true);
         for (int i = 0; i < colliders.Length; i++)
             colliders[i].enabled = false;

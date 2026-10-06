@@ -305,6 +305,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7692580983727701446}
+  - component: {fileID: 7814625590164027718}
   m_Layer: 0
   m_Name: Visual_Kenney
   m_TagString: Untagged
@@ -328,6 +329,27 @@ Transform:
   - {fileID: 8092901157924678907}
   m_Father: {fileID: 4737006598754446882}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &7814625590164027718
+Animator:
+  serializedVersion: 5
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3718262482292450842}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 075a7e6768703624da10ce0a7c2df508, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &5361767766016274506
 GameObject:
   m_ObjectHideFlags: 0
@@ -5383,7 +5405,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4737006598754446882}
-  - component: {fileID: 2240433585669209885}
   - component: {fileID: 8677461685906782716}
   - component: {fileID: 4597779681915951793}
   - component: {fileID: 2603092947443613855}
@@ -5419,27 +5440,6 @@ Transform:
   - {fileID: 7692580983727701446}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!95 &2240433585669209885
-Animator:
-  serializedVersion: 5
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7148238798637670550}
-  m_Enabled: 1
-  m_Avatar: {fileID: 9000000, guid: c236aa7ad6dcabe47abc7d2cf903ae71, type: 3}
-  m_Controller: {fileID: 9100000, guid: 7f2deb14f9422254fad4e8bf74101798, type: 2}
-  m_CullingMode: 1
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_StabilizeFeet: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 0
-  m_AllowConstantClipSamplingOptimization: 1
-  m_KeepAnimatorStateOnDisable: 0
-  m_WriteDefaultValuesOnDisable: 0
 --- !u!54 &8677461685906782716
 Rigidbody:
   m_ObjectHideFlags: 0

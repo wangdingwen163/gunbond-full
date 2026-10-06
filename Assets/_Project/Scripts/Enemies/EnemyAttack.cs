@@ -26,6 +26,7 @@ public class EnemyAttack : MonoBehaviour
             myheal = player.GetComponent<PlayerHealth>();
 
         eneanim = GetComponent<Animator>();
+        if (eneanim == null) eneanim = GetComponentInChildren<Animator>(true);  // 【P2.5-②】Animator 已搬到模型根
         selfHealth = GetComponent<EnemyHealth>();
 
         kind = BuffRuntime.DetectKind(gameObject);
