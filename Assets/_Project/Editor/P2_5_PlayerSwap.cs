@@ -90,19 +90,22 @@ public static class P2_5_PlayerSwap
                 gun.transform.localScale = Vector3.one;
                 var gb = UnionBounds(gun);
                 float longest = Mathf.Max(gb.size.x, Mathf.Max(gb.size.y, gb.size.z));
-                float k = (longest > 1e-5f) ? (1.1f / longest) : 1f;
+                float k = (longest > 1e-5f) ? (0.75f / longest) : 1f;   // 【P2.5-⑦】1.10 -> 0.75（用户反馈偏大）
                 gun.transform.localScale = Vector3.one * k;
-                var gb2 = UnionBounds(gun);
+                FixGunLook(gun, sb);
+        var gb2 = UnionBounds(gun);
                 sb.AppendLine("  枪原始最长边 " + longest.ToString("F4") + " -> 缩放 x" + k.ToString("F1") + " -> 世界尺寸 " + gb2.size.ToString("F3"));
             }
         }
 
         // 5) 出图：3 种枪朝向（特写）
+        var aimClip0 = Clip("Medium", "CombatRanged", "Ranged_2H_Aiming");
+        if (aimClip0 != null) { aimClip0.SampleAnimation(vis, aimClip0.length * 0.5f); sb.AppendLine("  先采样瞄准姿势，再在姿势里选枪朝向"); }
         // 【客观选朝向】枪的长轴=Y，算它与角色前向的点积，取最大者 = 枪口朝前
         if (gun != null)
         {
             float bestDot = -2f, bestZ = 0f;
-            float[] cands = { 0f, 90f, -90f, 180f };
+            float[] cands = { 0f, 45f, 90f, 135f, 180f, -45f, -90f, -135f };
             foreach (var rz in cands)
             {
                 gun.transform.localRotation = Quaternion.Euler(0f, 0f, rz);
@@ -113,6 +116,11 @@ public static class P2_5_PlayerSwap
             gun.transform.localRotation = Quaternion.Euler(0f, 0f, bestZ);
             sb.AppendLine("  >>> 选定 rotZ=" + bestZ.ToString("F0") + "  (dot=" + bestDot.ToString("F3") + ")");
         }
+        // 【P2.5-⑦】编辑器里 Animator 不求值 -> 手动采样瞄准姿势，才能验"双手端枪"
+        var aimClip = Clip("Medium", "CombatRanged", "Ranged_2H_Aiming");
+        sb.AppendLine("  aim clip = " + (aimClip == null ? "NULL" : aimClip.name + " len=" + aimClip.length.ToString("F2")));
+        if (aimClip != null) aimClip.SampleAnimation(vis, aimClip.length * 0.5f);
+        if (gun != null) sb.AppendLine("  枪最终世界尺寸 " + UnionBounds(gun).size.ToString("F3"));
         CaptureClose(player.transform.position, 1.5f, "ranger_final_back", sb);
         CaptureSide(player.transform.position, 1.5f, "ranger_final_side", sb);
 
@@ -189,6 +197,36 @@ public static class P2_5_PlayerSwap
           if (c.name == name) return c;
           if (loose == null && c.name.ToLowerInvariant().Contains(name.ToLowerInvariant())) loose = c; }
         return loose;
+    }
+    static void FixGunLook(GameObject gun, StringBuilder sb)
+    {
+        // 枪原本是白模（无贴图）。优先找枪自己的贴图，找不到就上深色枪金属材质。
+        Texture2D tex = null;
+        string dir = ArtRoot + "/Adventurers";
+        if (Directory.Exists(dir))
+            foreach (var f in Directory.GetFiles(dir, "*.png"))
+            {
+                string n = System.IO.Path.GetFileNameWithoutExtension(f).ToLowerInvariant();
+                if (n.Contains("space") || n.Contains("rifle") || n.Contains("gun") || n.Contains("weapon") || n.Contains("blaster"))
+                { tex = AssetDatabase.LoadAssetAtPath<Texture2D>(f.Replace('\\','/')); break; }
+            }
+        foreach (var r in gun.GetComponentsInChildren<Renderer>(true))
+        {
+            var m = new Material(Shader.Find("Standard"));
+            if (tex != null)
+            {
+                m.mainTexture = tex; m.color = Color.white;
+                sb.AppendLine("  枪贴图 " + tex.name);
+            }
+            else
+            {
+                m.color = new Color(0.16f, 0.17f, 0.19f);          // 枪金属深灰
+                m.SetFloat("_Metallic", 0.55f);
+                m.SetFloat("_Glossiness", 0.55f);
+                sb.AppendLine("  枪无贴图 -> 用深色枪金属材质");
+            }
+            r.sharedMaterial = m;
+        }
     }
     static void SetLoop(string path, System.Func<string, bool> want, StringBuilder sb)
     {
