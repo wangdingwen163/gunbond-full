@@ -14,6 +14,9 @@ public class EnemySpawner : MonoBehaviour
     [Tooltip("要生成的敌人预制体")]
     public GameObject enemy;
 
+    [Tooltip("【P2.5-⑨】外观变体（可选）。非空时每次出生在 enemy + variants 里随机挑一个；数值完全不变（同一 EnemyKind）")]
+    public GameObject[] variants;
+
     [Tooltip("出生位置的参考物体")]
     public GameObject point;
 
@@ -40,7 +43,14 @@ public class EnemySpawner : MonoBehaviour
     private void Spawn()
     {
         elapsed = 0f;
-        var go = Instantiate(enemy, point.transform.position, point.transform.rotation);
+        // 【P2.5-⑨】外观随机：enemy 是基准，variants 是纯外观变体（同 kind、同数值）
+        GameObject pick = enemy;
+        if (variants != null && variants.Length > 0)
+        {
+            int idx = Random.Range(0, variants.Length + 1);
+            if (idx > 0) pick = variants[idx - 1];
+        }
+        var go = Instantiate(pick, point.transform.position, point.transform.rotation);
         // ❌ 【已暂时停用 2026-10-02】程序化生成的敌人外观观感不达标，
         //    改用「合法的专业资产包」后再开。代码保留，随时改回来：
         // ArtSwap.ApplyEnemy(go);
