@@ -32,7 +32,13 @@ public static class P2_5_OcclusionProbe
             var rn = rail.transform.Find("Railing");
             if (rn != null)
                 foreach (var r in rn.GetComponentsInChildren<Renderer>(true))
-                { if (r.enabled && !(r is ParticleSystemRenderer)) occluders.Add(r); }
+                {
+                    if (!r.enabled || r is ParticleSystemRenderer) continue;
+                    // 【P2.5-15b】地面铺饰（顶面 <= 0.45m）在数学上遮不住玩家：
+                    //   玩家最近 0.5m 处被遮高度 = 顶面 - 0.5*tan(34.3°) = 顶面 - 0.34 <= 0.11 < 脚部采样 0.15
+                    if (r.bounds.max.y <= 0.45f) continue;
+                    occluders.Add(r);
+                }
         }
         sb.AppendLine("occluders (Railing subtree) = " + occluders.Count);
 

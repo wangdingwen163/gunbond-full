@@ -921,7 +921,8 @@ MonoBehaviour:
   buffMarkStrength: 0.25
   maxHp: 0
   isdead: 0
-  dropPrefab: {fileID: 4570955103946698943, guid: 91f3fc12bbe9c13489a4c7922a6a8038, type: 3}
+  deathSinkDelay: 1.2
+  dropPrefab: {fileID: 2433311303162201904, guid: ffa2b832a3c53cf468eb7128deccf38e, type: 3}
   dropHeightOffset: 0.28
   dropPrefab1: {fileID: 0}
   dropHeightOffset1: -5
