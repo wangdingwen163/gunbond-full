@@ -9,6 +9,7 @@ public class PlayerMovement : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         anim = GetComponent<Animator>();
+        if (anim == null) anim = GetComponentInChildren<Animator>(true);  // 【P2.5-④】Animator 已搬到模型根
     }
     private void FixedUpdate()
     {
@@ -48,6 +49,6 @@ public class PlayerMovement : MonoBehaviour
             isw = true;
             
         }
-        anim.SetBool("walk", isw);
+        if (anim != null) anim.SetBool("walk", isw);
     }
 }

@@ -30,6 +30,7 @@ public class PlayerHealth : MonoBehaviour
     {
         playaudio = GetComponent<AudioSource>();
         animator = GetComponent<Animator>();
+        if (animator == null) animator = GetComponentInChildren<Animator>(true);  // 【P2.5-④】Animator 已搬到模型根
         playerMovement = GetComponent<PlayerMovement>();
 
         fullMax = starthealth;
@@ -238,7 +239,7 @@ public class PlayerHealth : MonoBehaviour
 
         playaudio.clip = playeraudioClip;
         playaudio.Play();
-        animator.SetTrigger("die");
+        if (animator != null) animator.SetTrigger("die");
 
         DisablePlayerComponents();
 
