@@ -121,6 +121,28 @@ public static class P2_5_PlayerSwap
         sb.AppendLine("  aim clip = " + (aimClip == null ? "NULL" : aimClip.name + " len=" + aimClip.length.ToString("F2")));
         if (aimClip != null) aimClip.SampleAnimation(vis, aimClip.length * 0.5f);
         if (gun != null) sb.AppendLine("  枪最终世界尺寸 " + UnionBounds(gun).size.ToString("F3"));
+        // 【P2.5-⑧】客观对齐：枪的轴心不在握把 -> 让枪轴对准「右手->左手」连线，并把枪身居中到两手之间
+        var handL = FindBone(vis, "handslot.l");
+        if (gun != null && handL != null)
+        {
+            Vector3 pR = hand.position, pL = handL.position;
+            Vector3 dir = pL - pR;
+            sb.AppendLine("  两手间距 " + dir.magnitude.ToString("F3"));
+            if (dir.sqrMagnitude > 1e-6f)
+            {
+                dir.Normalize();
+                gun.transform.rotation = Quaternion.FromToRotation(gun.transform.up, dir) * gun.transform.rotation;
+                Bounds gb3 = UnionBounds(gun);
+                float ext = Mathf.Max(gb3.size.x, Mathf.Max(gb3.size.y, gb3.size.z));
+                float k2 = (ext > 1e-5f) ? (0.75f / ext) : 1f;
+                gun.transform.localScale = gun.transform.localScale * k2;
+                Bounds gb4 = UnionBounds(gun);
+                Vector3 mid = (pR + pL) * 0.5f;
+                gun.transform.position += (mid - gb4.center);
+                Bounds gb5 = UnionBounds(gun);
+                sb.AppendLine("  对齐后 枪尺寸 " + gb5.size.ToString("F3") + "  中心与两手中点距离 " + (gb5.center - mid).magnitude.ToString("F4"));
+            }
+        }
         CaptureClose(player.transform.position, 1.5f, "ranger_final_back", sb);
         CaptureSide(player.transform.position, 1.5f, "ranger_final_side", sb);
 
