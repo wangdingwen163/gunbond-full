@@ -13,7 +13,7 @@ public static class P2_5_PlayerSwap
     const string OutDir     = @"E:\openclaw\workspace\study-agent\.openclaw\tmp\gunbond\P2.5\shots";
     const string ArtRoot    = "Assets/_Project/Art/KayKit";
     const string CtrlFolder = "Assets/_Project/Art/KayKit/Controllers";
-    const string CharName   = "Ranger";
+    const string CharName   = "Engineer";
     const string GunName    = "SpaceRanger_Rifle";
 
     [MenuItem("Tools/GUNBOND/换玩家-Ranger+挂枪（P2.5-⑤）", false, 33)]
@@ -47,6 +47,9 @@ public static class P2_5_PlayerSwap
         sb.AppendLine("  原始身体渲染器 " + oldN + " 个，参考高 " + ob.size.y.ToString("F3"));
 
         // 2) 控制器
+        SetLoop(ArtRoot + "/Anim/Rig_Medium_CombatRanged.fbx", n => n.Contains("Aiming") || n.Contains("Shooting") || n.Contains("Idle"), sb);
+        SetLoop(ArtRoot + "/Anim/Rig_Medium_MovementAdvanced.fbx", n => n.Contains("HoldingRifle") || n.Contains("HoldingBow"), sb);
+        AssetDatabase.Refresh();
         var ctrl = MakeCtrl(sb);
 
         // 3) 挂 Ranger
@@ -166,8 +169,9 @@ public static class P2_5_PlayerSwap
         ctrl.AddParameter("die", AnimatorControllerParameterType.Trigger);
         var sm = ctrl.layers[0].stateMachine;
         var idle = sm.AddState("Idle"); var walk = sm.AddState("Walk"); var die = sm.AddState("Die");
-        idle.motion = Clip("Medium", "General", "Idle_A");
-        walk.motion = Clip("Medium", "MovementBasic", "Walking_A");
+        // 【P2.5-⑥】改成双手持枪姿势（原来 Idle_A/Walking_A 是空手，枪就"拎着"）
+        idle.motion = Clip("Medium", "CombatRanged", "Ranged_2H_Aiming");
+        walk.motion = Clip("Medium", "MovementAdvanced", "Running_HoldingRifle");
         die.motion  = Clip("Medium", "General", "Death_A");
         sm.defaultState = idle;
         var t1 = idle.AddTransition(walk); t1.AddCondition(AnimatorConditionMode.If, 0f, "walk"); t1.hasExitTime = false; t1.duration = 0.12f;
@@ -185,6 +189,19 @@ public static class P2_5_PlayerSwap
           if (c.name == name) return c;
           if (loose == null && c.name.ToLowerInvariant().Contains(name.ToLowerInvariant())) loose = c; }
         return loose;
+    }
+    static void SetLoop(string path, System.Func<string, bool> want, StringBuilder sb)
+    {
+        var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+        if (mi == null) { sb.AppendLine("  ! 无 importer: " + path); return; }
+        var arr = mi.clipAnimations;
+        if (arr == null || arr.Length == 0) arr = mi.defaultClipAnimations;
+        if (arr == null || arr.Length == 0) { sb.AppendLine("  ! 无 clip: " + path); return; }
+        bool changed = false;
+        for (int i = 0; i < arr.Length; i++)
+        { bool w = want(arr[i].name); if (arr[i].loopTime != w) { arr[i].loopTime = w; changed = true; } }
+        if (changed) { mi.clipAnimations = arr; mi.SaveAndReimport(); sb.AppendLine("  loop 已设: " + System.IO.Path.GetFileName(path)); }
+        else sb.AppendLine("  loop 无需改: " + System.IO.Path.GetFileName(path));
     }
     static Bounds UnionBounds(GameObject root)
     {
