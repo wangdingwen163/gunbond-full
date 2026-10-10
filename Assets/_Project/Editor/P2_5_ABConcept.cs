@@ -8,7 +8,7 @@ public static class P2_5_ABConcept
     const string ScenePath = "Assets/_Project/Scenes/Gunbond_Main.unity";
     const string Art = "Assets/_Project/Art/KayKit/Dungeon";
     const string OutDir = @"E:\openclaw\workspace\study-agent\.openclaw\tmp\gunbond\P2.5\shots";
-    const float WALL_H = 1.6f;          // 用户拍板：墙高 1.6m
+    const float WALL_H = 1.2f;          // 用户拍板：四面都 1.2m
     const float SOUTH_LIMIT = -38.6f;   // PlayerMovement 的硬限位
 
     static readonly List<GameObject> Temp = new List<GameObject>();
@@ -35,7 +35,7 @@ public static class P2_5_ABConcept
         playerHome = player.transform.position;
         offset = camHome - playerHome;                 // CameraFollow 的固定偏移 = 相机 - 玩家
 
-        sb.AppendLine("== P2.5-48 A+B 方案 ==");
+        sb.AppendLine("== P2.5-49 A+B 方案（墙 1.2m 四面 + 虚空） ==");
         sb.AppendLine("墙高 = " + WALL_H.ToString("F2") + "m   南墙不外移   外面 = 深色虚空");
         sb.AppendLine();
         sb.AppendLine("主相机 pos=" + camHome.ToString("F2") + " euler=" + camRotEuler.ToString("F1")
@@ -80,13 +80,13 @@ public static class P2_5_ABConcept
         HideAll(lawn);                              // B：撤草坪
         if (fbR != null) fbR.sharedMaterial = NewDark();   // B：深色虚空
         Sb_Fog(true, new Color(0.030f, 0.035f, 0.046f), 30f, 85f);
-        SetAll("01_AB墙1.6_虚空");
-        sb.AppendLine("[01 A+B] 立 1.6m 石墙（" + Mathf.RoundToInt(ringR * 2f / 2.7f) + " 段/面）· 撤 LawnDeco " + lawn.Count
+        SetAll("01_AB墙1.2_虚空");
+        sb.AppendLine("[01 A+B] 立 1.2m 石墙（" + Mathf.RoundToInt(ringR * 2f / 2.7f) + " 段/面）· 撤 LawnDeco " + lawn.Count
             + " 件 · FloorBase→深色 · 雾 30→85m");
         Revert();
 
         Directory.CreateDirectory(OutDir);
-        File.WriteAllText(Path.Combine(OutDir, "ab_concept.txt"), sb.ToString(), new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(OutDir, "ab12_concept.txt"), sb.ToString(), new UTF8Encoding(false));
         Debug.Log("[AB]\n" + sb.ToString());
         // ★ 绝不 SaveScene
     }
