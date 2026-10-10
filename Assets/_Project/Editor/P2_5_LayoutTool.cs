@@ -28,8 +28,10 @@ public static class P2_5_LayoutTool
             var s = lines[i].Trim().TrimStart('\uFEFF');
             if (s.Length == 0 || s.StartsWith("#")) continue;
             var low = s.ToLowerInvariant();
-            if (low.StartsWith("name,")) continue;
+            if (low.StartsWith("name,") || low.StartsWith("编号,") || low.StartsWith("idx,")) continue;
             var parts = SplitCsv(s);
+            // 兼容「编号,name,x,z,rotY,scale,solid」：首列若是纯数字（编号），丢掉
+            if (parts.Count >= 7) { int _ix; if (int.TryParse(parts[0].Trim(), out _ix)) parts.RemoveAt(0); }
             if (parts.Count < 6) { sb.AppendLine("  第" + (i + 1) + "行 列数不足, 跳过"); continue; }
             rows.Add(parts.ToArray());
         }
@@ -74,6 +76,14 @@ public static class P2_5_LayoutTool
             var b2 = Union(inst);
             if (b2.max.y > maxH) { maxH = b2.max.y; maxN = nm; }
             if (Mathf.Abs(x) > 39f || Mathf.Abs(z) > 39f) warn.Add("  越界 " + nm + " (" + x.ToString("F1") + "," + z.ToString("F1") + ")");
+            // 【P2.5-39】贴墙校验：实体件外缘离墙（-39.5）小于 3m 会把玩家夹在墙边（出界事件根因）
+            if (sol != 0)
+            {
+                float half = Mathf.Max(b2.extents.x, b2.extents.z);
+                float reach = Mathf.Max(Mathf.Abs(x) + half, Mathf.Abs(z) + half);
+                if (reach > 36.5f)
+                    warn.Add("  贴墙·会把玩家夹在墙边 " + nm + " 外缘到 " + reach.ToString("F1") + "m（要求 <= 36.5）");
+            }
             if (sol != 0 && Mathf.Abs(x) < 14f && Mathf.Abs(z) < 14f) warn.Add("  实体件侵入中央空场 " + nm);
             foreach (var s in SPAWNS)
                 if (Vector2.Distance(new Vector2(x, z), s) < 6f) warn.Add("  压刷怪点 " + nm + " (" + x.ToString("F1") + "," + z.ToString("F1") + ")");
@@ -108,6 +118,7 @@ public static class P2_5_LayoutTool
                 "{0},{1:F2},{2:F2},{3:F0},{4:F2},{5}", c.name, c.position.x, c.position.z, c.eulerAngles.y, c.localScale.x, solid ? 1 : 0));
         }
         rows.Sort();
+        for (int i = 0; i < rows.Count; i++) rows[i] = (i + 1) + "," + rows[i];
 
         var sb = new StringBuilder();
         AppendHeader(sb);
@@ -133,15 +144,20 @@ public static class P2_5_LayoutTool
     {
         sb.AppendLine("# GUNBOND 场景布局  ——  只改数字，不要改列名/顺序");
         sb.AppendLine("#");
+        sb.AppendLine("# 编号  = 点名图上的编号（工具自动生成，别手改；只改 x / z / rotY / scale / solid）");
         sb.AppendLine("# name  = 道具名（可用清单在文件末尾）");
         sb.AppendLine("# x, z  = 道具在地面上的位置（米）。场地 -40..40；中心空场 |x|<14 且 |z|<14 请留空");
+        sb.AppendLine("#");
+        sb.AppendLine("# ★ 出怪点（实体件必须离它们 6m 以上，否则敌人一出场就被卡住）:");
+        for (int si = 0; si < SPAWNS.Length; si++)
+            sb.AppendLine("#    出怪点" + (si + 1) + " = (" + SPAWNS[si].x.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + ", " + SPAWNS[si].y.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + ")   禁区 = 半径 6m");
         sb.AppendLine("# rotY  = 绕 Y 轴旋转（0..360）。建议用 15 / 37 / 323 这类，别用 0/90/180/270");
         sb.AppendLine("# scale = 统一缩放（1.00 = 原大小）");
         sb.AppendLine("# solid = 1 有碰撞（玩家要绕、敌人自动绕开） / 0 纯装饰（可穿过，只适合矮小件）");
         sb.AppendLine("# 高度 y 不用管：重建时工具会自动把每件贴到地砖面");
         sb.AppendLine("#");
         sb.AppendLine("# ---- 分隔线以下每行一个道具 ----");
-        sb.AppendLine("name,x,z,rotY,scale,solid");
+        sb.AppendLine("编号,name,x,z,rotY,scale,solid");
     }
 
     static List<string> SplitCsv(string s)

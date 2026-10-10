@@ -23,6 +23,9 @@ public class EnemySpawner : MonoBehaviour
     [Tooltip("基础出生间隔（秒）；实际间隔 = 本值 / spawnMul")]
     public float spawnInterval = 2f;
 
+    [Tooltip("【P2.5-42】登场方式（不在场景里直接蹦出来）：None 直接出现 / Burst 破土 / Drop 跳落 / Mist 雾现")]
+    public EntranceStyle entrance = EntranceStyle.None;
+
     private float elapsed = 0f;
     private EnemyKind kind;
 
@@ -55,5 +58,13 @@ public class EnemySpawner : MonoBehaviour
         //    改用「合法的专业资产包」后再开。代码保留，随时改回来：
         // ArtSwap.ApplyEnemy(go);
         if (go == null) return;
+
+        // 【P2.5-42】登场：破土 / 跳落 / 雾现（登场期间不可被打、不会乱走）
+        if (entrance != EntranceStyle.None)
+        {
+            var en = go.GetComponent<EnemyEntrance>();
+            if (en == null) en = go.AddComponent<EnemyEntrance>();
+            en.Begin(entrance);
+        }
     }
 }

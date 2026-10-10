@@ -1,0 +1,71 @@
+# GUNBOND 场景布局  ——  只改数字，不要改列名/顺序
+#
+# 编号  = 点名图上的编号（按道具名固定，挪位置也不变；你只改 x / z / rotY / scale / solid）
+# name  = 道具名（可用清单在文件末尾）
+# x, z  = 道具在地面上的位置（米）。场地 -40..40；中心空场 |x|<14 且 |z|<14 请留空
+# rotY  = 绕 Y 轴旋转（0..360）。建议用 15 / 37 / 323 这类，别用 0/90/180/270
+# scale = 统一缩放（1.00 = 原大小；大件当骨架建议 0.6~1.5）
+# solid = 1 有碰撞（玩家要绕、敌人自动绕开） / 0 纯装饰（可穿过，只适合矮小件）
+# 高度 y 不用管：重建时工具会自动把每件贴到地砖面
+#
+# ★ 出怪点（实体件必须离它们 6m 以上，否则敌人一出场就被卡住）:
+#    出怪点1 = (-20.5, 12.5)   禁区 = 半径 6m
+#    出怪点2 = (22.5, 15.0)    禁区 = 半径 6m
+#    出怪点3 = (0.0, 32.0)     禁区 = 半径 6m
+# 场地边界 = -40..40（实体件建议 |coord| <= 37，别贴到矮栏）
+#
+#
+# ★ 实体件外缘必须离墙(±39.5) >= 3m —— 否则玩家会被夹在「道具+墙」之间（历史出界事件根因）
+#   工具会自动校验，违规件写进 layout_build_report.txt
+# ★ 已删除编号（不再使用，别拿旧图对照）: 2 11 13 21 23
+#   当前有效编号: 1 3 4 5 6 7 8 9 10 12 14 15 16 17 18 19 20 22 24 25
+# ---- 分隔线以下每行一个道具 ----
+编号,name,x,z,rotY,scale,solid
+1,barrel_large,-33.50,-6.00,60,1.50,1
+3,barrel_small_stack,-5.27,26.59,29,3,1
+4,bed_floor,-3,22.19,25,1.75,1
+5,box_small,-15.67,-17.81,52,4.89,1
+6,box_stacked,-30.50,26.00,258,1.30,1
+7,chest,33,-26.51,169,3.62,1
+8,chest_gold,11.27,24.79,318,3,1
+9,column,25.31,8.37,37,2.16,1
+10,crates_stacked,12.8,14.38,69,0.78,1
+12,pillar,-8.02,29.00,28,2.30,1
+14,rubble_half,30.10,29.00,307,1.00,1
+15,rubble_large,7.05,14.5,99,1,1
+16,stool,30.10,5.00,109,8.5,1
+17,table_long,29.21,-0.96,10,1.63,1
+18,table_medium,-22.89,-1.05,14,3,1
+19,trunk_large_A,-13.19,16.15,95,2.76,1
+20,trunk_large_B,-28.16,3.68,93,3,1
+22,trunk_medium_A,3.00,-33.50,40,2.00,1
+24,trunk_small_A,18.79,-19.39,230,8,1
+25,trunk_small_C,-7.92,-30.18,263,8,1
+
+# ================= 可用道具名（复制到上面） =================
+#  banner_blue banner_brown banner_green banner_patternA_blue banner_patternA_brown banner_patternA_green
+#  banner_patternA_red banner_patternA_white banner_patternA_yellow banner_patternB_blue banner_patternB_brown
+#  banner_patternB_green banner_patternB_red banner_patternB_white banner_patternB_yellow banner_patternC_blue
+#  banner_patternC_brown banner_patternC_green banner_patternC_red banner_patternC_white banner_patternC_yellow
+#  banner_red banner_shield_blue banner_shield_brown banner_shield_green banner_shield_red banner_shield_white
+#  banner_shield_yellow banner_thin_blue banner_thin_brown banner_thin_green banner_thin_red banner_thin_white
+#  banner_thin_yellow banner_triple_blue banner_triple_brown banner_triple_green banner_triple_red
+#  banner_triple_white banner_triple_yellow banner_white banner_yellow barrel_large barrel_large_decorated
+#  barrel_small barrel_small_stack barrier barrier_colum_half barrier_column barrier_corner barrier_half
+#  bed_decorated bed_floor bed_frame bottle_A_brown bottle_A_green bottle_A_labeled_brown bottle_A_labeled_green
+#  bottle_B_brown bottle_B_green bottle_C_brown bottle_C_green box_large box_small box_small_decorated box_stacked
+#  candle candle_lit candle_melted candle_thin candle_thin_lit candle_triple chair chest chest_gold chest_gold_lid
+#  chest_lid coin coin_stack_large coin_stack_medium coin_stack_small column crates_stacked floor_dirt_large
+#  floor_dirt_large_rocky floor_dirt_small_A floor_dirt_small_B floor_dirt_small_C floor_dirt_small_corner
+#  floor_dirt_small_D floor_dirt_small_weeds floor_tile_big_grate floor_tile_big_grate_open floor_tile_big_spikes
+#  floor_tile_extralarge_grates floor_tile_extralarge_grates_open floor_tile_grate floor_tile_grate_open
+#  floor_tile_large floor_tile_large_rocks floor_tile_small floor_tile_small_broken_A floor_tile_small_broken_B
+#  floor_tile_small_corner floor_tile_small_decorated floor_tile_small_weeds_A floor_tile_small_weeds_B
+#  floor_wood_large floor_wood_large_dark floor_wood_small floor_wood_small_dark keg keg_decorated key keyring
+#  keyring_hanging pillar pillar_decorated plate plate_food_A plate_food_B plate_small plate_stack rubble_half
+#  rubble_large shelf_large shelf_small shelf_small_candles shelves spikes stool sword_shield sword_shield_broken
+#  sword_shield_gold table_long table_long_broken table_long_decorated_A table_long_decorated_C
+#  table_long_tablecloth table_long_tablecloth_decorated_A table_medium table_medium_broken
+#  table_medium_decorated_A table_medium_tablecloth table_medium_tablecloth_decorated_B table_small
+#  table_small_decorated_A table_small_decorated_B torch torch_lit torch_mounted trunk_large_A trunk_large_B
+#  trunk_large_C trunk_medium_A trunk_medium_B trunk_medium_C trunk_small_A trunk_small_B trunk_small_C wall
