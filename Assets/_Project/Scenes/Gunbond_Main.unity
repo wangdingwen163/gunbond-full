@@ -1318,11 +1318,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 0.8628714, y: 0.5, z: 0.780236}
+  m_Extents: {x: 0.7500001, y: 0.5, z: 0.65000004}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: -0.000000059604645, y: 0.5, z: -0.0000010728836}
+  m_Center: {x: 0.00000017881393, y: 0.5, z: -0.0000005364418}
   m_TimeToStationary: 0.5
 --- !u!65 &57786084
 BoxCollider:
@@ -1343,8 +1343,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.7257428, y: 1, z: 1.560472}
-  m_Center: {x: -0.000000059604645, y: 0.5, z: -0.0000010728836}
+  m_Size: {x: 1.5000002, y: 1, z: 1.3000001}
+  m_Center: {x: 0.00000017881393, y: 0.5, z: -0.0000005364418}
 --- !u!1 &59071541
 GameObject:
   m_ObjectHideFlags: 0
@@ -3146,11 +3146,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 0.68644154, y: 0.7, z: 0.6864416}
+  m_Extents: {x: 0.34999996, y: 0.6999999, z: 0.34999996}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0, y: 0.7, z: 0}
+  m_Center: {x: -0.0000004172325, y: 0.6999999, z: -0.000000029802322}
   m_TimeToStationary: 0.5
 --- !u!65 &122414101
 BoxCollider:
@@ -3171,8 +3171,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.3728831, y: 1.4, z: 1.3728832}
-  m_Center: {x: 0, y: 0.7, z: 0}
+  m_Size: {x: 0.6999999, y: 1.3999999, z: 0.6999999}
+  m_Center: {x: -0.0000004172325, y: 0.6999999, z: -0.000000029802322}
 --- !u!1 &123209056
 GameObject:
   m_ObjectHideFlags: 0
@@ -4410,11 +4410,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 3.4417205, y: 1.75, z: 3.422358}
+  m_Extents: {x: 1.9998269, y: 1.75, z: 1.5}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: -1.9998279, y: 1.75, z: -0.01630497}
+  m_Center: {x: -1.9998264, y: 1.75, z: -0.01630485}
   m_TimeToStationary: 0.5
 --- !u!65 &186380675
 BoxCollider:
@@ -4435,8 +4435,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 6.883441, y: 3.5, z: 6.844716}
-  m_Center: {x: -1.9998279, y: 1.75, z: -0.01630497}
+  m_Size: {x: 3.9996538, y: 3.5, z: 3}
+  m_Center: {x: -1.9998264, y: 1.75, z: -0.01630485}
 --- !u!1 &186429860
 GameObject:
   m_ObjectHideFlags: 0
@@ -7279,11 +7279,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.6794229, y: 1, z: 1.6794229}
+  m_Extents: {x: 0.8999999, y: 1, z: 0.9}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: -0.00000035762787, y: 1.000001, z: -0.00000047683716}
+  m_Center: {x: 0.0000006556511, y: 1.000001, z: -0.00000071525574}
   m_TimeToStationary: 0.5
 --- !u!65 &281459010
 BoxCollider:
@@ -7304,8 +7304,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3.3588457, y: 2, z: 3.3588457}
-  m_Center: {x: -0.00000035762787, y: 1.000001, z: -0.00000047683716}
+  m_Size: {x: 1.7999998, y: 2, z: 1.8}
+  m_Center: {x: 0.0000006556511, y: 1.000001, z: -0.00000071525574}
 --- !u!1 &282019189
 GameObject:
   m_ObjectHideFlags: 0
@@ -9263,11 +9263,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.6840401, y: 0.5, z: 2.34202}
+  m_Extents: {x: 0.9999999, y: 0.49999997, z: 1.9999998}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0, y: 0.5, z: 0}
+  m_Center: {x: 0.0000011920929, y: 0.49999997, z: -0.00000011920929}
   m_TimeToStationary: 0.5
 --- !u!65 &342066264
 BoxCollider:
@@ -9288,8 +9288,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3.3680801, y: 1, z: 4.68404}
-  m_Center: {x: 0, y: 0.5, z: 0}
+  m_Size: {x: 1.9999998, y: 0.99999994, z: 3.9999995}
+  m_Center: {x: 0.0000011920929, y: 0.49999997, z: -0.00000011920929}
 --- !u!1 &342270300
 GameObject:
   m_ObjectHideFlags: 0
@@ -15852,11 +15852,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.349094, y: 0.8850691, z: 1.2845037}
+  m_Extents: {x: 0.92507, y: 0.885069, z: 0.5}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0.0000011920929, y: 0.88507, z: 0}
+  m_Center: {x: 0.000000834465, y: 0.88506997, z: -0.000000059604645}
   m_TimeToStationary: 0.5
 --- !u!65 &568104218
 BoxCollider:
@@ -15877,8 +15877,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.698188, y: 1.7701381, z: 2.5690074}
-  m_Center: {x: 0.0000011920929, y: 0.88507, z: 0}
+  m_Size: {x: 1.85014, y: 1.770138, z: 1}
+  m_Center: {x: 0.000000834465, y: 0.88506997, z: -0.000000059604645}
 --- !u!1 &569268325
 GameObject:
   m_ObjectHideFlags: 0
@@ -16281,11 +16281,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.8990672, y: 0.28131598, z: 2.0745337}
+  m_Extents: {x: 0.75, y: 0.28131598, z: 1.4999999}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: -0.00000023841858, y: 0.28131598, z: 0.00000047683716}
+  m_Center: {x: 0.00000035762787, y: 0.28131598, z: 0.000000834465}
   m_TimeToStationary: 0.5
 --- !u!65 &587175476
 BoxCollider:
@@ -16306,8 +16306,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3.7981343, y: 0.56263196, z: 4.1490674}
-  m_Center: {x: -0.00000023841858, y: 0.28131598, z: 0.00000047683716}
+  m_Size: {x: 1.5, y: 0.56263196, z: 2.9999998}
+  m_Center: {x: 0.00000035762787, y: 0.28131598, z: 0.000000834465}
 --- !u!1 &590533877
 GameObject:
   m_ObjectHideFlags: 0
@@ -17724,11 +17724,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 2.4768312, y: 1.6544524, z: 2.524136}
+  m_Extents: {x: 1.7376378, y: 1.6544524, z: 1.8173738}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0.0127635, y: 1.6544524, z: 0.043894053}
+  m_Center: {x: 0.012762308, y: 1.6544524, z: 0.043893695}
   m_TimeToStationary: 0.5
 --- !u!65 &655083893
 BoxCollider:
@@ -17749,8 +17749,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 4.9536624, y: 3.308905, z: 5.048272}
-  m_Center: {x: 0.0127635, y: 1.6544524, z: 0.043894053}
+  m_Size: {x: 3.4752755, y: 3.308905, z: 3.6347475}
+  m_Center: {x: 0.012762308, y: 1.6544524, z: 0.043893695}
 --- !u!1 &656562811
 GameObject:
   m_ObjectHideFlags: 0
@@ -20897,11 +20897,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.0333432, y: 0.3, z: 0.9225871}
+  m_Extents: {x: 0.8000001, y: 0.30000004, z: 0.62290156}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: -0.00000023841858, y: 0.3, z: 0.022901714}
+  m_Center: {x: -0.00000011920929, y: 0.30000004, z: 0.022901297}
   m_TimeToStationary: 0.5
 --- !u!65 &782696550
 BoxCollider:
@@ -20922,8 +20922,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.0666864, y: 0.6, z: 1.8451742}
-  m_Center: {x: -0.00000023841858, y: 0.3, z: 0.022901714}
+  m_Size: {x: 1.6000001, y: 0.6000001, z: 1.2458031}
+  m_Center: {x: -0.00000011920929, y: 0.30000004, z: 0.022901297}
 --- !u!1 &783690442
 GameObject:
   m_ObjectHideFlags: 0
@@ -29943,11 +29943,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.7971636, y: 1.0711482, z: 1.8236692}
+  m_Extents: {x: 1.0445921, y: 1.071148, z: 1.1247008}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0.045411944, y: 1.0711442, z: -0.03254807}
+  m_Center: {x: 0.045412242, y: 1.071144, z: -0.032548547}
   m_TimeToStationary: 0.5
 --- !u!65 &1143546515
 BoxCollider:
@@ -29968,8 +29968,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3.5943272, y: 2.1422963, z: 3.6473384}
-  m_Center: {x: 0.045411944, y: 1.0711442, z: -0.03254807}
+  m_Size: {x: 2.0891843, y: 2.142296, z: 2.2494016}
+  m_Center: {x: 0.045412242, y: 1.071144, z: -0.032548547}
 --- !u!1 &1144969938
 GameObject:
   m_ObjectHideFlags: 0
@@ -30378,11 +30378,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 5.656191, y: 1.748044, z: 5.6561913}
+  m_Extents: {x: 4.064637, y: 1.748044, z: 1.5915544}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0.004220009, y: 1.748044, z: 0.005900383}
+  m_Center: {x: 0.0042204857, y: 1.748044, z: 0.0059018135}
   m_TimeToStationary: 0.5
 --- !u!65 &1153698334
 BoxCollider:
@@ -30403,8 +30403,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 11.312382, y: 3.496088, z: 11.312383}
-  m_Center: {x: 0.004220009, y: 1.748044, z: 0.005900383}
+  m_Size: {x: 8.129274, y: 3.496088, z: 3.1831088}
+  m_Center: {x: 0.0042204857, y: 1.748044, z: 0.0059018135}
 --- !u!1 &1156439392
 GameObject:
   m_ObjectHideFlags: 0
@@ -31950,11 +31950,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 0.9073974, y: 0.3632345, z: 0.9068049}
+  m_Extents: {x: 0.47651905, y: 0.3632345, z: 0.43752557}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: -0.00000029802322, y: 0.3632345, z: -0.00000023841858}
+  m_Center: {x: -0.00000044703484, y: 0.3632345, z: -0.0000006854534}
   m_TimeToStationary: 0.5
 --- !u!65 &1213183201
 BoxCollider:
@@ -31975,8 +31975,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.8147948, y: 0.726469, z: 1.8136098}
-  m_Center: {x: -0.00000029802322, y: 0.3632345, z: -0.00000023841858}
+  m_Size: {x: 0.9530381, y: 0.726469, z: 0.87505114}
+  m_Center: {x: -0.00000044703484, y: 0.3632345, z: -0.0000006854534}
 --- !u!1 &1217043624
 GameObject:
   m_ObjectHideFlags: 0
@@ -43446,11 +43446,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.4194891, y: 0.52033603, z: 1.418519}
+  m_Extents: {x: 0.8, y: 0.520336, z: 0.62290156}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0.00000023841858, y: 0.52033603, z: 0.022901535}
+  m_Center: {x: -0.00000011920929, y: 0.520336, z: 0.022901416}
   m_TimeToStationary: 0.5
 --- !u!65 &1640713703
 BoxCollider:
@@ -43471,8 +43471,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.8389783, y: 1.0406721, z: 2.837038}
-  m_Center: {x: 0.00000023841858, y: 0.52033603, z: 0.022901535}
+  m_Size: {x: 1.6, y: 1.040672, z: 1.2458031}
+  m_Center: {x: -0.00000011920929, y: 0.520336, z: 0.022901416}
 --- !u!1 &1645387388
 GameObject:
   m_ObjectHideFlags: 0
@@ -46241,11 +46241,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 0.9851481, y: 0.5, z: 0.9851481}
+  m_Extents: {x: 0.5, y: 0.5, z: 0.5}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0, y: 0.5, z: 0}
+  m_Center: {x: -0.00000023841858, y: 0.5, z: 0.00000044703484}
   m_TimeToStationary: 0.5
 --- !u!65 &1735777329
 BoxCollider:
@@ -46266,8 +46266,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.9702961, y: 1, z: 1.9702961}
-  m_Center: {x: 0, y: 0.5, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: -0.00000023841858, y: 0.5, z: 0.00000044703484}
 --- !u!1 &1736344372
 GameObject:
   m_ObjectHideFlags: 0
@@ -56824,11 +56824,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.4694718, y: 0.5, z: 1.4694717}
+  m_Extents: {x: 1, y: 0.5, z: 1}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: -0.00000011920929, y: 0.5, z: -0.00000011920929}
+  m_Center: {x: 0.00000011920929, y: 0.5, z: -0.00000011920929}
   m_TimeToStationary: 0.5
 --- !u!65 &1917851818
 BoxCollider:
@@ -56849,8 +56849,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.9389436, y: 1, z: 2.9389434}
-  m_Center: {x: -0.00000011920929, y: 0.5, z: -0.00000011920929}
+  m_Size: {x: 2, y: 1, z: 2}
+  m_Center: {x: 0.00000011920929, y: 0.5, z: -0.00000011920929}
 --- !u!1 &1920587944
 GameObject:
   m_ObjectHideFlags: 0
@@ -58852,11 +58852,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 0.6249317, y: 0.242156, z: 0.6242329}
+  m_Extents: {x: 0.3376795, y: 0.242156, z: 0.2916835}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: -0.00000029802322, y: 0.242156, z: -0.00000035762787}
+  m_Center: {x: -0.00000071525574, y: 0.242156, z: -0.0000005662441}
   m_TimeToStationary: 0.5
 --- !u!65 &1989335116
 BoxCollider:
@@ -58877,8 +58877,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.2498634, y: 0.484312, z: 1.2484658}
-  m_Center: {x: -0.00000029802322, y: 0.242156, z: -0.00000035762787}
+  m_Size: {x: 0.675359, y: 0.484312, z: 0.583367}
+  m_Center: {x: -0.00000071525574, y: 0.242156, z: -0.0000005662441}
 --- !u!1 &1995830501
 GameObject:
   m_ObjectHideFlags: 0

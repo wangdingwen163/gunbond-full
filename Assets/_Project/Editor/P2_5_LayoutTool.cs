@@ -173,22 +173,37 @@ public static class P2_5_LayoutTool
         return res;
     }
 
-    static void AddSolid(GameObject w)
+    // 【P2.5-46】求「根局部空间」的**贴合**包围盒。
+    // ★ 旧写法用 r.bounds（世界 AABB）的 8 个角点再 InverseTransformPoint 回局部 ——
+    //   那是「世界 AABB 的 AABB」，旋转被算了两次 ⇒ 碰撞盒膨胀 (1 + sin 2·rotY) 倍，
+    //   45° 时整整 2 倍边长 / 4 倍面积（实测 rubble_large 16.0x16.0 vs 可见 8.0x8.0）。
+    //   正确做法：用渲染器自己的 localBounds，经「子→根」矩阵变换（把根的旋转/缩放抵消掉）。
+    public static Bounds LocalBounds(GameObject w)
     {
         Bounds lb = default(Bounds); bool first = true;
+        var toRoot = w.transform.worldToLocalMatrix;
         foreach (var r in w.GetComponentsInChildren<Renderer>(true))
         {
-            if (r is ParticleSystemRenderer) continue;
-            var b = r.bounds; var cc = b.center; var e = b.extents;
+            if (r == null || r is ParticleSystemRenderer) continue;
+            Bounds mb = r.localBounds;
+            var m = toRoot * r.transform.localToWorldMatrix;
+            var cc = mb.center; var e = mb.extents;
             for (int sx = -1; sx <= 1; sx += 2)
                 for (int sy = -1; sy <= 1; sy += 2)
                     for (int sz = -1; sz <= 1; sz += 2)
                     {
-                        Vector3 q = w.transform.InverseTransformPoint(cc + new Vector3(e.x * sx, e.y * sy, e.z * sz));
+                        Vector3 q = m.MultiplyPoint3x4(cc + new Vector3(e.x * sx, e.y * sy, e.z * sz));
                         if (first) { lb = new Bounds(q, Vector3.zero); first = false; } else lb.Encapsulate(q);
                     }
         }
-        if (first) return;
+        if (first) lb = new Bounds(Vector3.zero, Vector3.one);
+        lb.size = Vector3.Max(lb.size, new Vector3(0.02f, 0.02f, 0.02f));
+        return lb;
+    }
+
+    static void AddSolid(GameObject w)
+    {
+        var lb = LocalBounds(w);
         var bc = w.AddComponent<BoxCollider>(); bc.center = lb.center; bc.size = lb.size;
         var ob = w.AddComponent<NavMeshObstacle>();
         ob.shape = NavMeshObstacleShape.Box; ob.center = lb.center; ob.size = lb.size; ob.carving = true;
