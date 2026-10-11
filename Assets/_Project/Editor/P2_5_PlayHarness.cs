@@ -21,6 +21,7 @@ public static class P2_5_PlayHarness
     const string K_WPI="h_wpi", K_MAXF="h_mf", K_SEED="h_sd", K_TAG="h_tag", K_NOTES="h_notes";
     const string K_HOLD="h_hold", K_WPSPD="h_wspd";
     const string K_FIRE="h_fire", K_TGF="h_tgf";
+    const string K_PLAY="h_play";   // GB_H_PLAY=1 -> 强行进入 Playing（验 BGM 切战斗曲）
 
     static readonly Dictionary<int, float> stuckAcc = new Dictionary<int, float>();
     static readonly Dictionary<int, float> firstSeen = new Dictionary<int, float>();
@@ -82,6 +83,8 @@ public static class P2_5_PlayHarness
         SessionState.SetString(K_TAG, Env("GB_H_TAG", "run"));
         SessionState.SetInt(K_FIRE, EnvI("GB_H_FIRE", 0));   // 【P2.5-69c】GB_H_FIRE=1 -> 真的走 WeaponRuntime.Shoot（验弹道/枪口/火花）
         SessionState.SetFloat(K_TGF, -999f);
+        SessionState.SetInt(K_PLAY, EnvI("GB_H_PLAY", 0));
+        SessionState.SetInt("h_pg", 0);
         SessionState.SetString(K_NOTES, string.Join("\n", notes.ToArray()));
 
         SessionState.SetInt(K_ARM, 1); SessionState.SetInt(K_FR, 0);
@@ -117,6 +120,13 @@ public static class P2_5_PlayHarness
         {
             if (botOn == 1 && pl != null) Bot(pl, shotIv, wpIv);
             if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
+            // 【S5-4】验 BGM 切换：把 GameState 推到 Playing（Derive() 条件是 selectedGun>=0）
+            if (SessionState.GetInt(K_PLAY, 0) == 1 && Time.time > 2f && SessionState.GetInt("h_pg", 0) == 0)
+            {
+                SessionState.SetInt("h_pg", 1);
+                var um = UpgradeManager.instance;
+                if (um != null) { try { um.selectedGun = 2; } catch { } }
+            }
 
             var all = EnemyHealth.All;
             int alive = 0; float minD = SessionState.GetFloat(K_MIN, 999f), maxC = SessionState.GetFloat(K_MAXC, 0f);

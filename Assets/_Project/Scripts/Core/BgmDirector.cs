@@ -1,0 +1,120 @@
+using UnityEngine;
+
+/// <summary>
+/// 【S5-4】BGM 调度：**菜单/结算** 与 **战斗** 两首循环曲交叉淡入淡出切换。
+///
+/// 曲目为自制程序化合成（`Assets/Resources/GUNBOND/BGM_{Menu,Battle}.wav`，零授权义务）。
+/// 状态来源：<see cref="GameManager.State"/>（Menu/Boot/GameOver → 菜单曲；Playing → 战斗曲；Paused 保持不变）。
+/// 音量：统一由 <see cref="AudioManager.MusicVolume"/>（设置面板的「音乐」滑杆）驱动，乘上自身的淡入淡出系数。
+///
+/// 复用场景里已有的 `music` 音源（没有才自建，且自建的名字也叫 music，方便 AudioManager 绑定）。
+/// </summary>
+public class BgmDirector : MonoBehaviour
+{
+    public static BgmDirector instance;
+
+    const string MenuPath = "GUNBOND/BGM_Menu";
+    const string BattlePath = "GUNBOND/BGM_Battle";
+    const float FadeOutSec = 0.45f;
+    const float FadeInSec = 0.9f;
+
+    AudioClip menuClip, battleClip;
+    AudioSource src;
+    bool inited;
+    bool usingBattle;
+    bool wantBattle;
+    float fade;
+    int phase;          // 0 稳态 / 1 淡出 / 2 淡入
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void DomainReset() { instance = null; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot() { Ensure(); }
+
+    public static void Ensure()
+    {
+        if (instance != null) return;
+        var go = new GameObject("BgmDirector");
+        DontDestroyOnLoad(go);
+        instance = go.AddComponent<BgmDirector>();
+    }
+
+    void Awake()
+    {
+        if (instance != null && instance != this) { Destroy(gameObject); return; }
+        instance = this;
+        menuClip = Resources.Load<AudioClip>(MenuPath);
+        battleClip = Resources.Load<AudioClip>(BattlePath);
+        Debug.Log("[BgmDirector] menu=" + (menuClip != null ? menuClip.name : "null")
+                  + " battle=" + (battleClip != null ? battleClip.name : "null"));
+    }
+
+    /// <summary>优先复用 AudioManager 绑定的 music 音源；没有就用场景里 loop 的 music；再没有才自建</summary>
+    AudioSource Resolve()
+    {
+        if (src != null) return src;
+
+        AudioSource m = AudioManager.Music;
+        if (m != null) { src = m; return src; }
+
+        AudioSource[] all = FindObjectsOfType<AudioSource>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            AudioSource a = all[i];
+            if (a != null && a.loop && a.gameObject.name.ToLowerInvariant().Contains("music"))
+            { src = a; return src; }
+        }
+
+        var go = new GameObject("music");
+        go.transform.SetParent(transform, false);
+        src = go.AddComponent<AudioSource>();
+        src.playOnAwake = false; src.loop = true; src.spatialBlend = 0f; src.volume = 0f;
+        return src;
+    }
+
+    void Update()
+    {
+        AudioSource s = Resolve();
+        if (s == null) return;
+
+        if (!inited)
+        {
+            inited = true;
+            s.loop = true;
+            if (s.isPlaying && s.clip != menuClip) s.Stop();
+            if (menuClip != null) { s.clip = menuClip; s.volume = 0f; s.Play(); }
+            usingBattle = false; wantBattle = false; fade = 0f; phase = 2;
+            Debug.Log("[BgmDirector] 起始曲目 = " + (menuClip != null ? menuClip.name : "null"));
+        }
+        if (s.clip == null) return;
+
+        GameState st = GameManager.State;
+        if (st == GameState.Playing) wantBattle = true;
+        else if (st == GameState.Menu || st == GameState.Boot || st == GameState.GameOver) wantBattle = false;
+        // Paused：保持当前曲目，不切
+
+        float dt = Time.unscaledDeltaTime;
+        if (phase == 0 && wantBattle != usingBattle) phase = 1;
+
+        if (phase == 1)
+        {
+            fade -= dt / FadeOutSec;
+            if (fade <= 0f)
+            {
+                fade = 0f; phase = 2;
+                usingBattle = wantBattle;
+                AudioClip c = usingBattle ? battleClip : menuClip;
+                if (c != null) { s.clip = c; s.Play(); }
+                Debug.Log("[BgmDirector] 切到 " + (usingBattle ? "战斗" : "菜单") + " 曲目");
+            }
+        }
+        else if (phase == 2)
+        {
+            fade += dt / FadeInSec;
+            if (fade >= 1f) { fade = 1f; phase = 0; }
+        }
+
+        s.volume = AudioManager.MusicVolume * fade;
+    }
+}
