@@ -75,16 +75,38 @@ public static class P2_5_AudioWire
         bool created = false;
         if (lib == null) { lib = ScriptableObject.CreateInstance<SoundLibrary>(); AssetDatabase.CreateAsset(lib, AssetPath); created = true; }
 
+        // 【S5-5c】保留上一次「音量平衡 pass」写入的 volume / clipGains（按事件名 + clip 名匹配）
+        var oldVol = new Dictionary<string, float>();
+        var oldGain = new Dictionary<string, float>();
+        if (lib != null && lib.entries != null)
+            foreach (var oe in lib.entries)
+            {
+                if (oe == null || string.IsNullOrEmpty(oe.id)) continue;
+                oldVol[oe.id] = oe.volume;
+                if (oe.clips == null || oe.clipGains == null) continue;
+                for (int i = 0; i < oe.clips.Length && i < oe.clipGains.Length; i++)
+                    if (oe.clips[i] != null && oe.clipGains[i] > 0f) oldGain[oe.clips[i].name] = oe.clipGains[i];
+            }
+
         var keep = new List<SoundLibrary.Entry>();
         foreach (var kv in groups)
         {
             var list = kv.Value; list.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
             var e = new SoundLibrary.Entry { id = kv.Key, clips = list.ToArray(), volume = 1f, loop = false };
-            if (kv.Key == "SFX_Fire_FT") { e.loop = true; e.volume = 0.8f; }
-            if (kv.Key == "SFX_Explosion") e.volume = 0.9f;
-            if (kv.Key == "SFX_UI_Click") e.volume = 0.6f;
-            if (kv.Key.StartsWith("SFX_Elem_")) e.volume = 0.85f;
-            if (kv.Key.StartsWith("SFX_Entrance_")) e.volume = 0.8f;
+            var gg = new float[list.Count];
+            for (int i = 0; i < list.Count; i++) { float g0; gg[i] = oldGain.TryGetValue(list[i].name, out g0) ? g0 : 1f; }
+            e.clipGains = gg;
+            float ov; if (oldVol.TryGetValue(kv.Key, out ov)) e.volume = ov;
+            if (kv.Key == "SFX_Fire_FT") e.loop = true;     // loop 每次都设
+            bool isNew = !oldVol.ContainsKey(kv.Key);       // 音量只在「新事件」给默认值，否则会盖掉 S5-5c 的平衡
+            if (isNew)
+            {
+                if (kv.Key == "SFX_Fire_FT") e.volume = 0.8f;
+                if (kv.Key == "SFX_Explosion") e.volume = 0.9f;
+                if (kv.Key == "SFX_UI_Click") e.volume = 0.6f;
+                if (kv.Key.StartsWith("SFX_Elem_")) e.volume = 0.85f;
+                if (kv.Key.StartsWith("SFX_Entrance_")) e.volume = 0.8f;
+            }
             keep.Add(e);
         }
         lib.entries = keep;

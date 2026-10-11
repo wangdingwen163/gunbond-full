@@ -14,6 +14,10 @@ using UnityEngine;
 /// 生成/刷新走菜单 `Tools ▸ GUNBOND ▸ 音效-生成 SoundLibrary`（见 Editor/P2_5_AudioWire.cs）。
 ///
 /// 回退原则：**库里没有就不出声、由调用点回退到自己原来的 clip** —— 保证「换素材进行中」不会变哑巴。
+///
+/// 【S5-5c 音量平衡】<see cref="Entry.clipGains"/> 是**每个 clip 一个线性增益**（1 = 不调），
+/// 由 Editor/P2_5_AudioBalance.cs 按「50ms 短时 RMS 峰值 → 类别目标 dBFS」实测算出。
+/// 为什么不用 entry.volume：一条事件下多个变体响度不同，只在事件级调平不了。
 /// </summary>
 [CreateAssetMenu(fileName = "SoundLibrary", menuName = "GUNBOND/Sound Library", order = 3)]
 public class SoundLibrary : ScriptableObject
@@ -24,6 +28,8 @@ public class SoundLibrary : ScriptableObject
         public string id;
         public AudioClip[] clips = new AudioClip[0];
         [Range(0f, 1f)] public float volume = 1f;
+        [Tooltip("每个 clip 的线性增益（1 = 不调）。由 P2_5_AudioBalance 实测写回；长度短于 clips 时缺省 1")]
+        public float[] clipGains = new float[0];
         [Tooltip("循环音（如火焰喷射）：由调用点自行控制起停，本库只负责给 clip")]
         public bool loop;
     }
@@ -74,18 +80,29 @@ public class SoundLibrary : ScriptableObject
         return false;
     }
 
+    /// <summary>取一个 clip（多文件时随机挑一个当变体）+ 它自己的线性增益；没有则返回 null</summary>
+    public static AudioClip ClipWithGain(string id, out float gain)
+    {
+        gain = 1f;
+        Entry e = Find(id);
+        if (e == null || e.clips == null || e.clips.Length == 0) return null;
+        int n = e.clips.Length;
+        for (int t = 0; t < n; t++)
+        {
+            int k = UnityEngine.Random.Range(0, n);
+            if (e.clips[k] == null) continue;
+            if (e.clipGains != null && k < e.clipGains.Length && e.clipGains[k] > 0f)
+                gain = e.clipGains[k];
+            return e.clips[k];
+        }
+        return null;
+    }
+
     /// <summary>取一个 clip（多文件时随机挑一个当变体）；没有则返回 null</summary>
     public static AudioClip Clip(string id)
     {
-        Entry e = Find(id);
-        if (e == null || e.clips == null || e.clips.Length == 0) return null;
-        if (e.clips.Length == 1) return e.clips[0];
-        for (int i = 0; i < e.clips.Length; i++)
-        {
-            int k = UnityEngine.Random.Range(0, e.clips.Length);
-            if (e.clips[k] != null) return e.clips[k];
-        }
-        return null;
+        float g;
+        return ClipWithGain(id, out g);
     }
 
     public static float VolumeOf(string id)
@@ -97,18 +114,20 @@ public class SoundLibrary : ScriptableObject
     /// <summary>2D 播放（UI / 玩家自身）。返回 false = 库里没有，调用点自己回退</summary>
     public static bool Play(string id, float volMul = 1f)
     {
-        AudioClip c = Clip(id);
+        float g;
+        AudioClip c = ClipWithGain(id, out g);
         if (c == null) return false;
-        AudioManager.PlayOneShot(c, VolumeOf(id) * Mathf.Clamp01(volMul));
+        AudioManager.PlayOneShot(c, VolumeOf(id) * g * Mathf.Clamp01(volMul));
         return true;
     }
 
     /// <summary>3D 定位播放（爆炸 / 敌人 / 登场）。返回 false = 库里没有</summary>
     public static bool PlayAt(string id, Vector3 pos, float volMul = 1f)
     {
-        AudioClip c = Clip(id);
+        float g;
+        AudioClip c = ClipWithGain(id, out g);
         if (c == null) return false;
-        AudioManager.PlayOneShotAt(c, pos, VolumeOf(id) * Mathf.Clamp01(volMul));
+        AudioManager.PlayOneShotAt(c, pos, VolumeOf(id) * g * Mathf.Clamp01(volMul));
         return true;
     }
 }

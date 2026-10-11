@@ -19,6 +19,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 8b52fed467957e647b05ddbd4fc409fb, type: 3}
     - {fileID: 8300000, guid: 3d3986097fdc4a64f83c46851c171c72, type: 3}
     volume: 1
+    clipGains:
+    - 0.32386503
+    - 0.31703806
+    - 0.31676906
     loop: 0
   - id: SFX_Death_Small
     clips:
@@ -26,6 +30,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: c0dd7bceb73f92f418d58fef843ede19, type: 3}
     - {fileID: 8300000, guid: 494ff403f2907c847bf1e4f5221bbd6c, type: 3}
     volume: 1
+    clipGains:
+    - 0.4690445
+    - 0.46024626
+    - 0.46844995
     loop: 0
   - id: SFX_Enemy_Hurt_Big
     clips:
@@ -33,6 +41,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: f15bdfe71e8a10a4d8d3e491a552f198, type: 3}
     - {fileID: 8300000, guid: d66a92f200d1ab847b1cd7a812aeb933, type: 3}
     volume: 1
+    clipGains:
+    - 0.2067167
+    - 0.1987372
+    - 0.20030439
     loop: 0
   - id: SFX_Enemy_Hurt_Fast
     clips:
@@ -40,6 +52,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 47e8ecb09b9e8d3499eae2c663f3f60f, type: 3}
     - {fileID: 8300000, guid: d344fe09bdd854f4eb7ccdd08d4cdab5, type: 3}
     volume: 1
+    clipGains:
+    - 0.35203412
+    - 0.33839694
+    - 0.35331944
     loop: 0
   - id: SFX_Enemy_Hurt_Tank
     clips:
@@ -47,12 +63,19 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 73385b1b31e19404b8a5f1540ae76fc2, type: 3}
     - {fileID: 8300000, guid: 0245174771e0ed94e8106bd3f9a933ec, type: 3}
     volume: 1
+    clipGains:
+    - 0.24393392
+    - 0.24146223
+    - 0.24292512
     loop: 0
   - id: SFX_Explosion
     clips:
     - {fileID: 8300000, guid: 50ccad8847fb81c41aa88bf088a093e5, type: 3}
     - {fileID: 8300000, guid: 4afd62ea2e362304eae324e19984c16f, type: 3}
-    volume: 0.9
+    volume: 1
+    clipGains:
+    - 0.62043965
+    - 0.58079726
     loop: 0
   - id: SFX_Hit_Enemy
     clips:
@@ -60,48 +83,76 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 94dede140b3774147b8037888a9cd2da, type: 3}
     - {fileID: 8300000, guid: dfe85a0596c4df042a1e4c7b26186802, type: 3}
     volume: 1
+    clipGains:
+    - 0.36841348
+    - 0.36470032
+    - 0.37714523
     loop: 0
   - id: SFX_Elem_Blast_Boom
     clips:
     - {fileID: 8300000, guid: 0606a863157ac8648a7a110d05e7c4d8, type: 3}
     - {fileID: 8300000, guid: 85894c39264955943a3d69ae15c7c784, type: 3}
     - {fileID: 8300000, guid: 1a05673e51a94ab4686d76014513d7ce, type: 3}
-    volume: 0.85
+    volume: 1
+    clipGains:
+    - 0.4639235
+    - 0.46834615
+    - 0.5392457
     loop: 0
   - id: SFX_Elem_Burn_Ignite
     clips:
     - {fileID: 8300000, guid: 7c4b06e389771994689004d42bd4715d, type: 3}
     - {fileID: 8300000, guid: d9a1c30e42402c14682e20e7167b9a1b, type: 3}
     - {fileID: 8300000, guid: 9fc9be2902d487449965aa0f4a3d523b, type: 3}
-    volume: 0.85
+    volume: 1
+    clipGains:
+    - 0.47998318
+    - 0.41633946
+    - 0.3247572
     loop: 0
   - id: SFX_Elem_Frag_Shards
     clips:
     - {fileID: 8300000, guid: f6e7e1d2873b06b449da15d182fd80d6, type: 3}
     - {fileID: 8300000, guid: bc63d5c2b7795964c9b3fd33ff886c55, type: 3}
     - {fileID: 8300000, guid: 7cc5cc3b41193bb488f600c47f9a8cbf, type: 3}
-    volume: 0.85
+    volume: 1
+    clipGains:
+    - 0.41763595
+    - 1.094731
+    - 0.9174779
     loop: 0
   - id: SFX_Elem_Frost_Freeze
     clips:
     - {fileID: 8300000, guid: a71675d49dbee2b43bef055b36761447, type: 3}
     - {fileID: 8300000, guid: e08c37afd29a3aa4c904bf3423cce0ee, type: 3}
     - {fileID: 8300000, guid: 6f7b1a869e7fa534087fc9e075233dcc, type: 3}
-    volume: 0.85
+    volume: 1
+    clipGains:
+    - 0.7362705
+    - 0.90425706
+    - 0.6827062
     loop: 0
   - id: SFX_Elem_Pierce_Hit
     clips:
     - {fileID: 8300000, guid: 136e22bb8a7768948a47cd12dcf6f5ed, type: 3}
     - {fileID: 8300000, guid: f4ad162bfb7ce464f86197b60810f7d2, type: 3}
     - {fileID: 8300000, guid: 7033491097b01da438837a7e0ba8d4b5, type: 3}
-    volume: 0.85
+    volume: 1
+    clipGains:
+    - 0.5677108
+    - 0.5849021
+    - 0.66929984
     loop: 0
   - id: SFX_Elem_Siphon_Drain
     clips:
     - {fileID: 8300000, guid: f22ad53dd1b848844aa0ea7f6ba49e95, type: 3}
     - {fileID: 8300000, guid: 110dff77fdd31b74aa89dbdb9563bf63, type: 3}
     - {fileID: 8300000, guid: 919ee88683dd62d459386cae9c93b621, type: 3}
-    volume: 0.85
+    volume: 1
+    clipGains:
+    - 0.5187186
+    - 0.55137175
+    - 0.5286579
     loop: 0
   - id: SFX_Entrance_Burst
     clips:
@@ -109,19 +160,30 @@ MonoBehaviour:
     - {fileID: 8300000, guid: b95b76c1fb2110648bc828ed1f3d6571, type: 3}
     - {fileID: 8300000, guid: a5bd8d0e4ecd51e4db33b4233758bb64, type: 3}
     - {fileID: 8300000, guid: 462316bea22455a48b2104dc6cbca829, type: 3}
-    volume: 0.8
+    volume: 1
+    clipGains:
+    - 0.2749736
+    - 0.29502293
+    - 0.37365222
+    - 0.23121953
     loop: 0
   - id: SFX_Entrance_Drop
     clips:
     - {fileID: 8300000, guid: 60ce3ee614bdcde4887a81373c03d658, type: 3}
     - {fileID: 8300000, guid: e1d144e807b31544888ec50c7a177d5d, type: 3}
-    volume: 0.8
+    volume: 1
+    clipGains:
+    - 0.3887814
+    - 0.60118204
     loop: 0
   - id: SFX_Entrance_Mist
     clips:
     - {fileID: 8300000, guid: 119db9ec3568d5d4097243b101a674a2, type: 3}
     - {fileID: 8300000, guid: 289609fc6c83bc04a83bc1130a717b92, type: 3}
-    volume: 0.8
+    volume: 1
+    clipGains:
+    - 0.17805542
+    - 0.18030792
     loop: 0
   - id: SFX_Fusion_Success
     clips:
@@ -130,12 +192,20 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 2ed358a1731956a4c8629b870a0e172f, type: 3}
     - {fileID: 8300000, guid: cbfc27a92681cac4ca395054b10a9c47, type: 3}
     volume: 1
+    clipGains:
+    - 0.46425104
+    - 0.49455568
+    - 0.8588406
+    - 0.32716647
     loop: 0
   - id: SFX_Pickup_Heart
     clips:
     - {fileID: 8300000, guid: 270caf3fe1d0ded489514119024e3835, type: 3}
     - {fileID: 8300000, guid: e68c86bce9096a441909e2cf4cc9c76d, type: 3}
     volume: 1
+    clipGains:
+    - 0.17782794
+    - 0.19091736
     loop: 0
   - id: SFX_Pickup_Material
     clips:
@@ -143,18 +213,28 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 790a57b03ee905d46a5cbdf582543468, type: 3}
     - {fileID: 8300000, guid: 2ae5de9e3a2c6f5489dfcb50da36a08e, type: 3}
     volume: 1
+    clipGains:
+    - 0.874945
+    - 0.7086513
+    - 0.36915934
     loop: 0
   - id: SFX_Upgrade_Choose
     clips:
     - {fileID: 8300000, guid: cdef065f48277b54294b9dd637b683b6, type: 3}
     - {fileID: 8300000, guid: f05004be5515b3445ac141640e8ebc47, type: 3}
     volume: 1
+    clipGains:
+    - 0.2922531
+    - 0.31943688
     loop: 0
   - id: SFX_Player_Armor
     clips:
     - {fileID: 8300000, guid: 0a4cc0adc2cf8444793d6f324b817283, type: 3}
     - {fileID: 8300000, guid: bef89ab9a3112774e8d99bc006b43c09, type: 3}
     volume: 1
+    clipGains:
+    - 0.5152708
+    - 0.36345673
     loop: 0
   - id: SFX_Player_Death
     clips:
@@ -162,61 +242,93 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 33d39e0472e0a65428b2f64caf834e85, type: 3}
     - {fileID: 8300000, guid: 5f307dcf1d2d08f4381dbebe7f992fb8, type: 3}
     volume: 1
+    clipGains:
+    - 0.48161772
+    - 0.486215
+    - 0.48307037
     loop: 0
   - id: SFX_Player_Heal
     clips:
     - {fileID: 8300000, guid: 91791fcff83327f4f8d907c8de4ab6c3, type: 3}
     - {fileID: 8300000, guid: 5089bb4bc2f70c945b90c6d19134c155, type: 3}
     volume: 1
+    clipGains:
+    - 0.3577542
+    - 0.5286465
     loop: 0
   - id: SFX_Player_Hurt
     clips:
     - {fileID: 8300000, guid: 8610a40cb2c4aa74ea582de4c290d0dd, type: 3}
     - {fileID: 8300000, guid: 18b41035f896693428ae98dd9dde3f7d, type: 3}
     volume: 1
+    clipGains:
+    - 0.33488637
+    - 0.33301038
     loop: 0
   - id: SFX_UI_Back
     clips:
     - {fileID: 8300000, guid: 3f6d159a03ac9be4ebd81fec6003faf0, type: 3}
     - {fileID: 8300000, guid: 05bfad5581479ac448276cb3805eaa09, type: 3}
     volume: 1
+    clipGains:
+    - 0.60216916
+    - 0.29893216
     loop: 0
   - id: SFX_UI_Click
     clips:
     - {fileID: 8300000, guid: 8545d99a90b3aa04cb341751b23dc5e4, type: 3}
     - {fileID: 8300000, guid: a8cc19b99abba1f43b997b1f3bb18eda, type: 3}
     - {fileID: 8300000, guid: 2c24bdffb90d6a54ab7a67fde2df0bc9, type: 3}
-    volume: 0.6
+    volume: 1
+    clipGains:
+    - 0.841676
+    - 0.33806354
+    - 0.3709134
     loop: 0
   - id: SFX_UI_Close
     clips:
     - {fileID: 8300000, guid: 300dcb88812673a43b2d8740e2e258e0, type: 3}
     - {fileID: 8300000, guid: 624d9af4b44b46c49bee6040e0546b7e, type: 3}
     volume: 1
+    clipGains:
+    - 0.24570787
+    - 0.26831946
     loop: 0
   - id: SFX_UI_Error
     clips:
     - {fileID: 8300000, guid: 2d8c3be2f26292a46913becef23983b8, type: 3}
     - {fileID: 8300000, guid: 35bdb7162d75bf04892dfe300551120f, type: 3}
     volume: 1
+    clipGains:
+    - 0.36086702
+    - 0.2667802
     loop: 0
   - id: SFX_UI_Open
     clips:
     - {fileID: 8300000, guid: 1dcd622db7b6bfe4da4ba19299bdea3f, type: 3}
     - {fileID: 8300000, guid: 729da04a293dd5942bb78e7d8a74feab, type: 3}
     volume: 1
+    clipGains:
+    - 0.28339607
+    - 0.28099102
     loop: 0
   - id: SFX_UI_Select
     clips:
     - {fileID: 8300000, guid: 232794cad9c60ee44a3a68f0b5d67e47, type: 3}
     - {fileID: 8300000, guid: aace73ecb25ebcd4e872979d28018d6c, type: 3}
     volume: 1
+    clipGains:
+    - 0.39530352
+    - 0.32296106
     loop: 0
   - id: SFX_UI_Switch
     clips:
     - {fileID: 8300000, guid: 4027985c7408f534f936cb0e45a4654d, type: 3}
     - {fileID: 8300000, guid: 553179fdffa401745b17b516a89cd54b, type: 3}
     volume: 1
+    clipGains:
+    - 0.3805474
+    - 0.34498563
     loop: 0
   - id: SFX_Fire_AR
     clips:
@@ -224,13 +336,21 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 6bf8cb6e920c2a340abc8ba456128691, type: 3}
     - {fileID: 8300000, guid: f6f8dd03b8079a34083cc13eef30b732, type: 3}
     volume: 1
+    clipGains:
+    - 0.52213883
+    - 0.4899853
+    - 0.49842942
     loop: 0
   - id: SFX_Fire_FT
     clips:
     - {fileID: 8300000, guid: 79d865234e447164a8efaf72ce2c4ffa, type: 3}
     - {fileID: 8300000, guid: 9b64a2c1ad325f544afa0cde5cfe7aa6, type: 3}
     - {fileID: 8300000, guid: b69a7ccf9831a704492b0256b259f80e, type: 3}
-    volume: 0.8
+    volume: 1
+    clipGains:
+    - 0.7355595
+    - 0.73338956
+    - 0.741754
     loop: 1
   - id: SFX_Fire_GL
     clips:
@@ -238,6 +358,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 0cc07622fcafa6f478f20980d9bef5e9, type: 3}
     - {fileID: 8300000, guid: e97bc4104cc648a40890015837e66ad7, type: 3}
     volume: 1
+    clipGains:
+    - 0.43389484
+    - 0.42732614
+    - 0.43569472
     loop: 0
   - id: SFX_Fire_SG
     clips:
@@ -245,6 +369,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: e4575e6986cb97d4b8cb64b99919550f, type: 3}
     - {fileID: 8300000, guid: 2c0417a613930b143b4c4edcecb9e98d, type: 3}
     volume: 1
+    clipGains:
+    - 0.3895683
+    - 0.38337272
+    - 0.38875186
     loop: 0
   - id: SFX_Fire_SR
     clips:
@@ -252,4 +380,8 @@ MonoBehaviour:
     - {fileID: 8300000, guid: e5cd2968b74c96a4d8bb6af7beeb54ca, type: 3}
     - {fileID: 8300000, guid: d8e4a0e8987d0f34d9530fb20658dd07, type: 3}
     volume: 1
+    clipGains:
+    - 0.41032913
+    - 0.40346262
+    - 0.41007724
     loop: 0
