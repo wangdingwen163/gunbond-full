@@ -178,33 +178,36 @@ MonoBehaviour:
     loop: 0
   - id: SFX_Fire_AR
     clips:
-    - {fileID: 8300000, guid: 8106acfd1bdad8e40a76bea02a7b4565, type: 3}
-    - {fileID: 8300000, guid: ed6439489bbb24543bfe96b94ed51922, type: 3}
-    - {fileID: 8300000, guid: cf481ce31a8fc374db4c73f1a45a4133, type: 3}
+    - {fileID: 8300000, guid: cf3b0208af865cf4aaac12755bef038c, type: 3}
+    - {fileID: 8300000, guid: 6bf8cb6e920c2a340abc8ba456128691, type: 3}
+    - {fileID: 8300000, guid: f6f8dd03b8079a34083cc13eef30b732, type: 3}
     volume: 1
     loop: 0
   - id: SFX_Fire_FT
     clips:
-    - {fileID: 8300000, guid: 0f49181f4f58a4345a545a4183ce807d, type: 3}
-    - {fileID: 8300000, guid: c8fae6f8e93505f48876265a2e80eb94, type: 3}
+    - {fileID: 8300000, guid: 79d865234e447164a8efaf72ce2c4ffa, type: 3}
+    - {fileID: 8300000, guid: 9b64a2c1ad325f544afa0cde5cfe7aa6, type: 3}
+    - {fileID: 8300000, guid: b69a7ccf9831a704492b0256b259f80e, type: 3}
     volume: 0.8
     loop: 1
   - id: SFX_Fire_GL
     clips:
-    - {fileID: 8300000, guid: ae9402578e7cfef46a378e59fb1b1233, type: 3}
-    - {fileID: 8300000, guid: e7b6379faf0d94d47a57ca46bc8e147a, type: 3}
-    - {fileID: 8300000, guid: f65b2096a749b1247953b035fcacec20, type: 3}
+    - {fileID: 8300000, guid: 991282442815c1047bea3328f19bbcb3, type: 3}
+    - {fileID: 8300000, guid: 0cc07622fcafa6f478f20980d9bef5e9, type: 3}
+    - {fileID: 8300000, guid: e97bc4104cc648a40890015837e66ad7, type: 3}
     volume: 1
     loop: 0
   - id: SFX_Fire_SG
     clips:
-    - {fileID: 8300000, guid: e0e2015f00539204b84b21e12b5d4dec, type: 3}
-    - {fileID: 8300000, guid: 87b3218332ac5d942a09f46f01628567, type: 3}
+    - {fileID: 8300000, guid: 4f8681bb40245cc49824af725fea9767, type: 3}
+    - {fileID: 8300000, guid: e4575e6986cb97d4b8cb64b99919550f, type: 3}
+    - {fileID: 8300000, guid: 2c0417a613930b143b4c4edcecb9e98d, type: 3}
     volume: 1
     loop: 0
   - id: SFX_Fire_SR
     clips:
-    - {fileID: 8300000, guid: 7117297547f392843955a330aeca6063, type: 3}
-    - {fileID: 8300000, guid: 31aea47e737d28049a8c5e1bbc2e4ddc, type: 3}
+    - {fileID: 8300000, guid: 5063fa84d66dde64b8cfa20cbd2b1bc5, type: 3}
+    - {fileID: 8300000, guid: e5cd2968b74c96a4d8bb6af7beeb54ca, type: 3}
+    - {fileID: 8300000, guid: d8e4a0e8987d0f34d9530fb20658dd07, type: 3}
     volume: 1
     loop: 0
