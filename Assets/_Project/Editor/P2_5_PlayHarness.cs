@@ -22,6 +22,8 @@ public static class P2_5_PlayHarness
     const string K_HOLD="h_hold", K_WPSPD="h_wspd";
     const string K_FIRE="h_fire", K_TGF="h_tgf";
     const string K_PLAY="h_play";   // GB_H_PLAY=1 -> 强行进入 Playing（验 BGM 切战斗曲）
+    const string K_SPL="h_spl", K_SPLS="h_spls", K_SPLID="h_splid", K_SPLHP0="h_splhp0", K_SPLMAX="h_splmx", K_SPLHP="h_splhp";   // GB_H_SPLIT=1 分裂命中验证
+    const string K_RF="h_rf";   // 真实开火(WeaponRuntime.Shoot)次数
 
     static readonly Dictionary<int, float> stuckAcc = new Dictionary<int, float>();
     static readonly Dictionary<int, float> firstSeen = new Dictionary<int, float>();
@@ -29,6 +31,7 @@ public static class P2_5_PlayHarness
     static readonly HashSet<int> deadSeen = new HashSet<int>();
     static readonly List<string> emsg = new List<string>();
     static int errCount;
+    static EnemyHealth splEnemy;   // 持引用（敌人死亡会从 EnemyHealth.All 摘掉，靠 All 会读成没掉血）
 
     static P2_5_PlayHarness() { Application.logMessageReceived += OnLog; EditorApplication.update += Tick; }
     static void OnLog(string msg, string stack, LogType type)
@@ -84,6 +87,14 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_FIRE, EnvI("GB_H_FIRE", 0));   // 【P2.5-69c】GB_H_FIRE=1 -> 真的走 WeaponRuntime.Shoot（验弹道/枪口/火花）
         SessionState.SetFloat(K_TGF, -999f);
         SessionState.SetInt(K_PLAY, EnvI("GB_H_PLAY", 0));
+        SessionState.SetInt(K_SPL, EnvI("GB_H_SPLIT", 0));
+        SessionState.SetInt(K_SPLS, 0);
+        SessionState.SetInt(K_SPLID, 0);
+        SessionState.SetInt(K_SPLHP0, -1);
+        SessionState.SetInt(K_SPLMAX, -1);
+        SessionState.SetInt(K_SPLHP, -1);
+        SessionState.SetInt(K_RF, 0);
+        splEnemy = null;
         SessionState.SetInt("h_pg", 0);
         SessionState.SetString(K_NOTES, string.Join("\n", notes.ToArray()));
 
@@ -126,6 +137,78 @@ public static class P2_5_PlayHarness
                 SessionState.SetInt("h_pg", 1);
                 var um = UpgradeManager.instance;
                 if (um != null) { try { um.selectedGun = 2; } catch { } }
+            }
+
+            // 【P2.5-76】分裂命中验证：在枪口正前方 8m 放一只 0.5 倍体型的敌人（钉住不动），
+            //   让真实开火去打它 —— 验低位补偿到底生效没有（GB_H_SPLIT=1）
+            if (SessionState.GetInt(K_SPL, 0) == 1 && Time.time > 2f
+                && SessionState.GetInt(K_SPLS, 0) == 0 && pl != null)
+            {
+                SessionState.SetInt(K_SPLS, 1);
+                var wr0 = pl.GetComponentInChildren<WeaponRuntime>(true);
+                if (wr0 != null && wr0.def != null)
+                {
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                        "Assets/_Project/Prefabs/Enemies/Enemy_Fast_SkeletonMinion.prefab");
+                    if (prefab != null)
+                    {
+                        Vector3 o = wr0.transform.position, d = wr0.transform.forward;
+                        Vector3 sp = o + d * 8f; sp.y = 0f;
+                        var go = (GameObject)Object.Instantiate(prefab, sp, Quaternion.identity);
+                        go.transform.localScale = go.transform.localScale * 0.5f;
+                        foreach (var e in new List<EnemyHealth>(EnemyHealth.All))
+                            if (e != null && e.gameObject != go) { try { Object.Destroy(e.gameObject); } catch { } }
+                        var ag = go.GetComponent<UnityEngine.AI.NavMeshAgent>(); if (ag != null) ag.enabled = false;
+                        var mv = go.GetComponent<EnemyMovement>(); if (mv != null) mv.enabled = false;
+                        var eh0 = go.GetComponent<EnemyHealth>();
+                        if (eh0 != null)
+                        {
+                            SessionState.SetInt(K_SPLID, go.GetInstanceID());
+                            SessionState.SetInt(K_SPLHP0, eh0.starth);
+                            SessionState.SetInt(K_SPLMAX, eh0.maxHp);
+                            splEnemy = eh0;
+                            SessionState.SetInt(K_SPLHP, eh0.starth);
+                        }
+                        Progress("[SPLIT] 测试小怪放置于 " + sp.ToString("F2")
+                                 + " 体型x0.5 hp=" + (eh0 != null ? eh0.starth : -1)
+                                 + " 枪口=" + o.ToString("F3") + " 方向=" + d.ToString("F3"));
+                    }
+                }
+            }
+
+            if (splEnemy != null)
+            {
+                // ★ 每帧把它钉在枪口正前方 8m（地面）：玩家在持续转向，固定不动会脱离弹道
+                var wr1 = pl != null ? pl.GetComponentInChildren<WeaponRuntime>(true) : null;
+                if (wr1 != null)
+                {
+                    Vector3 o1 = wr1.transform.position, d1 = wr1.transform.forward;
+                    Vector3 p1 = o1 + d1 * 8f; p1.y = 0f;
+                    splEnemy.transform.position = p1;
+                    Physics.SyncTransforms();
+                }
+                SessionState.SetInt(K_SPLHP, splEnemy.starth);
+
+                // 每 2 秒：清掉别的敌人 + 打一条诊断（裸射线 / 补偿射线 各命中什么）
+                if (Time.time - SessionState.GetFloat("h_spt", -99f) > 2f)
+                {
+                    SessionState.SetFloat("h_spt", Time.time);
+                    foreach (var e in new List<EnemyHealth>(EnemyHealth.All))
+                        if (e != null && e != splEnemy) { try { Object.Destroy(e.gameObject); } catch { } }
+                    if (wr1 != null)
+                    {
+                        Vector3 o1 = wr1.transform.position, d1 = wr1.transform.forward;
+                        int mk = LayerMask.GetMask("shootable");
+                        RaycastHit hh, hh2;
+                        bool ok1 = CombatUtil.Hitscan(o1, d1, 60f, mk, out hh);
+                        bool ok2 = CombatUtil.HitscanAssist(o1, d1, 60f, mk, out hh2);
+                        Progress(string.Format("[SPLIT] t={0:F1} 敌pos={1} hp={2} dead={3} | 原点={4} 方向={5} | 裸={6} 补偿={7} {8}",
+                            Time.time, splEnemy.transform.position.ToString("F2"), splEnemy.starth, splEnemy.isdead,
+                            o1.ToString("F2"), d1.ToString("F3"),
+                            ok1 ? "命中" : "空", ok2 ? "命中" : "空",
+                            ok2 ? (hh2.collider != null ? hh2.collider.name : "null") + " y=" + hh2.point.y.ToString("F2") : ""));
+                    }
+                }
             }
 
             var all = EnemyHealth.All;
@@ -201,6 +284,7 @@ public static class P2_5_PlayHarness
         if (wr.def == null) return;
         var mi = typeof(WeaponRuntime).GetMethod("Shoot", BindingFlags.NonPublic | BindingFlags.Instance);
         if (mi == null) return;
+        SessionState.SetInt(K_RF, SessionState.GetInt(K_RF, 0) + 1);
         try { mi.Invoke(wr, null); }
         catch (System.Exception e)
         {
@@ -273,6 +357,21 @@ public static class P2_5_PlayHarness
         sb.AppendLine("[边界] 最大 |coord| = " + SessionState.GetFloat(K_MAXC, 0f).ToString("F2") + " m（墙在 40.0）");
         sb.AppendLine("[寻路] Agent 离网采样(出生3s后) = " + SessionState.GetInt(K_OFFNAV, 0) + "   卡死>2.5s 累计 = " + SessionState.GetInt(K_STUCK, 0));
         sb.AppendLine("[健全] NaN/Inf 位置采样 = " + SessionState.GetInt(K_NAH, 0) + "   Console Error/Exception = " + errCount);
+        if (SessionState.GetInt(K_SPL, 0) == 1)
+        {
+            int hp0 = SessionState.GetInt(K_SPLHP0, -1);
+            int hpm = SessionState.GetInt(K_SPLMAX, -1);
+            int hp  = SessionState.GetInt(K_SPLHP, -1);
+            bool splDead = splEnemy != null && splEnemy.isdead;
+            int rf  = SessionState.GetInt(K_RF, 0);
+            string verdict = (hp <= 0 || splDead)
+                ? "【被打死了 -> 低位补偿生效】"
+                : (hp0 >= 0 && hp < hp0 ? "【掉血 -> 低位补偿生效】" : "!! 一点血没掉（补偿没生效）");
+            sb.AppendLine("[分裂怪·低位补偿] 放置=" + (SessionState.GetInt(K_SPLID, 0) != 0)
+                + "  真实开火=" + rf + " 次  体型=x0.5  初期 hp=" + hp0 + "/" + hpm
+                + "  结束 hp=" + hp + "  isdead=" + splDead + "  " + verdict);
+        }
+
         int e0 = SessionState.GetInt(K_ESC0, 0), e1 = EscLines();
         sb.AppendLine("[出界] escape_log " + e0 + " → " + e1 + "（新增 " + (e1 - e0) + "，应为 0）");
         sb.AppendLine();

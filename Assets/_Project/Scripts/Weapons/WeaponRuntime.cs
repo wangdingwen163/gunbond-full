@@ -214,7 +214,7 @@ public class WeaponRuntime : MonoBehaviour
 
         Vector3 end = origin + dir * dist;
         RaycastHit hit;
-        if (CombatUtil.Hitscan(origin, dir, dist, mask, out hit))
+        if (CombatUtil.HitscanAssist(origin, dir, dist, mask, out hit))
         {
             end = hit.point;
             EnemyHealth enemy = FindEnemy(hit.collider);
@@ -238,7 +238,7 @@ public class WeaponRuntime : MonoBehaviour
         int pierced = 0;
 
         seen.Clear();
-        RaycastHit[] hits = CombatUtil.HitscanAll(origin, dir, dist, mask);
+        RaycastHit[] hits = CombatUtil.HitscanAllAssist(origin, dir, dist, mask);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
         for (int i = 0; i < hits.Length; i++)
@@ -277,7 +277,7 @@ public class WeaponRuntime : MonoBehaviour
 
         Vector3 end = origin + dir * dist;
         RaycastHit hit;
-        bool got = CombatUtil.Hitscan(origin, dir, dist, mask, out hit);
+        bool got = CombatUtil.HitscanAssist(origin, dir, dist, mask, out hit);
         if (got)
             end = hit.point;
 
@@ -287,7 +287,7 @@ public class WeaponRuntime : MonoBehaviour
             int limit = def.pierceLimit <= 0 ? int.MaxValue : def.pierceLimit;
             int pierced = 0;
             seen.Clear();
-            RaycastHit[] hits = CombatUtil.HitscanAll(origin, dir, dist, mask);
+            RaycastHit[] hits = CombatUtil.HitscanAllAssist(origin, dir, dist, mask);
             System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             for (int i = 0; i < hits.Length; i++)
             {

@@ -76,6 +76,66 @@ public static class CombatUtil
         return Physics.SphereCastAll(origin, r, dir, maxDist, mask);
     }
 
+    /// <summary>【P2.5-76】水平弹道低位补偿的垂距（米）。</summary>
+    public const float LowAssistDrop = 0.40f;
+
+    /// <summary>
+    /// 【P2.5-76】低位补偿。起因：分裂后 0.5 倍体型的骷髅，最高判定只到 0.80m，
+    /// 而枪口在 1.06m（所有武器 aimMode = Forward ⇒ 纯水平线）⇒ 弹道从头顶飞过，永远打不中。
+    ///
+    /// 补偿只在「主射线一个都没命中」时启用，且**只接受敌人**：
+    ///   * 主射线命中掩体 ⇒ 不补偿 ⇒ 躲在掩体后依旧安全（掩体规则不变）
+    ///   * 主射线什么都没命中（目标太矮）⇒ 从下方 LowAssistDrop 处补一条同向射线
+    /// </summary>
+    public static RaycastHit[] LowAssistHits(Vector3 origin, Vector3 dir, float maxDist, int mask)
+    {
+        RaycastHit[] hs = HitscanAll(origin + Vector3.down * LowAssistDrop, dir, maxDist, mask);
+        if (hs == null || hs.Length == 0)
+            return hs;
+
+        var keep = new System.Collections.Generic.List<RaycastHit>(hs.Length);
+        for (int i = 0; i < hs.Length; i++)
+        {
+            if (hs[i].collider == null)
+                continue;
+            if (hs[i].collider.GetComponentInParent<EnemyHealth>() == null)
+                continue;                       // 场景物不参与补偿
+            keep.Add(hs[i]);
+        }
+        return keep.ToArray();
+    }
+
+    /// <summary>【P2.5-76】单发版：主射线 → 无命中则低位补偿（取最近敌人）。</summary>
+    public static bool HitscanAssist(Vector3 origin, Vector3 dir, float maxDist, int mask, out RaycastHit hit)
+    {
+        if (Hitscan(origin, dir, maxDist, mask, out hit))
+            return true;
+
+        RaycastHit[] hs = LowAssistHits(origin, dir, maxDist, mask);
+        if (hs == null || hs.Length == 0)
+        {
+            hit = default;
+            return false;
+        }
+
+        int best = 0;
+        for (int i = 1; i < hs.Length; i++)
+            if (hs[i].distance < hs[best].distance)
+                best = i;
+        hit = hs[best];
+        return true;
+    }
+
+    /// <summary>【P2.5-76】多段版（穿透 / 爆炸直伤）：主多段射线为空时走低位补偿。</summary>
+    public static RaycastHit[] HitscanAllAssist(Vector3 origin, Vector3 dir, float maxDist, int mask)
+    {
+        RaycastHit[] main = HitscanAll(origin, dir, maxDist, mask);
+        if (main != null && main.Length > 0)
+            return main;
+        return LowAssistHits(origin, dir, maxDist, mask);
+    }
+
+
     public static bool HurtEnemy(Collider col, int baseDamage, Vector3 point, float mergeWindow = 0f)
     {
         if (col == null)
