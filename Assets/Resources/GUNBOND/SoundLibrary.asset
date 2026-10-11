@@ -13,6 +13,41 @@ MonoBehaviour:
   m_Name: SoundLibrary
   m_EditorClassIdentifier: 
   entries:
+  - id: SFX_Death_Big
+    clips:
+    - {fileID: 8300000, guid: 7187da77faffc1d4c834b09ec1f52a9c, type: 3}
+    - {fileID: 8300000, guid: 8b52fed467957e647b05ddbd4fc409fb, type: 3}
+    - {fileID: 8300000, guid: 3d3986097fdc4a64f83c46851c171c72, type: 3}
+    volume: 1
+    loop: 0
+  - id: SFX_Death_Small
+    clips:
+    - {fileID: 8300000, guid: be0a4e7736960cb4ca0c7ae6f1c0484e, type: 3}
+    - {fileID: 8300000, guid: c0dd7bceb73f92f418d58fef843ede19, type: 3}
+    - {fileID: 8300000, guid: 494ff403f2907c847bf1e4f5221bbd6c, type: 3}
+    volume: 1
+    loop: 0
+  - id: SFX_Enemy_Hurt_Big
+    clips:
+    - {fileID: 8300000, guid: 150bd323ccec5c4408b521b24ec2c4ea, type: 3}
+    - {fileID: 8300000, guid: f15bdfe71e8a10a4d8d3e491a552f198, type: 3}
+    - {fileID: 8300000, guid: d66a92f200d1ab847b1cd7a812aeb933, type: 3}
+    volume: 1
+    loop: 0
+  - id: SFX_Enemy_Hurt_Fast
+    clips:
+    - {fileID: 8300000, guid: 5eaddfb20da82bc4f839dbbf692a65ce, type: 3}
+    - {fileID: 8300000, guid: 47e8ecb09b9e8d3499eae2c663f3f60f, type: 3}
+    - {fileID: 8300000, guid: d344fe09bdd854f4eb7ccdd08d4cdab5, type: 3}
+    volume: 1
+    loop: 0
+  - id: SFX_Enemy_Hurt_Tank
+    clips:
+    - {fileID: 8300000, guid: 2c86f1fa4c94a4e40b38ce245cdd1d40, type: 3}
+    - {fileID: 8300000, guid: 73385b1b31e19404b8a5f1540ae76fc2, type: 3}
+    - {fileID: 8300000, guid: 0245174771e0ed94e8106bd3f9a933ec, type: 3}
+    volume: 1
+    loop: 0
   - id: SFX_Explosion
     clips:
     - {fileID: 8300000, guid: 50ccad8847fb81c41aa88bf088a093e5, type: 3}
@@ -119,6 +154,13 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: 0a4cc0adc2cf8444793d6f324b817283, type: 3}
     - {fileID: 8300000, guid: bef89ab9a3112774e8d99bc006b43c09, type: 3}
+    volume: 1
+    loop: 0
+  - id: SFX_Player_Death
+    clips:
+    - {fileID: 8300000, guid: 896c6e83b2801f14cbaeb998e49e0741, type: 3}
+    - {fileID: 8300000, guid: 33d39e0472e0a65428b2f64caf834e85, type: 3}
+    - {fileID: 8300000, guid: 5f307dcf1d2d08f4381dbebe7f992fb8, type: 3}
     volume: 1
     loop: 0
   - id: SFX_Player_Heal
