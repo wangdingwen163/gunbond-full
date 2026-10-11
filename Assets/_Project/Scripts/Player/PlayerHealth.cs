@@ -254,6 +254,15 @@ public class PlayerHealth : MonoBehaviour
         DisablePlayerComponents();
 
         // 【P2.5-④】延后面板，让 die 倒下动画先演完（原来同帧弹面板，玩家看不到倒下）
+        // 【P2.5-82 · P3-01】关卡导演接管时：不自动重开。原来这里 2 秒后会把场景整个重载，
+        //   结算屏根本来不及看；现在死亡只交给导演的结算屏。
+        LevelDirector ld = LevelDirector.instance;
+        if (ld != null && ld.useDirector)
+        {
+            Time.timeScale = 1f;
+            return;
+        }
+
         StartCoroutine(ShowGameOverDelayed(1.1f));
         MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;

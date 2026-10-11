@@ -345,6 +345,13 @@ public static class BuffRuntime
                           Mathf.Clamp01(layers * BuffMarkStrength));
     }
 
+    /// <summary>【P2.5-82 · P3-01】关卡导演在固定节奏点上直接发一张强化卡（不占材料门槛）。</summary>
+    public static void GrantOffer()
+    {
+        offersGiven++;
+        pendingOffers++;
+    }
+
     public static void AddCollected(int amount)
     {
         if (amount <= 0)

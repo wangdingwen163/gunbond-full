@@ -107,6 +107,12 @@ public static class P2_5_PlayHarness
         SessionState.SetInt("h_curm", EnvI("GB_H_CUR", 0));
         SessionState.SetInt("h_curc", 0);
         SessionState.SetInt("h_pzw", 0);
+        SessionState.SetInt("h_lvm", EnvI("GB_H_LEVEL", 0));   // 【P2.5-82】关卡导演冒烟
+        SessionState.SetInt("h_lvc", 0);
+        SessionState.SetInt("h_autom", EnvI("GB_H_AUTO", 0));   // 自动选强化卡
+        SessionState.SetInt("h_godm", EnvI("GB_H_GOD", 0));     // 玩家无敌（验通关）
+        SessionState.SetInt("h_killm", EnvI("GB_H_KILL", 0));   // 到点把玩家打死（验阵亡分支）
+        SessionState.SetInt("h_killc", 0);
         SessionState.SetInt("h_auc", 0);
         SessionState.SetString("h_auddump", "");
         SessionState.SetInt("h_bufc", 0);
@@ -194,6 +200,44 @@ public static class P2_5_PlayHarness
             }
 
             // 【P2.5-77】暂停菜单实测：打开它并把每个 RectTransform 的上下边 dump 出来
+            // 【P2.5-82】到点强制击杀玩家（验「阵亡 -> 结算」且不再自动重开场景）
+            if (SessionState.GetInt("h_killm", 0) == 1 && SessionState.GetInt("h_killc", 0) == 0
+                && Time.time > 8f && pl != null)
+            {
+                SessionState.SetInt("h_killc", 1);
+                var phk = pl.GetComponent<PlayerHealth>();
+                if (phk != null) { phk.takedamage(99999); Progress("[LEVEL] 已强制击杀玩家 t=" + Time.time.ToString("F1")); }
+            }
+
+            // 【P2.5-82 · P3-01】关卡导演冒烟：把节奏压到几十秒内能走完整条线
+            if (SessionState.GetInt("h_godm", 0) == 1) DebugPanel.GodMode = true;
+            if (SessionState.GetInt("h_autom", 0) == 1 && BuffRuntime.uiOpen && BuffChoiceUI.instance != null)
+                BuffChoiceUI.instance.AutoChoose(0);
+            if (SessionState.GetInt("h_lvm", 0) == 1 && SessionState.GetInt("h_lvc", 0) == 0 && Time.time > 0.5f)
+            {
+                SessionState.SetInt("h_lvc", 1);
+                LevelDirector ld = LevelDirector.instance;
+                if (ld != null)
+                {
+                    ld.prepareTime = 0.6f;
+                    ld.betweenSpawn = 0.12f;
+                    ld.waveClearDelay = 0.3f;
+                    ld.waveTimeout = 12f;
+                    ld.bossHpMul = 0.25f;
+                    ld.bossScale = 1.30f;
+                    ld.bossEscortFast = 1;
+                    ld.bossEscortTank = 0;
+                    if (ld.waves != null)
+                        for (int i = 0; i < ld.waves.Length; i++)
+                        {
+                            ld.waves[i].fast = 2; ld.waves[i].tank = 0; ld.waves[i].big = 0;
+                            ld.waves[i].window = 0.4f; ld.waves[i].upgradeAfter = true;
+                        }
+                    Progress("[LEVEL] 冒烟计划已装载（3x2 小怪 + 弱首领）");
+                }
+                else Progress("[LEVEL] !! LevelDirector.instance == null");
+            }
+
             // 【P2.5-81】光标验收：先把封面收掉，造出「真·Playing」状态
             if (SessionState.GetInt("h_curm", 0) == 1 && Time.time > 2.5f && SessionState.GetInt("h_curc", 0) == 0)
             {
@@ -577,6 +621,35 @@ public static class P2_5_PlayHarness
             sb.AppendLine(SessionState.GetString("h_coverdump", "(无封面 dump)"));
         if (SessionState.GetInt(K_PAUSE, 0) == 1)
             sb.AppendLine(SessionState.GetString("h_pzdump", "(无 dump)"));
+
+        if (SessionState.GetInt("h_lvm", 0) == 1)
+        {
+            LevelDirector ld = LevelDirector.instance;
+            sb.AppendLine("[LEVEL] 导演 instance=" + (ld != null) + "  结算面板 isOpen=" + ResultScreenUI.isOpen);
+            if (ld != null)
+            {
+                sb.AppendLine("[LEVEL] 当前阶段 = " + ld.CurrentPhase);
+                sb.AppendLine("[LEVEL] 全过程：");
+                foreach (var l in ld.trace) sb.AppendLine("    " + l);
+            }
+            sb.AppendLine("[LEVEL] 场上敌人导航状态（最多 12）：");
+            int ci = 0;
+            foreach (var e in EnemyHealth.All)
+            {
+                if (e == null || ci >= 12) continue;
+                var ag = e.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                sb.AppendLine("[LEVEL]   #" + ci + " kind=" + e.kind
+                    + " scale=" + e.transform.localScale.x.ToString("F2")
+                    + " isdead=" + e.isdead
+                    + (ag != null ? (" agent.enabled=" + ag.enabled + " onMesh=" + ag.isOnNavMesh + " r=" + ag.radius.ToString("F2") + " h=" + ag.height.ToString("F2")) : " agent=null")
+                    + " pos=" + e.transform.position.ToString("F1"));
+                ci++;
+            }
+            GameObject card = GameObject.Find("ResultCard");
+            if (card != null) sb.AppendLine(DumpPanel("ResultCard"));
+            sb.AppendLine("[LEVEL] 阵亡后是否仍在同一场景（Time.time=" + Time.time.ToString("F1")
+                + "s，>12s 说明没有在 2s 后自动重载）= " + (Time.time > 12f));
+        }
 
         if (SessionState.GetInt(K_SPL, 0) == 1)
         {

@@ -25061,6 +25061,7 @@ GameObject:
   - component: {fileID: 935483218}
   - component: {fileID: 935483221}
   - component: {fileID: 935483220}
+  - component: {fileID: 935483222}
   m_Layer: 0
   m_Name: enemymanager
   m_TagString: Untagged
@@ -25075,7 +25076,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 935483217}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4ef87124571bbe74da779a76a87d4c5f, type: 3}
   m_Name: 
@@ -25108,7 +25109,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 935483217}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4ef87124571bbe74da779a76a87d4c5f, type: 3}
   m_Name: 
@@ -25127,7 +25128,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 935483217}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4ef87124571bbe74da779a76a87d4c5f, type: 3}
   m_Name: 
@@ -25137,6 +25138,48 @@ MonoBehaviour:
   point: {fileID: 51012970}
   spawnInterval: 10
   entrance: 3
+--- !u!114 &935483222
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 935483217}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0a860bacf3e46864d932301cff9680ee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  useDirector: 1
+  prepareTime: 3
+  betweenSpawn: 0.55
+  waveClearDelay: 1.2
+  waveTimeout: 150
+  waves:
+  - name: "\u7B2C 1 \u6CE2"
+    fast: 5
+    tank: 0
+    big: 0
+    window: 8
+    upgradeAfter: 1
+  - name: "\u7B2C 2 \u6CE2"
+    fast: 5
+    tank: 2
+    big: 0
+    window: 10
+    upgradeAfter: 1
+  - name: "\u7B2C 3 \u6CE2"
+    fast: 6
+    tank: 3
+    big: 0
+    window: 12
+    upgradeAfter: 1
+  bossName: "\u9AB7\u9AC5\u5DE8\u50CF"
+  bossHpMul: 4
+  bossScale: 1.45
+  bossEscortFast: 3
+  bossEscortTank: 1
+  hudSortingOrder: 20
 --- !u!1 &939669951
 GameObject:
   m_ObjectHideFlags: 0

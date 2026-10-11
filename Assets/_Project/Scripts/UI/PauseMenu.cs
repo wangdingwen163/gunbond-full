@@ -118,6 +118,8 @@ public class PauseMenu : MonoBehaviour
 
     bool CanPause()
     {
+        if (ResultScreenUI.isOpen)   // 【P2.5-82】结算屏开着时 Esc 不该再叠一层暂停
+            return false;
         if (CoverUI.IsShowing || GunSelectUI.IsShowing)
             return false;
 

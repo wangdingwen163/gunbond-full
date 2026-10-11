@@ -442,6 +442,15 @@ public class BuffChoiceUI : MonoBehaviour
         ArmPanel();
     }
 
+    /// <summary>【P2.5-82】无头试玩专用：直接选第 index 张。
+    ///   跳过"防误触"的解锁延迟（AutoDelay 是给人手的，机器不需要）。</summary>
+    public void AutoChoose(int index)
+    {
+        if (panel == null || !panel.activeSelf)
+            return;
+        Choose(index);
+    }
+
     void Choose(int index)
     {
         if (currentOffers == null || index < 0 || index >= currentOffers.Length)
