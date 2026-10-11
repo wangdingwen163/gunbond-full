@@ -427,20 +427,9 @@ public class WeaponRuntime : MonoBehaviour
     {
         Vector3 fxPos = pos + Vector3.up * def.explosionYOffset;
 
-        if (def.explosionFx != null)
-        {
-            ParticleSystem exp = Instantiate(def.explosionFx, fxPos, Quaternion.identity);
-            FxScale.ApplyExplosion(exp.gameObject);   // 【P2-C5】整个爆炸 prefab 层级都要缩
-            exp.Play();
-            float life = def.explosionFxLifetime;
-            if (life <= 0f)
-                life = exp.main.duration + exp.main.startLifetime.constantMax;
-            Destroy(exp.gameObject, life);
-        }
-        else
-        {
+        // 【S4-1】特效库优先：自制爆炸 -> def.explosionFx -> FlameFx 程序化兜底
+        if (!FxLibrary.PlayExplosion(fxPos, def.explosionFx, def.explosionFxLifetime))
             FlameFx.PlayExplosion(fxPos);
-        }
 
         CombatUtil.HurtEnemiesInSphere(pos, def.explosionRadius, Mathf.RoundToInt(def.explosionDamage));
 

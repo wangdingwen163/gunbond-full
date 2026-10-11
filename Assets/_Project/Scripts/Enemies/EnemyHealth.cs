@@ -445,6 +445,9 @@ public class EnemyHealth : MonoBehaviour
 
         if (enemyani != null) enemyani.SetTrigger("DEA");
 
+        // 【S4-1】击杀碎片：自制骨屑（骷髅）优先；没有则静默跳过，不影响死亡流程
+        FxLibrary.PlayKillDebris(transform.position + Vector3.up * 0.6f);
+
         // 【P2.5-③】老素材靠 Death clip 上的 StartSinking 动画事件消失；
         //   换成 KayKit 骷髅后新 clip 无该事件 -> 尸体永久躺在原地。代码补上。
         if (deathSinkDelay > 0f) Invoke("StartSinking", deathSinkDelay);

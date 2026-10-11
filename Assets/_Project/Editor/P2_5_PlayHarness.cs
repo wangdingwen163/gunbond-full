@@ -194,7 +194,7 @@ public static class P2_5_PlayHarness
         {
             SessionState.SetInt("h_eq", 1);
             var gm = GunManager.instance;
-            if (gm != null) { try { gm.EquipId("AR"); } catch { } }
+            if (gm != null) { try { gm.EquipId(Env("GB_H_GUN", "AR")); } catch { }   }
         }
         var wr = pl.GetComponentInChildren<WeaponRuntime>(true);
         if (wr == null) return;

@@ -187,23 +187,15 @@ public static class FlameFx
             }
         }
 
-        if (fx != null)
+        // 【S4-1】特效库优先：自制爆炸 -> 武器表里的 explosionFx -> 程序化 Burst
+        Vector3 fxPos = point + Vector3.up * 0.45f;
+        if (FxLibrary.PlayExplosion(fxPos, fx, life))
         {
-            Vector3 pos = point + Vector3.up * 0.45f;
-            ParticleSystem exp = Object.Instantiate(fx, pos, Quaternion.identity);
-            FxScale.ApplyExplosion(exp.gameObject);   // 【P2-C5】整个爆炸 prefab 层级都要缩
-            exp.Play();
-            if (life <= 0f)
-                life = exp.main.duration + exp.main.startLifetime.constantMax;
-            Object.Destroy(exp.gameObject, Mathf.Max(0.2f, life));
-
             if (snd != null)
-                AudioManager.PlayOneShotAt(snd, pos, 1f);
+                AudioManager.PlayOneShotAt(snd, fxPos, 1f);
+            return;
         }
-        else
-        {
-            Burst(point);
-        }
+        Burst(point);
     }
 
     static void Burst(Vector3 point)
