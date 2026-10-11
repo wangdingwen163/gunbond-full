@@ -372,7 +372,9 @@ public class EnemyHealth : MonoBehaviour
         if (hitFxCount < 2)
         {
             hitFxCount++;
-            audioSource.Play();
+            // 【P2.5·S5-5】库优先；库里没有（如「敌人受伤」有机音待补）则回退旧 clip
+            if (!SoundLibrary.PlayAt(HurtEventId(), transform.position, 0.9f))
+                audioSource.Play();
             if (enenrypar != null)
             {
                 enenrypar.transform.position = hitpoint;
@@ -458,9 +460,29 @@ public class EnemyHealth : MonoBehaviour
         Rigidbody rb = GetComponent<Rigidbody>();
         if (rb != null) rb.isKinematic = true;
 
-        // 原有：死亡音效逻辑（保留不变）
-        audioSource.clip = Deaclip;
-        audioSource.Play();
+        // 【P2.5·S5-5】死亡音：库优先（SFX_Death_Small/Big），找不到回退 Deaclip
+        if (!SoundLibrary.PlayAt(DeathEventId(), transform.position, 1f))
+        {
+            audioSource.clip = Deaclip;
+            audioSource.Play();
+        }
+    }
+
+    /// <summary>【P2.5·S5-5】受伤音事件名（按敌人档位）</summary>
+    string HurtEventId()
+    {
+        switch (kind)
+        {
+            case EnemyKind.Bunny: return "SFX_Enemy_Hurt_Fast";
+            case EnemyKind.Bear: return "SFX_Enemy_Hurt_Tank";
+            default: return "SFX_Enemy_Hurt_Big";
+        }
+    }
+
+    /// <summary>【P2.5·S5-5】死亡音事件名（小碎 / 大塌）</summary>
+    string DeathEventId()
+    {
+        return kind == EnemyKind.Elephant ? "SFX_Death_Big" : "SFX_Death_Small";
     }
 
     public void StartSinking()

@@ -1,0 +1,471 @@
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+public class EnemyHealth : MonoBehaviour
+{
+    public AudioClip Deaclip;
+    public int starth = 100;
+    private int baseHp;
+    private Vector3 baseScale;
+    public EnemyKind kind = EnemyKind.Bunny;
+    public bool isClone;
+    public bool frozen;
+
+    [Header("Frozen / 冰冻（P2-A3 2026-10-02）")]
+    [Tooltip("冰冻持续时长上限（秒）。原实现是永久的，已修。")]
+    public float frozenDuration = 3f;
+    [Tooltip("冰冻易伤：被冻结的敌人额外受到的伤害比例（0.3 = +30%）")]
+    public float frozenVulnerability = 0.3f;
+    private float frozenUntil;
+
+    [Tooltip("【P2-C1】被武器冻住时的减速比例（0 = 用全局 BuffRuntime.Player.freezeSlow）")]
+    public float frostSlowOverride;
+
+    [Header("Markers / 战局标记（P2-A2 2026-10-02）")]
+    [Tooltip("被强化过的敌人红色标记强度（每层）")]
+    public float buffMarkStrength = BuffRuntime.BuffMarkStrength;   // 【P2-C2】与进化板共用同一个常量
+
+    // ---- 【P2-C5f】灼烧状态（纯视觉）----
+    //   之前燃烧只有一个「头顶一把小火」的粒子，鼎文反馈“能看到但不明显”。
+    //   现在叠加身体整体橙红呼吸染色（同样走 MaterialPropertyBlock）。
+    bool burning;
+    float burnUntil;
+
+    /// <summary>由 EnemyBurn 每次跳伤时调用，维持「正在燃烧」的视觉。</summary>
+    public void SetBurning(float duration)
+    {
+        burning = true;
+        burnUntil = Time.time + Mathf.Max(0.2f, duration);
+        RefreshTint();
+    }
+
+    /// <summary>熄火（燃烧结束时叫）。</summary>
+    public void StopBurning()
+    {
+        if (!burning)
+            return;
+        burning = false;
+        RefreshTint();
+    }
+    private Renderer[] markerRends;
+    private MaterialPropertyBlock markerMpb;
+    private Color markerColor = new Color(0f, 0f, 0f, 0f);
+
+    [Header("Health Bar / 头顶血条（P2-A2 2026-10-02）")]
+    [Tooltip("最大生命（被人为强化后会跟着涨）。starth 是当前生命。")]
+    public int maxHp;
+
+    /// <summary>【P2-A2】活着的敌人登记表（给血条 UI 用，避免每帧 FindObjectsOfType）</summary>
+    public static readonly List<EnemyHealth> All = new List<EnemyHealth>();
+
+    /// <summary>当前血量比例（0~1）</summary>
+    public float HpRatio { get { return maxHp <= 0 ? 0f : Mathf.Clamp01((float)starth / maxHp); } }
+
+    /// <summary>最大生命 / 基准生命 —— 血条用它把「生命强化」画成更宽的条</summary>
+    public float MaxHpWidthMul { get { return baseHp <= 0 ? 1f : (float)maxHp / baseHp; } }
+
+    /// <summary>该类敌人被强化过的层数（0 = 没被强化）</summary>
+    public int BuffLayers { get { return BuffRuntime.Get(kind).buffLayers; } }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void DomainResetAll()
+    {
+        All.Clear();
+    }
+
+    void OnEnable()
+    {
+        if (!All.Contains(this))
+            All.Add(this);
+    }
+
+    void OnDisable()
+    {
+        All.Remove(this);
+    }
+
+    private bool firstHitDone;
+    private float splitTimer;
+    private float splitDelay = -1f;
+    private bool hasSplit;
+    private AudioSource audioSource;
+    private ParticleSystem enenrypar;
+    private Animator enemyani;
+    private CapsuleCollider enecollider;
+    public bool isdead = false;
+    private bool isth = false;
+
+    [Tooltip("【P2.5-③】死亡后多久开始下沉消失（秒）。KayKit 的 Death_A 没有 StartSinking 动画事件，改由代码补；老素材仍由 clip 事件触发（重复调用无害）。")]
+    public float deathSinkDelay = 1.2f;
+
+    [Header("Drop Settings")]
+    public GameObject dropPrefab;          // ⭐ 死亡掉落实体
+    public float dropHeightOffset = 0.2f;  // ⭐ 掉落物的 Y 偏移
+    public GameObject dropPrefab1;
+    public float dropHeightOffset1 = 0.2f;
+
+    private void Awake()
+    {
+        audioSource = GetComponent<AudioSource>();
+        // 【P2-C5】受击火花：导入包默认 startLifetime = 5s / startSpeed = 10，
+        //   每次挨打都在玩家眼前撒一把 5 秒不散的火花 → 按特效总强度缩放。
+        //   另外不能直接用 GetComponentInChildren：部分敌人身上 DeathParticles
+        //   排在 HitParticles 前面，会误取到「死亡爆炸」当受击特效。
+        enenrypar = FindHitParticles();
+        // 整个敌人身上的粒子都缩（受击 + 死亡）；
+        // 注意这里**不用** ApplyExplosion —— 受击火花基础值本来就小，再压一半就看不见了
+        FxScale.ApplyIn(gameObject, 1f);
+        // 【P2.5-②】换皮后 Animator 搬到了模型根（Visual_Kenney）上。
+        //   这里改成「先自己，再子级」，两种摆法都能取到；否则第 438 行 SetTrigger 会空引用。
+        enemyani = GetComponent<Animator>();
+        if (enemyani == null) enemyani = GetComponentInChildren<Animator>(true);
+        enecollider = GetComponent<CapsuleCollider>();
+
+        // 新增：空值判断，避免缺少组件导致空引用报错
+        if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
+        if (enecollider == null) enecollider = gameObject.AddComponent<CapsuleCollider>();
+
+        kind = BuffRuntime.DetectKind(gameObject);
+        baseHp = starth;
+        maxHp = starth;                     // 【P2-A2】默认最大生命 = 当前生命
+        baseScale = transform.localScale;
+    }
+
+    /// <summary>【P2-C5】优先取名字里带 Hit 的那个粒子系统；实在没有再退回第一个。</summary>
+    ParticleSystem FindHitParticles()
+    {
+        ParticleSystem[] all = GetComponentsInChildren<ParticleSystem>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null)
+                continue;
+            if (all[i].gameObject.name.Contains("Hit"))
+                return all[i];
+        }
+        return all.Length > 0 ? all[0] : null;
+    }
+
+    private void Start()
+    {
+        if (!isClone)
+            ApplyKindStats();
+        else
+            firstHitDone = false;
+
+        RefreshTint();   // 【P2-A2】新刷出来的敌人也要带上"被强化"标记
+    }
+
+    void ApplyKindStats()
+    {
+        var stats = BuffRuntime.Get(kind);
+        starth = Mathf.Max(1, Mathf.RoundToInt(baseHp * stats.hpMul));
+        maxHp = starth;                     // 【P2-A2】把强化后的生命记为最大值（血条宽度用它）
+        transform.localScale = baseScale * stats.sizeMul;
+
+        NavMeshAgent navAgent = GetComponent<NavMeshAgent>();
+        if (navAgent != null)
+        {
+            navAgent.radius *= stats.sizeMul;
+            navAgent.height *= stats.sizeMul;
+        }
+    }
+
+    /// 【P2-A1 · 2026-10-02】场上已有的敌人也要吃到「生命强化」增量。
+    /// 口径与 Start() 的 baseHp * stats.hpMul 一致：按增量乘，不重置。
+    public void ScaleCurrentHp(float mul)
+    {
+        if (mul <= 0f || Mathf.Approximately(mul, 1f))
+            return;
+        starth = Mathf.Max(1, Mathf.RoundToInt(starth * mul));
+        maxHp = Mathf.Max(1, Mathf.RoundToInt(maxHp * mul));   // 【P2-A2】最大值同步，血条才会变宽
+    }
+
+    /// 【P2-A1 · 2026-10-02】场上已有的敌人也要吃到「体积强化」增量。
+    public void ScaleSize(float mul)
+    {
+        if (mul <= 0f || Mathf.Approximately(mul, 1f))
+            return;
+        transform.localScale *= mul;
+        NavMeshAgent nav = GetComponent<NavMeshAgent>();
+        if (nav != null)
+        {
+            nav.radius *= mul;
+            nav.height *= mul;
+        }
+    }
+
+    void Update()
+    {
+        if (isth)
+        {
+            transform.Translate(-transform.up * Time.deltaTime);
+        }
+
+        TickSplit();
+        TickFrozen();
+        TickBurn();
+    }
+
+    /// <summary>【P2-C5f】燃烧期间每帧刷新——颜色在呼吸变化，不刷就看不出脉动。</summary>
+    void TickBurn()
+    {
+        if (!burning)
+            return;
+        if (Time.time >= burnUntil)
+        {
+            StopBurning();
+            return;
+        }
+        RefreshTint();
+    }
+
+    /// <summary>
+    /// 【P2-A3 · 2026-10-02】冰冻改为「有时长上限」。
+    /// 原实现：`if (freezeSlow > 0.001f) frozen = true;` —— 全文没有任何置回 false，
+    /// 一旦被打中就永久减速（最高 −80%）且玩家看不出来。
+    /// </summary>
+    void TickFrozen()
+    {
+        if (!frozen)
+            return;
+        if (Time.time >= frozenUntil)
+        {
+            frozen = false;
+            RefreshTint();
+        }
+    }
+
+    void ApplyFrozen(float duration = -1f)
+    {
+        frozen = true;
+        float d = duration > 0f ? duration : frozenDuration;
+        frozenUntil = Time.time + Mathf.Max(0.5f, d);
+        RefreshTint();
+    }
+
+    /// <summary>
+    /// 【P2-C1 · FROST 材料】被武器命中时触发的冻结（区别于全局 freezeSlow 强化）。
+    /// 减速值存在敌人自己身上，所以不同敌人可以被不同武器冻到不同程度。
+    /// </summary>
+    public void ApplyFrost(float duration, float slow, float vulnerability)
+    {
+        if (slow > 0f)
+            frostSlowOverride = slow;
+        if (vulnerability > frozenVulnerability)
+            frozenVulnerability = vulnerability;
+        ApplyFrozen(duration);
+    }
+
+    /// <summary>
+    /// 【P2-A2 · 2026-10-02】统一染色（把「代价」变成战局里看得见的东西）：
+    ///   * 冰冻中        -> 蓝（优先级最高，因为是即时状态）
+    ///   * 该类被强化过  -> 越红越强（层数 × buffMarkStrength），兑现亮点三「敌人即风险标签」
+    ///   * 都没有        -> 白（原色）
+    /// 用 MaterialPropertyBlock，不改共享材质（因此多个同类敌人可各自不同色）。
+    /// </summary>
+    public void RefreshTint()
+    {
+        int layers = BuffRuntime.Get(kind).buffLayers;
+
+        Color c;
+        if (frozen)
+            c = new Color(0.12f, 0.45f, 1f, 1f);   // 【P2-A3b】加深加饱和（原 0.45/0.78/1 太淡，看不出）
+        else if (burning)
+        {
+            // 【P2-C5f】灼烧：橙红 ↔ 亮黄 呼吸（约 1.4s 一个周期）
+            //   比“头顶一把小火”显眼得多，而且远距离也能一眼分辨
+            float k = 0.5f + 0.5f * Mathf.Sin(Time.time * 9f);
+            c = Color.Lerp(new Color(1f, 0.28f, 0.04f), new Color(1f, 0.78f, 0.22f), k);
+        }
+        else if (layers > 0)
+            c = Color.Lerp(Color.white, new Color(1f, 0.25f, 0.15f), Mathf.Clamp01(layers * buffMarkStrength));
+        else
+            c = Color.white;
+
+        if (c == markerColor)
+            return;
+        markerColor = c;
+
+        if (markerRends == null)
+            markerRends = GetComponentsInChildren<Renderer>(true);
+        if (markerMpb == null)
+            markerMpb = new MaterialPropertyBlock();
+
+        for (int i = 0; i < markerRends.Length; i++)
+        {
+            Renderer r = markerRends[i];
+            if (r == null)
+                continue;
+            r.GetPropertyBlock(markerMpb);
+            markerMpb.SetColor("_Color", c);      // Standard
+            markerMpb.SetColor("_BaseColor", c);  // URP/Lit
+            r.SetPropertyBlock(markerMpb);
+        }
+    }
+
+    void TickSplit()
+    {
+        if (isdead || isClone || hasSplit)
+            return;
+
+        var stats = BuffRuntime.Get(kind);
+        if (stats.splitCount <= 0)
+            return;
+
+        if (splitDelay < 0f)
+            splitDelay = UnityEngine.Random.Range(12, 16);
+
+        splitTimer += Time.deltaTime;
+        if (splitTimer >= splitDelay)
+            DoSplit(stats.splitCount);
+    }
+
+    void DoSplit(int extraCopies)
+    {
+        if (hasSplit || isdead || extraCopies <= 0)
+            return;
+
+        hasSplit = true;
+        isClone = true;
+
+        starth = Mathf.Max(1, starth / 2);
+        maxHp = Mathf.Max(1, maxHp / 2);    // 【P2-A2】最大值同步
+        transform.localScale *= 0.5f;
+
+        NavMeshAgent navAgent = GetComponent<NavMeshAgent>();
+        if (navAgent != null)
+        {
+            navAgent.speed *= 1.25f;
+            navAgent.radius *= 0.5f;
+            navAgent.height *= 0.5f;
+        }
+
+        for (int i = 0; i < extraCopies; i++)
+        {
+            float ang = extraCopies == 1 ? 90f : (360f / extraCopies) * i;
+            Vector3 pos = transform.position + Quaternion.Euler(0f, ang, 0f) * Vector3.forward * 1.4f;
+            GameObject clone = Instantiate(gameObject, pos, transform.rotation);
+            NavMeshAgent cloneNav = clone.GetComponent<NavMeshAgent>();
+            if (cloneNav != null)
+            {
+                cloneNav.Warp(pos);
+            }
+        }
+    }
+
+    private float hitFxWindow = -999f;
+    private int hitFxCount;
+
+    public void takedamage(int amount, Vector3 hitpoint, float mergeWindow = 0f)
+    {
+        if (isdead == true)
+            return;
+
+        if (Time.time - hitFxWindow >= 1f)
+        {
+            hitFxWindow = Time.time;
+            hitFxCount = 0;
+        }
+        if (hitFxCount < 2)
+        {
+            hitFxCount++;
+            audioSource.Play();
+            if (enenrypar != null)
+            {
+                enenrypar.transform.position = hitpoint;
+                enenrypar.Play();
+            }
+        }
+
+        if (!firstHitDone)
+        {
+            firstHitDone = true;
+            float reduce = BuffRuntime.Get(kind).firstHitReduce;
+            if (reduce > 0f)
+                amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f - reduce)));
+        }
+
+        // 【P2-A3b · 2026-10-02】冰冻易伤：已被冻结的敌人多吃 frozenVulnerability（默认 +30%）。
+        // 原冰冻只有减速，而小怪 2~3 枪就死 -> 减速窗口根本用不上，等于废卡。
+        // 加易伤后，冰冻立刻对**所有**敌人有价值（可控的增伤 debuff）。
+        // 注：本帧刚刚触发冻结的那一下**不**吃加成（frozen 在下面才置位）。
+        bool vulnerableHit = false;
+        if (frozen && frozenVulnerability > 0f)
+        {
+            amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f + frozenVulnerability)));
+            vulnerableHit = true;
+        }
+
+        if (BuffRuntime.Player.freezeSlow > 0.001f)
+            ApplyFrozen();
+
+        // 【P2-A2-③ · 2026-10-02】受击伤害数字：
+        // 让「伤害强化 / 首击减伤 / 冰冻易伤」都能被看见（之前只存在于面板文字里）
+        DamageNumberUI.instance?.Show(hitpoint, amount, vulnerableHit, transform, mergeWindow);
+
+        starth -= amount;
+        if (starth <= 0)
+            death();
+    }
+
+    private void death()
+    {
+        // 新增：防止重复触发死亡逻辑（避免多次范围伤害）
+        if (isdead) return;
+        isdead = true;
+
+        var attack = GetComponent<EnemyAttack>();
+        if (attack != null)
+            attack.enabled = false;
+
+        // 原有：掉落物逻辑（保留不变，仅优化dropPrefab1的注释）
+        if (dropPrefab != null)
+        {
+            Vector3 dropPos = transform.position + Vector3.up * dropHeightOffset;
+            Instantiate(dropPrefab, dropPos, Quaternion.identity);
+        }
+        if (dropPrefab1 != null)
+        {
+            Vector3 dropPos = transform.position + Vector3.up * dropHeightOffset1;
+            GameObject drop = Instantiate(dropPrefab1, dropPos, Quaternion.identity);
+            Destroy(drop, 1f); // ⭐ 1秒后消失
+        }
+
+        // 原有：计分与死亡状态逻辑（保留不变）
+        ScoreBoard.scroes += 10;
+        BuffRuntime.NotifyEnemyKilled();
+        GameManager.NotifyKill();
+        if (UnityEngine.Random.Range(0, 10) == 0)
+            HeartPickup.Spawn(transform.position + Vector3.up * dropHeightOffset);
+
+        if (enemyani != null) enemyani.SetTrigger("DEA");
+
+        // 【P2.5-③】老素材靠 Death clip 上的 StartSinking 动画事件消失；
+        //   换成 KayKit 骷髅后新 clip 无该事件 -> 尸体永久躺在原地。代码补上。
+        if (deathSinkDelay > 0f) Invoke("StartSinking", deathSinkDelay);
+        else StartSinking();
+        var colliders = GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < colliders.Length; i++)
+            colliders[i].enabled = false;
+
+        // 新增：空值判断，避免缺少NavMeshAgent/Rigidbody报错
+        NavMeshAgent navAgent = GetComponent<NavMeshAgent>();
+        if (navAgent != null) navAgent.enabled = false;
+
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb != null) rb.isKinematic = true;
+
+        // 原有：死亡音效逻辑（保留不变）
+        audioSource.clip = Deaclip;
+        audioSource.Play();
+    }
+
+    public void StartSinking()
+    {
+        isth = true;
+        Destroy(gameObject, 0.5f);
+    }
+}

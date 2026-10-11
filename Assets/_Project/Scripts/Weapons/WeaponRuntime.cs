@@ -51,6 +51,16 @@ public class WeaponRuntime : MonoBehaviour
     const float MouseAimFallback = 20f;
 
     /// <summary>给 GunManager 用来换枪（只换数据，不换组件）。</summary>
+    /// <summary>【P2.5·S5-5】开火音事件名：融合枪（id 形如 AR_BURN）折回基础枪（AR）—— 30 融合共用基础枪开火音</summary>
+    string FireEventId()
+    {
+        string id = def != null ? def.id : null;
+        if (string.IsNullOrEmpty(id)) return null;
+        int us = id.IndexOf('_');
+        if (us > 0) id = id.Substring(0, us);
+        return "SFX_Fire_" + id;
+    }
+
     public void Configure(WeaponDefinition d)
     {
         def = d;
@@ -145,7 +155,7 @@ public class WeaponRuntime : MonoBehaviour
             if (hold && Time.time >= nextShotSound)
             {
                 nextShotSound = Time.time + ShotSoundGap;
-                CombatUtil.PlayGunShot(audioSource);
+                CombatUtil.PlayGunShot(audioSource, FireEventId());
             }
             else if (!hold)
             {
@@ -191,7 +201,7 @@ public class WeaponRuntime : MonoBehaviour
             muzzleLight.enabled = true;
             lightTimer = 0f;
         }
-        CombatUtil.PlayGunShot(audioSource);
+        CombatUtil.PlayGunShot(audioSource, FireEventId());
     }
 
     /// <summary>单发：一条射线打一个目标。</summary>
@@ -434,7 +444,8 @@ public class WeaponRuntime : MonoBehaviour
 
         CombatUtil.HurtEnemiesInSphere(pos, def.explosionRadius, Mathf.RoundToInt(def.explosionDamage));
 
-        if (def.explosionSound != null)
+        // 【P2.5·S5-5】爆炸音：音效库优先（换音效只改 SoundLibrary），找不到才回退 def.explosionSound
+        if (!SoundLibrary.PlayAt("SFX_Explosion", fxPos, 1f) && def.explosionSound != null)
             AudioManager.PlayOneShotAt(def.explosionSound, fxPos, 1f);
 
         // 原 WeaponFlameNade：爆炸后给幸存者挂点燃

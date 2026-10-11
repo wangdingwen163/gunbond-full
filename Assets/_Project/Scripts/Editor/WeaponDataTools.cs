@@ -131,7 +131,9 @@ public static class WeaponDataTools
 
         ParticleSystem fxGrenade = SubFx(FxGrenadeId);
         ParticleSystem fxSniperNade = SubFx(FxSniperNadeId);
-        AudioClip boom = LoadSub<AudioClip>(SoundPackGuid, ExplosionSoundId);
+        // 【P2.5·S5-5】不再从教程 SoundPack guid 取爆炸音（换素材后会静默变 null，且是教程素材）。
+        // 运行期改由 SoundLibrary 按事件名 "SFX_Explosion" 播放（见 WeaponRuntime）。
+        AudioClip boom = null;
         if (fxGrenade == null || boom == null)
             Debug.LogWarning("[WeaponDataTools] 爆炸特效/音效没能按 guid 取到（P2.5 换素材后会变），留空即可。");
 

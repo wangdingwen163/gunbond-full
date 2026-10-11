@@ -139,8 +139,15 @@ public static class CombatUtil
         return fallback;
     }
 
-    public static void PlayGunShot(AudioSource src)
+    /// <summary>【P2.5·S5-5】eventId 非空且音效库里有 ⇒ 优先用库（换音效只改 SoundLibrary）；否则回退旧 clip</summary>
+    public static void PlayGunShot(AudioSource src, string eventId = null)
     {
+        Vector3 p0 = Vector3.zero;
+        if (Camera.main != null) p0 = Camera.main.transform.position;
+        else if (src != null) p0 = src.transform.position;
+        if (!string.IsNullOrEmpty(eventId) && SoundLibrary.PlayAt(eventId, p0, 1f))
+            return;
+
         AudioClip clip = null;
         if (src != null)
             clip = src.clip;

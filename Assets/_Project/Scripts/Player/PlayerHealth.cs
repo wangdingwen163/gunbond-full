@@ -203,7 +203,9 @@ public class PlayerHealth : MonoBehaviour
         damage = true;
         lastHurtTime = Time.time;
         regenAccumulator = 0f;
-        playaudio.Play();
+        // 【P2.5·S5-5】受伤音：库优先（SFX_Player_Hurt）
+        if (!SoundLibrary.Play("SFX_Player_Hurt"))
+            playaudio.Play();
 
         int dmg = amount;
         if (armor > 0 && dmg > 0)
@@ -237,8 +239,12 @@ public class PlayerHealth : MonoBehaviour
             return;
         ispd = true;
 
-        playaudio.clip = playeraudioClip;
-        playaudio.Play();
+        // 【P2.5·S5-5】死亡音：库优先（SFX_Player_Death），找不到回退旧 clip
+        if (!SoundLibrary.Play("SFX_Player_Death"))
+        {
+            playaudio.clip = playeraudioClip;
+            playaudio.Play();
+        }
         if (animator != null) animator.SetTrigger("die");
 
         DisablePlayerComponents();
