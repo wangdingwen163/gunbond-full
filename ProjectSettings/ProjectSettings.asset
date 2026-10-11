@@ -12,7 +12,7 @@ PlayerSettings:
   targetDevice: 2
   useOnDemandResources: 0
   accelerometerFrequency: 60
-  companyName: 王鼎文
+  companyName: "\u738B\u9F0E\u6587"
   productName: GUNBOND
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
@@ -659,7 +659,7 @@ PlayerSettings:
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:
-    Standalone: 0
+    Standalone: 1
   il2cppCompilerConfiguration:
     Standalone: 1
   il2cppCodeGeneration: {}
