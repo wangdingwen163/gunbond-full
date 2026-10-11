@@ -103,6 +103,9 @@ public static class P2_5_PlayHarness
         SessionState.SetInt("h_dmgm", EnvI("GB_H_DMG", 0));
         SessionState.SetInt("h_bufm", EnvI("GB_H_BUFF", 0));
         SessionState.SetInt("h_dmgc", 0);
+        SessionState.SetInt("h_aum", EnvI("GB_H_AUDIO", 0));
+        SessionState.SetInt("h_auc", 0);
+        SessionState.SetString("h_auddump", "");
         SessionState.SetInt("h_bufc", 0);
         SessionState.SetString("h_pzdump", "");
         splEnemy = null;
@@ -188,6 +191,47 @@ public static class P2_5_PlayHarness
             }
 
             // 【P2.5-77】暂停菜单实测：打开它并把每个 RectTransform 的上下边 dump 出来
+            // 【P2.5-79】音频验收：开机时谁在响 + 融合枪开火音事件名 + BGM 有效音量
+            if (SessionState.GetInt("h_aum", 0) == 1 && Time.time > 0.5f && SessionState.GetInt("h_auc", 0) == 0)
+            {
+                SessionState.SetInt("h_auc", 1);
+                var ab = new StringBuilder();
+                var srcs = Object.FindObjectsOfType<AudioSource>();
+                ab.AppendLine("[AUDIO] 开机时场景里的音源数 = " + srcs.Length);
+                foreach (var s in srcs)
+                {
+                    if (s == null) continue;
+                    ab.AppendLine("[AUDIO]   " + s.gameObject.name
+                        + "  clip=" + (s.clip != null ? s.clip.name : "(null)")
+                        + "  playing=" + s.isPlaying + "  vol=" + s.volume.ToString("F3")
+                        + "  onAwake=" + s.playOnAwake + "  loop=" + s.loop);
+                }
+                float mv = AudioManager.MusicVolume;
+                ab.AppendLine("[AUDIO] MusicVolume=" + mv.ToString("F2")
+                    + "  MusicBoost=" + BgmDirector.MusicBoost.ToString("F2")
+                    + "  => 有效增益 " + (20f * Mathf.Log10(Mathf.Max(0.0001f, mv * BgmDirector.MusicBoost))).ToString("F1") + " dB");
+
+                var gm2 = GunManager.instance;
+                var wr2 = pl != null ? pl.GetComponentInChildren<WeaponRuntime>(true) : null;
+                var mif = typeof(WeaponRuntime).GetMethod("FireEventId", BindingFlags.NonPublic | BindingFlags.Instance);
+                foreach (var gid in new string[] { "AR", "AR+BURN", "FT+BURN", "SR+FROST", "GL+BLAST", "SG+PIERCE" })
+                {
+                    try
+                    {
+                        if (gm2 != null) gm2.EquipId(gid);
+                        if (wr2 != null && mif != null && wr2.def != null)
+                        {
+                            string ev = (string)mif.Invoke(wr2, null);
+                            ab.AppendLine("[AUDIO]   武器 " + gid + " (def.id=" + wr2.def.id + ") -> 事件 " + ev
+                                + "  库里有=" + SoundLibrary.Has(ev));
+                        }
+                    }
+                    catch (System.Exception ex) { ab.AppendLine("[AUDIO]   " + gid + " 异常 " + ex.Message); }
+                }
+                SessionState.SetString("h_auddump", ab.ToString());
+                Progress(ab.ToString());
+            }
+
             // 【P2.5-78】伤害数字避让验收：同一世界点同一帧连弹 8 个（最坏情形），量两两距离
             if (SessionState.GetInt("h_dmgm", 0) == 1 && Time.time > 3f && SessionState.GetInt("h_dmgc", 0) == 0)
             {
@@ -491,6 +535,9 @@ public static class P2_5_PlayHarness
         sb.AppendLine("[边界] 最大 |coord| = " + SessionState.GetFloat(K_MAXC, 0f).ToString("F2") + " m（墙在 40.0）");
         sb.AppendLine("[寻路] Agent 离网采样(出生3s后) = " + SessionState.GetInt(K_OFFNAV, 0) + "   卡死>2.5s 累计 = " + SessionState.GetInt(K_STUCK, 0));
         sb.AppendLine("[健全] NaN/Inf 位置采样 = " + SessionState.GetInt(K_NAH, 0) + "   Console Error/Exception = " + errCount);
+        if (SessionState.GetInt("h_aum", 0) == 1)
+            sb.AppendLine(SessionState.GetString("h_auddump", "(无 audio dump)"));
+
         if (SessionState.GetInt("h_dmgm", 0) == 1)
             sb.AppendLine(SessionState.GetString("h_dmgdump", "(无 dmg dump)"));
 

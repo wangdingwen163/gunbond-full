@@ -15,6 +15,13 @@ public class BgmDirector : MonoBehaviour
 
     const string MenuPath = "GUNBOND/BGM_Menu";
     const string BattlePath = "GUNBOND/BGM_Battle";
+    /// <summary>【P2.5-79】BGM 响度补偿。
+    ///   实测：BGM_Battle 整体 RMS = −19.0 dBFS、BGM_Menu = −23.0 dBFS；MusicVolume 默认 0.55(−5.2 dB)
+    ///   ⇒ 有效 −24.2 / −28.2 dBFS，比开火(−13)/爆炸(−11) 低太多 ⇒ 鼎文反馈「BGM 音量小」。
+    ///   1.8× = +5.1 dB ⇒ 有效 ≈ −19.1 / −23.1 dBFS。峰值仍只有 −6.1 dBFS，不会削波。
+    ///   注意：游戏里目前没有「音乐」滑杆，MusicVolume 只能靠存档默认值 ⇒ 这一档必须写死。</summary>
+    public const float MusicBoost = 1.8f;
+
     const float FadeOutSec = 0.45f;
     const float FadeInSec = 0.9f;
 
@@ -115,6 +122,6 @@ public class BgmDirector : MonoBehaviour
             if (fade >= 1f) { fade = 1f; phase = 0; }
         }
 
-        s.volume = AudioManager.MusicVolume * fade;
+        s.volume = AudioManager.MusicVolume * fade * MusicBoost;   // 【P2.5-79】+5.1 dB
     }
 }

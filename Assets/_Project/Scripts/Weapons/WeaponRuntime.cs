@@ -56,8 +56,12 @@ public class WeaponRuntime : MonoBehaviour
     {
         string id = def != null ? def.id : null;
         if (string.IsNullOrEmpty(id)) return null;
-        int us = id.IndexOf('_');
-        if (us > 0) id = id.Substring(0, us);
+        // 【P2.5-79】融合枪 id 形如 AR+BURN / FT+BURN（用 '+' 拼元素名）。
+        //   原来按 '_' 切 —— 融合 id 里根本没有 '_' ⇒ 切不掉 ⇒ 事件名 "SFX_Fire_AR+BURN" 库里不存在
+        //   ⇒ 所有融合枪都在走「回退旧 clip」的错路（实测：FT+BURN 本该是喷火声，实际是别的）。
+        int cut = id.IndexOf('+');
+        if (cut <= 0) cut = id.IndexOf('_');   // 兜底：老写法 xxx_YYY
+        if (cut > 0) id = id.Substring(0, cut);
         return "SFX_Fire_" + id;
     }
 
