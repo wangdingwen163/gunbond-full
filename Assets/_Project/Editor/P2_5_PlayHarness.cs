@@ -23,7 +23,8 @@ public static class P2_5_PlayHarness
     const string K_FIRE="h_fire", K_TGF="h_tgf";
     const string K_PLAY="h_play";   // GB_H_PLAY=1 -> 强行进入 Playing（验 BGM 切战斗曲）
     const string K_SPL="h_spl", K_SPLS="h_spls", K_SPLID="h_splid", K_SPLHP0="h_splhp0", K_SPLMAX="h_splmx", K_SPLHP="h_splhp";   // GB_H_SPLIT=1 分裂命中验证
-    const string K_RF="h_rf";   // 真实开火(WeaponRuntime.Shoot)次数
+    const string K_RF="h_rf";
+    const string K_PAUSE="h_pz1";   // GB_H_PAUSE=1 打开暂停菜单并 dump 各 RectTransform（验按钮出界）   // 真实开火(WeaponRuntime.Shoot)次数
 
     static readonly Dictionary<int, float> stuckAcc = new Dictionary<int, float>();
     static readonly Dictionary<int, float> firstSeen = new Dictionary<int, float>();
@@ -94,6 +95,9 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_SPLMAX, -1);
         SessionState.SetInt(K_SPLHP, -1);
         SessionState.SetInt(K_RF, 0);
+        SessionState.SetInt(K_PAUSE, EnvI("GB_H_PAUSE", 0));
+        SessionState.SetInt("h_pz", 0);
+        SessionState.SetString("h_pzdump", "");
         splEnemy = null;
         SessionState.SetInt("h_pg", 0);
         SessionState.SetString(K_NOTES, string.Join("\n", notes.ToArray()));
@@ -174,6 +178,41 @@ public static class P2_5_PlayHarness
                                  + " 枪口=" + o.ToString("F3") + " 方向=" + d.ToString("F3"));
                     }
                 }
+            }
+
+            // 【P2.5-77】暂停菜单实测：打开它并把每个 RectTransform 的上下边 dump 出来
+            if (SessionState.GetInt(K_PAUSE, 0) == 1 && Time.time > 3f && SessionState.GetInt("h_pz", 0) == 0)
+            {
+                SessionState.SetInt("h_pz", 1);
+                PauseMenu.EnsureExists();
+                if (PauseMenu.instance != null) PauseMenu.instance.Pause();
+                var card = GameObject.Find("PauseCard");
+                var db = new StringBuilder();
+                if (card == null) db.AppendLine("[PAUSE] !! 找不到 PauseCard");
+                else
+                {
+                    var crt = card.GetComponent<RectTransform>();
+                    var cw = new Vector3[4]; crt.GetWorldCorners(cw);
+                    float cBy = cw[0].y, cTy = cw[2].y;             // 0=左下 2=右上
+                    db.AppendLine("[PAUSE] 卡片 size=" + crt.sizeDelta.ToString("F0")
+                        + "  world 底=" + cBy.ToString("F1") + " 顶=" + cTy.ToString("F1"));
+                    int outside = 0;
+                    foreach (Transform ch in card.transform)
+                    {
+                        var rt = ch as RectTransform;
+                        if (rt == null) continue;
+                        var w = new Vector3[4]; rt.GetWorldCorners(w);
+                        float by = w[0].y, ty = w[2].y;
+                        bool under = by < cBy - 0.01f, over = ty > cTy + 0.01f;
+                        if (under || over) outside++;
+                        db.AppendLine(string.Format("[PAUSE]   {0,-14} 底={1,7:F1}(距卡片底{2,7:F1}) 顶={3,7:F1}(距卡片顶{4,7:F1}) {5}",
+                            ch.name, by, by - cBy, ty, cTy - ty,
+                            under ? "!! 下边出界" : (over ? "!! 上边出界" : "OK")));
+                    }
+                    db.AppendLine("[PAUSE] 出界元素数 = " + outside);
+                }
+                SessionState.SetString("h_pzdump", db.ToString());
+                Progress(db.ToString());
             }
 
             if (splEnemy != null)
@@ -359,6 +398,9 @@ public static class P2_5_PlayHarness
         sb.AppendLine("[健全] NaN/Inf 位置采样 = " + SessionState.GetInt(K_NAH, 0) + "   Console Error/Exception = " + errCount);
         if (SessionState.GetInt(K_SPL, 0) == 1)
         {
+        if (SessionState.GetInt(K_PAUSE, 0) == 1)
+            sb.AppendLine(SessionState.GetString("h_pzdump", "(无 dump)"));
+
             int hp0 = SessionState.GetInt(K_SPLHP0, -1);
             int hpm = SessionState.GetInt(K_SPLMAX, -1);
             int hp  = SessionState.GetInt(K_SPLHP, -1);

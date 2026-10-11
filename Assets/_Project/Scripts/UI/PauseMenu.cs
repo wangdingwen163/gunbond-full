@@ -187,7 +187,7 @@ public class PauseMenu : MonoBehaviour
         dim.raycastTarget = true;
 
         var card = CreateUI("PauseCard", panel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(560f, 600f));
+            Vector2.zero, new Vector2(560f, 660f));
         var cardImg = card.AddComponent<Image>();
         cardImg.sprite = whiteSprite;
         cardImg.color = new Color(0.14f, 0.14f, 0.16f, 0.98f);
@@ -213,15 +213,17 @@ public class PauseMenu : MonoBehaviour
         volumeSlider = CreateVolumeSlider(card.transform);
         RefreshVolumeLabel(GameAudio.Volume);
 
-        CreateMenuButton(card.transform, "继续", new Vector2(0f, 262f),
+        CreateMenuButton(card.transform, "继续", new Vector2(0f, 392f),
             new Color(0.72f, 0.28f, 0.08f, 0.95f), Resume);
         // 【P2-C3】入口（D10）：暂停菜单里给一个完整图鉴
-        CreateMenuButton(card.transform, "融合图鉴", new Vector2(0f, 184f),
+        CreateMenuButton(card.transform, "融合图鉴", new Vector2(0f, 314f),
             new Color(0.20f, 0.34f, 0.30f, 0.95f), OpenCodex);
-        CreateMenuButton(card.transform, "重新开始", new Vector2(0f, 106f),
+        CreateMenuButton(card.transform, "重新开始", new Vector2(0f, 236f),
             new Color(0.28f, 0.28f, 0.3f, 0.95f), Restart);
-        CreateMenuButton(card.transform, "返回初始界面", new Vector2(0f, 28f),
+        CreateMenuButton(card.transform, "返回初始界面", new Vector2(0f, 158f),
             new Color(0.22f, 0.22f, 0.24f, 0.95f), ReturnToCover);
+        CreateMenuButton(card.transform, "退出游戏", new Vector2(0f, 80f),
+            new Color(0.34f, 0.16f, 0.16f, 0.95f), QuitGame);
 
         hotkeyBtn = CreateHotkeyButton();
         hotkeyBtn.SetActive(false);
@@ -334,6 +336,21 @@ public class PauseMenu : MonoBehaviour
         CodexUI.EnsureExists();
         if (CodexUI.instance != null)
             CodexUI.instance.Show();
+    }
+
+    /// <summary>【P2.5-77】退出游戏：编辑器里停播放，打包后 Application.Quit。</summary>
+    void QuitGame()
+    {
+        GameAudio.Save();
+        isOpen = false;
+        if (panel != null)
+            panel.SetActive(false);
+        Time.timeScale = 1f;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     void Restart()
