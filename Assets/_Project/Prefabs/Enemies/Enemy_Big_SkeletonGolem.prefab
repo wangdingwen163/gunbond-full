@@ -31,92 +31,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 903174144107009214}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &189303450836308766
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 7411979747595970172}
-  - component: {fileID: 7470754150728748761}
-  m_Layer: 6
-  m_Name: Hellephant
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &7411979747595970172
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 189303450836308766}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: -0.7071068, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 3698046449341625718}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!137 &7470754150728748761
-SkinnedMeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 189303450836308766}
-  m_Enabled: 0
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 3
-  m_RayTraceProcedural: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 20c2c861010d0ce49a4716087f02535e, type: 2}
-  - {fileID: 2100000, guid: 51d14e0fd3936be48bf8d5031d3e24c7, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  serializedVersion: 2
-  m_Quality: 0
-  m_UpdateWhenOffscreen: 0
-  m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 4300000, guid: b77f122f451a2394898a24191c26107c, type: 3}
-  m_Bones: []
-  m_BlendShapeWeights: []
-  m_RootBone: {fileID: 0}
-  m_AABB:
-    m_Center: {x: -1.0697428, y: -0.0020529032, z: 0.34928924}
-    m_Extent: {x: 1.102775, y: 1.464198, z: 1.4643228}
-  m_DirtyAABB: 0
 --- !u!1 &475097237697842710
 GameObject:
   m_ObjectHideFlags: 0
@@ -6252,7 +6166,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7411979747595970172}
   - {fileID: 6340319083173628477}
   - {fileID: 6481331862233073814}
   - {fileID: 8664158899867882248}
@@ -6295,7 +6208,7 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 24300002, guid: 8434b04884c414ac6b468e10945685e6, type: 2}
-  m_audioClip: {fileID: 8300000, guid: fce027b40770a44298a6f5a4233bfb04, type: 3}
+  m_audioClip: {fileID: 0}
   m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
@@ -6485,7 +6398,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ca90dc3719d16e84aaa0fc01a6c03d56, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Deaclip: {fileID: 8300000, guid: 8c615fd0429f34edf85539d70279360d, type: 3}
+  Deaclip: {fileID: 0}
   starth: 40
   kind: 0
   isClone: 0
@@ -6499,7 +6412,7 @@ MonoBehaviour:
   deathSinkDelay: 1.2
   dropPrefab: {fileID: 2433311303162201904, guid: ffa2b832a3c53cf468eb7128deccf38e, type: 3}
   dropHeightOffset: 0.28
-  dropPrefab1: {fileID: 3118450087316028989, guid: cbd63f62200c7fd4fad61552725f36c5, type: 3}
+  dropPrefab1: {fileID: 0}
   dropHeightOffset1: -5.5
 --- !u!114 &4463872045120120229
 MonoBehaviour:
