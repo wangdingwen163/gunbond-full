@@ -104,6 +104,9 @@ public static class P2_5_PlayHarness
         SessionState.SetInt("h_bufm", EnvI("GB_H_BUFF", 0));
         SessionState.SetInt("h_dmgc", 0);
         SessionState.SetInt("h_aum", EnvI("GB_H_AUDIO", 0));
+        SessionState.SetInt("h_curm", EnvI("GB_H_CUR", 0));
+        SessionState.SetInt("h_curc", 0);
+        SessionState.SetInt("h_pzw", 0);
         SessionState.SetInt("h_auc", 0);
         SessionState.SetString("h_auddump", "");
         SessionState.SetInt("h_bufc", 0);
@@ -191,6 +194,26 @@ public static class P2_5_PlayHarness
             }
 
             // 【P2.5-77】暂停菜单实测：打开它并把每个 RectTransform 的上下边 dump 出来
+            // 【P2.5-81】光标验收：先把封面收掉，造出「真·Playing」状态
+            if (SessionState.GetInt("h_curm", 0) == 1 && Time.time > 2.5f && SessionState.GetInt("h_curc", 0) == 0)
+            {
+                SessionState.SetInt("h_curc", 1);
+                var cov = GameObject.Find("GunbondCover");     // CoverUI.IsShowing = 该 panel 是否 activeInHierarchy
+                if (cov != null) cov.SetActive(false);
+                CoverUI.isOpen = false;
+                var gsu = Object.FindObjectOfType<GunSelectUI>();
+                if (gsu != null) { try { gsu.Hide(); } catch { } }
+                Progress("[CUR] 已收掉封面/选枪");
+            }
+
+            // 【P2.5-81】暂停后延迟复读光标（同帧读的是旧值：GameCursor.Update 还没跑）
+            if (SessionState.GetInt("h_pzw", 0) == 0 && Time.time > 4.5f && PauseMenu.isOpen)
+            {
+                SessionState.SetInt("h_pzw", 1);
+                Progress("[CUR] 暂停后（下一帧起）光标 visible=" + Cursor.visible
+                    + "  pauseOpen=" + PauseMenu.isOpen + "（期望 True）");
+            }
+
             // 【P2.5-79】音频验收：开机时谁在响 + 融合枪开火音事件名 + BGM 有效音量
             if (SessionState.GetInt("h_aum", 0) == 1 && Time.time > 0.5f && SessionState.GetInt("h_auc", 0) == 0)
             {
@@ -323,6 +346,10 @@ public static class P2_5_PlayHarness
             if (SessionState.GetInt(K_PAUSE, 0) == 1 && Time.time > 3f && SessionState.GetInt("h_pz", 0) == 0)
             {
                 SessionState.SetInt("h_pz", 1);
+                bool curBefore = Cursor.visible;   // 【P2.5-81】
+                Progress("[CUR] State=" + GameManager.State + "  pauseOpen=" + PauseMenu.isOpen
+                    + "  buffUI=" + BuffRuntime.uiOpen + "  cover=" + CoverUI.IsShowing
+                    + "  gunsel=" + GunSelectUI.IsShowing + "  visible=" + Cursor.visible);
                 PauseMenu.EnsureExists();
                 if (PauseMenu.instance != null) PauseMenu.instance.Pause();
                 var card = GameObject.Find("PauseCard");
@@ -350,6 +377,8 @@ public static class P2_5_PlayHarness
                     }
                     db.AppendLine("[PAUSE] 出界元素数 = " + outside);
                 }
+                db.AppendLine("[PAUSE] 光标 visible：暂停前=" + curBefore + " 暂停后=" + Cursor.visible
+                    + "  lockState=" + Cursor.lockState + "（期望 前 False / 后 True）");
                 SessionState.SetString("h_pzdump", db.ToString());
                 Progress(db.ToString());
             }
