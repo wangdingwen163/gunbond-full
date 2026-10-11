@@ -48,7 +48,7 @@ public class LevelDirector : MonoBehaviour
     {
         new WaveDef { name = "第 1 波", fast = 5, tank = 0, big = 0, window = 8f,  upgradeAfter = true },
         new WaveDef { name = "第 2 波", fast = 5, tank = 2, big = 0, window = 10f, upgradeAfter = true },
-        new WaveDef { name = "第 3 波", fast = 6, tank = 3, big = 0, window = 12f, upgradeAfter = true }
+        new WaveDef { name = "第 3 波", fast = 6, tank = 3, big = 0, window = 12f, upgradeAfter = false }
     };
 
     [Header("小 Boss")]

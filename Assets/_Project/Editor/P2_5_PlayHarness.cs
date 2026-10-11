@@ -213,7 +213,8 @@ public static class P2_5_PlayHarness
             if (SessionState.GetInt("h_godm", 0) == 1) DebugPanel.GodMode = true;
             if (SessionState.GetInt("h_autom", 0) == 1 && BuffRuntime.uiOpen && BuffChoiceUI.instance != null)
                 BuffChoiceUI.instance.AutoChoose(0);
-            if (SessionState.GetInt("h_lvm", 0) == 1 && SessionState.GetInt("h_lvc", 0) == 0 && Time.time > 0.5f)
+            // GB_H_LEVEL=2 -> 压节奏冒烟；=1 -> 只挂 dump（跑真计划）
+            if (SessionState.GetInt("h_lvm", 0) == 2 && SessionState.GetInt("h_lvc", 0) == 0 && Time.time > 0.5f)
             {
                 SessionState.SetInt("h_lvc", 1);
                 LevelDirector ld = LevelDirector.instance;
@@ -622,7 +623,7 @@ public static class P2_5_PlayHarness
         if (SessionState.GetInt(K_PAUSE, 0) == 1)
             sb.AppendLine(SessionState.GetString("h_pzdump", "(无 dump)"));
 
-        if (SessionState.GetInt("h_lvm", 0) == 1)
+        if (SessionState.GetInt("h_lvm", 0) >= 1)
         {
             LevelDirector ld = LevelDirector.instance;
             sb.AppendLine("[LEVEL] 导演 instance=" + (ld != null) + "  结算面板 isOpen=" + ResultScreenUI.isOpen);

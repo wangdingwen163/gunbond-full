@@ -25173,7 +25173,7 @@ MonoBehaviour:
     tank: 3
     big: 0
     window: 12
-    upgradeAfter: 1
+    upgradeAfter: 0
   bossName: "\u9AB7\u9AC5\u5DE8\u50CF"
   bossHpMul: 4
   bossScale: 1.45
