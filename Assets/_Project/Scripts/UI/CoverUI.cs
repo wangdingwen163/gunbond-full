@@ -241,15 +241,28 @@ public class CoverUI : MonoBehaviour
         //   实测「开始」落在 y724..782，而屏高只有 727 → 完全在屏幕外、点不到。
         //   改成中心锚定后，无论画布多大/被怎么推，按钮都在屏幕中央附近，点得到。
         var center = new Vector2(0.5f, 0.5f);
-        CreateMenuButton(panel.transform, "开始", new Vector2(0f, -196f),
+        CreateMenuButton(panel.transform, "开始", new Vector2(0f, -150f),
             new Color(0.72f, 0.28f, 0.08f, 0.95f), StartGameSkipTutorial, center);
-        CreateMenuButton(panel.transform, "进入教程", new Vector2(0f, -280f),
+        CreateMenuButton(panel.transform, "进入教程", new Vector2(0f, -230f),
             new Color(0.28f, 0.28f, 0.3f, 0.95f), EnterTutorial, center);
-        CreateMenuButton(panel.transform, "设置", new Vector2(0f, -364f),
+        CreateMenuButton(panel.transform, "设置", new Vector2(0f, -310f),
             new Color(0.22f, 0.22f, 0.24f, 0.95f), OpenSettings, center);
+        CreateMenuButton(panel.transform, "退出游戏", new Vector2(0f, -390f),
+            new Color(0.34f, 0.16f, 0.16f, 0.95f), QuitGame, center);
 
         BuildSettings(panel.transform);
         BuildTutorial(panel.transform);
+    }
+
+    /// <summary>【P2.5-78】封面「退出游戏」：编辑器里停播放，打包后 Application.Quit。</summary>
+    void QuitGame()
+    {
+        GameAudio.Save();
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     void BuildSettings(Transform parent)

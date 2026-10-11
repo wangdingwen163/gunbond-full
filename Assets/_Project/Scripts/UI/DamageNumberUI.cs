@@ -242,10 +242,41 @@ public class DamageNumberUI : MonoBehaviour
         c.a = 1f;
         n.text.color = c;
 
-        n.startPos = new Vector2(sp.x + Random.Range(-spreadPx, spreadPx), sp.y);
+        Vector2 cand = new Vector2(sp.x + Random.Range(-spreadPx, spreadPx), sp.y);
+        n.startPos = ResolveOverlap(cand, n);   // 【P2.5-78】避让：别和屏幕上已有的数字叠在一起
         n.rise = riseDistance;
         n.rt.position = new Vector3(n.startPos.x, n.startPos.y, 0f);
         n.bornAt = Time.unscaledTime;
+    }
+
+    /// <summary>【P2.5-78】避让。同一时刻多次命中落在同一处，数字会糊成一团。
+    ///   以「已有数字的当前位置」为准，左右交替把候选点推开，直到跟谁都不重叠。</summary>
+    Vector2 ResolveOverlap(Vector2 p, Num self)
+    {
+        const float MinDX = 36f;
+        const float MinDY = 22f;
+        for (int k = 0; k < 14; k++)
+        {
+            float off = k == 0 ? 0f : ((k + 1) / 2) * MinDX * (k % 2 == 1 ? 1f : -1f);
+            Vector2 q = new Vector2(p.x + off, p.y);
+            if (!Clashes(q, self, MinDX, MinDY))
+                return q;
+        }
+        return p;
+    }
+
+    bool Clashes(Vector2 q, Num self, float dx, float dy)
+    {
+        for (int i = 0; i < pool.Count; i++)
+        {
+            Num o = pool[i];
+            if (o == self || o.go == null || !o.go.activeSelf)
+                continue;
+            Vector2 r = o.rt.position;
+            if (Mathf.Abs(r.x - q.x) < dx && Mathf.Abs(r.y - q.y) < dy)
+                return true;
+        }
+        return false;
     }
 
     void LateUpdate()

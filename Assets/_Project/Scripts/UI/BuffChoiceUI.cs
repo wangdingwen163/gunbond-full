@@ -291,6 +291,44 @@ public class BuffChoiceUI : MonoBehaviour
         return card;
     }
 
+    /// <summary>【P2.5-78】按文字实际高度撑开标签框。
+    ///   原来 Box 高度写死 + verticalOverflow=Overflow ⇒ 长文案会溢出到下一个元素上（「自动回复 15%」那张牌的字重叠）。</summary>
+    static void FitLabel(Text t, float minH)
+    {
+        if (t == null)
+            return;
+        var le = t.GetComponent<LayoutElement>();
+        if (le == null)
+            return;
+        float h = Mathf.Max(minH, t.preferredHeight);
+        le.minHeight = h;
+        le.preferredHeight = h;
+    }
+
+    void FitCard(int i)
+    {
+        if (cards[i] == null)
+            return;
+        var rt = cards[i].GetComponent<RectTransform>();
+        // 先让宽度定下来（VerticalLayoutGroup 会改子物体宽度），preferredHeight 才准
+        LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+
+        FitLabel(playerTitles[i], 40f);
+        FitLabel(playerDescs[i], 84f);
+        FitLabel(enemyNames[i], 30f);
+        FitLabel(enemyTexts[i], 92f);
+        FitLabel(enemyStacks[i], 96f);
+
+        float need = 44f + 10f * 5f + 4f
+            + playerTitles[i].GetComponent<LayoutElement>().preferredHeight
+            + playerDescs[i].GetComponent<LayoutElement>().preferredHeight
+            + enemyNames[i].GetComponent<LayoutElement>().preferredHeight
+            + enemyTexts[i].GetComponent<LayoutElement>().preferredHeight
+            + enemyStacks[i].GetComponent<LayoutElement>().preferredHeight;
+        rt.sizeDelta = new Vector2(rt.sizeDelta.x, Mathf.Clamp(need, 500f, 620f));
+        LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+    }
+
     static void AddLayout(GameObject go, float height)
     {
         var le = go.AddComponent<LayoutElement>();
@@ -389,11 +427,15 @@ public class BuffChoiceUI : MonoBehaviour
 
             enemyTexts[i].text = "本次 " + lv + "\n" + o.enemyDesc;
             // 336px 里 "已有：" 本身占 ~51px，摘要按剩余 285px 预算裁
-            enemyStacks[i].text = "已有：" + BuffRuntime.EnemyBuffSummary(o.enemyKind, 285, 17);
+            enemyStacks[i].text = "已有：" + BuffRuntime.EnemyBuffSummary(o.enemyKind, 672, 17);   // 【P2.5-78】285->672：由「裁成一行省略号」改成两行
         }
 
         panel.transform.SetAsLastSibling();
         panel.SetActive(true);
+        // 【P2.5-78】适配必须放在「面板激活之后」：面板 inactive 时布局不参与计算，
+        //   量到的宽度是 RectTransform 默认的 100 ⇒ preferredHeight 全错（实测框高恒为 100）。
+        for (int i = 0; i < 3; i++)
+            FitCard(i);
         BuffRuntime.uiOpen = true;
         Time.timeScale = 0f;
         ArmPanel();

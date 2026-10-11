@@ -97,6 +97,13 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_RF, 0);
         SessionState.SetInt(K_PAUSE, EnvI("GB_H_PAUSE", 0));
         SessionState.SetInt("h_pz", 0);
+        SessionState.SetInt("h_uim", EnvI("GB_H_UI", 0));
+        SessionState.SetInt("h_uic", 0);
+        SessionState.SetString("h_coverdump", "");
+        SessionState.SetInt("h_dmgm", EnvI("GB_H_DMG", 0));
+        SessionState.SetInt("h_bufm", EnvI("GB_H_BUFF", 0));
+        SessionState.SetInt("h_dmgc", 0);
+        SessionState.SetInt("h_bufc", 0);
         SessionState.SetString("h_pzdump", "");
         splEnemy = null;
         SessionState.SetInt("h_pg", 0);
@@ -181,6 +188,94 @@ public static class P2_5_PlayHarness
             }
 
             // 【P2.5-77】暂停菜单实测：打开它并把每个 RectTransform 的上下边 dump 出来
+            // 【P2.5-78】伤害数字避让验收：同一世界点同一帧连弹 8 个（最坏情形），量两两距离
+            if (SessionState.GetInt("h_dmgm", 0) == 1 && Time.time > 3f && SessionState.GetInt("h_dmgc", 0) == 0)
+            {
+                SessionState.SetInt("h_dmgc", 1);
+                try
+                {
+                    DamageNumberUI.EnsureExists();
+                    var dn = DamageNumberUI.instance;
+                    Vector3 hp2 = pl != null ? pl.transform.position + Vector3.up * 1.2f : Vector3.up * 1.2f;
+                    for (int i = 0; i < 8; i++) dn.Show(hp2, 7, false);
+
+                    var dc = GameObject.Find("DamageCanvas");
+                    var pts = new List<Vector2>();
+                    var dd = new StringBuilder();
+                    if (dc != null)
+                        foreach (Transform ch in dc.transform)
+                        {
+                            if (!ch.gameObject.activeSelf) continue;
+                            var rt = ch as RectTransform;
+                            if (rt != null) pts.Add(rt.position);
+                        }
+                    int bad = 0;
+                    for (int i = 0; i < pts.Count; i++)
+                        for (int j = i + 1; j < pts.Count; j++)
+                        {
+                            float dx = Mathf.Abs(pts[i].x - pts[j].x), dy = Mathf.Abs(pts[i].y - pts[j].y);
+                            if (dx < 36f && dy < 22f) bad++;
+                        }
+                    dd.AppendLine("[DMG] 同帧弹 8 个 -> 活跃数字 " + pts.Count + " 个；"
+                        + (bad == 0 ? "【两两都不重叠】" : ("!! 重叠对数 = " + bad)));
+                    for (int i = 0; i < pts.Count; i++)
+                        dd.AppendLine("        #" + i + " (" + pts[i].x.ToString("F1") + ", " + pts[i].y.ToString("F1") + ")");
+                    SessionState.SetString("h_dmgdump", dd.ToString());
+                    Progress(dd.ToString());
+                }
+                catch (System.Exception ex) { Progress("[DMG] 异常: " + ex.Message); }
+            }
+
+            // 【P2.5-78】增益牌排版验收：真的弹一次三选一，量每张卡每个标签的「框高 vs 文字需要高」
+            if (SessionState.GetInt("h_bufm", 0) == 1 && Time.time > 4f && SessionState.GetInt("h_bufc", 0) == 0)
+            {
+                SessionState.SetInt("h_bufc", 1);
+                try
+                {
+                    BuffChoiceUI.EnsureExists();
+                    var bu = BuffChoiceUI.instance;
+                    var mi2 = typeof(BuffChoiceUI).GetMethod("ShowOffers", BindingFlags.NonPublic | BindingFlags.Instance);
+                    if (mi2 != null && bu != null) mi2.Invoke(bu, null);
+
+                    var panel = GameObject.Find("BuffChoicePanel");
+                    var bd = new StringBuilder();
+                    int bad = 0, nCard = 0;
+                    if (panel == null) bd.AppendLine("[BUFF] !! 找不到 BuffChoicePanel");
+                    else
+                        foreach (Transform card in panel.transform)
+                        {
+                            if (card.name != "BuffCard") continue;
+                            nCard++;
+                            var crt = card.GetComponent<RectTransform>();
+                            bd.AppendLine("[BUFF] 卡 " + nCard + " 高=" + crt.sizeDelta.y.ToString("F0"));
+                            foreach (Transform ch in card.transform)
+                            {
+                                var txt = ch.GetComponent<UnityEngine.UI.Text>();
+                                if (txt == null) continue;
+                                float box = ch.GetComponent<RectTransform>().rect.height;
+                                float need = txt.preferredHeight;
+                                bool over = need > box + 0.5f;
+                                if (over) bad++;
+                                bd.AppendLine(string.Format("[BUFF]    {0,-8} 框高={1,6:F1} 文字需要={2,6:F1} {3}",
+                                    ch.name, box, need, over ? "!! 会溢出压到下一个元素" : "OK"));
+                            }
+                        }
+                    bd.AppendLine("[BUFF] 卡片数=" + nCard + "  溢出标签数=" + bad);
+                    SessionState.SetString("h_buffdump", bd.ToString());
+                    Progress(bd.ToString());
+                }
+                catch (System.Exception ex) { Progress("[BUFF] 异常: " + ex.Message); }
+            }
+
+            // 【P2.5-78】封面按钮出界检查：开局封面还在，趁早 dump 一次
+            if (SessionState.GetInt("h_uim", 0) == 1 && Time.time > 0.3f && SessionState.GetInt("h_uic", 0) == 0)
+            {
+                SessionState.SetInt("h_uic", 1);
+                string cov = DumpPanel("GunbondCover");
+                SessionState.SetString("h_coverdump", cov);
+                Progress(cov);
+            }
+
             if (SessionState.GetInt(K_PAUSE, 0) == 1 && Time.time > 3f && SessionState.GetInt("h_pz", 0) == 0)
             {
                 SessionState.SetInt("h_pz", 1);
@@ -396,10 +491,20 @@ public static class P2_5_PlayHarness
         sb.AppendLine("[边界] 最大 |coord| = " + SessionState.GetFloat(K_MAXC, 0f).ToString("F2") + " m（墙在 40.0）");
         sb.AppendLine("[寻路] Agent 离网采样(出生3s后) = " + SessionState.GetInt(K_OFFNAV, 0) + "   卡死>2.5s 累计 = " + SessionState.GetInt(K_STUCK, 0));
         sb.AppendLine("[健全] NaN/Inf 位置采样 = " + SessionState.GetInt(K_NAH, 0) + "   Console Error/Exception = " + errCount);
-        if (SessionState.GetInt(K_SPL, 0) == 1)
-        {
+        if (SessionState.GetInt("h_dmgm", 0) == 1)
+            sb.AppendLine(SessionState.GetString("h_dmgdump", "(无 dmg dump)"));
+
+        if (SessionState.GetInt("h_bufm", 0) == 1)
+            sb.AppendLine(SessionState.GetString("h_buffdump", "(无 buff dump)"));
+
+        if (SessionState.GetInt("h_uim", 0) == 1)
+            sb.AppendLine(SessionState.GetString("h_coverdump", "(无封面 dump)"));
         if (SessionState.GetInt(K_PAUSE, 0) == 1)
             sb.AppendLine(SessionState.GetString("h_pzdump", "(无 dump)"));
+
+        if (SessionState.GetInt(K_SPL, 0) == 1)
+        {
+
 
             int hp0 = SessionState.GetInt(K_SPLHP0, -1);
             int hpm = SessionState.GetInt(K_SPLMAX, -1);
@@ -429,6 +534,34 @@ public static class P2_5_PlayHarness
         Progress(sb.ToString());
         SessionState.SetInt(K_ARM, 0);
         Kill();
+    }
+
+    /// <summary>【P2.5-78】面板直接子物体 vs 该面板矩形，找越界元素（世界坐标，避免坐标系混用）。</summary>
+    static string DumpPanel(string name)
+    {
+        var go = GameObject.Find(name);
+        if (go == null) return "[UI] !! 找不到 " + name;
+        var prt = go.GetComponent<RectTransform>();
+        if (prt == null) return "[UI] " + name + " 没有 RectTransform";
+        var pc = new Vector3[4]; prt.GetWorldCorners(pc);
+        float pBy = pc[0].y, pTy = pc[2].y;
+        var db = new StringBuilder();
+        db.AppendLine("[UI] " + name + " size=" + prt.sizeDelta.ToString("F0")
+            + " world 底=" + pBy.ToString("F1") + " 顶=" + pTy.ToString("F1"));
+        int outside = 0;
+        foreach (Transform ch in go.transform)
+        {
+            var rt = ch as RectTransform;
+            if (rt == null) continue;
+            var w = new Vector3[4]; rt.GetWorldCorners(w);
+            float by = w[0].y, ty = w[2].y;
+            bool under = by < pBy - 0.01f, over = ty > pTy + 0.01f;
+            if (under || over) outside++;
+            db.AppendLine(string.Format("[UI]   {0,-16} 底={1,7:F1}(距底{2,7:F1}) 顶={3,7:F1}(距顶{4,7:F1}) {5}",
+                ch.name, by, by - pBy, ty, pTy - ty, under ? "!! 下出界" : (over ? "!! 上出界" : "OK")));
+        }
+        db.AppendLine("[UI] " + name + " 出界元素数 = " + outside);
+        return db.ToString();
     }
 
     static bool Finite(Vector3 v) { return !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) || float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z)); }
