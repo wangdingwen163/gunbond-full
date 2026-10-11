@@ -36,6 +36,9 @@ public class PlayerMovement : MonoBehaviour
     {
         breachCount++;
         if (breachCount > 300) return;
+        // 【P2.5-83 · S6-1】越界取证只给「编辑器 / 开发版 build」——
+        //   Release 包不该在玩家安装目录里写 escape_log.txt。
+        if (!Application.isEditor && !Debug.isDebugBuild) return;
         try
         {
             string root = System.IO.Directory.GetParent(Application.dataPath).FullName;

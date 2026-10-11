@@ -19,6 +19,14 @@ public class DebugPanel : MonoBehaviour
     /// <summary>无敌：PlayerHealth.takedamage 会直接返回。</summary>
     public static bool GodMode;
 
+    /// <summary>【P2.5-83 · S6-1】调试面板只允许出现在「编辑器」或「开发版 build」里。
+    ///   Release 包（BuildScript 默认走 Release）连 GameObject 都不建 ——
+    ///   玩家不该在正式版里看到 F1/F2/F3/F4 那套东西。</summary>
+    public static bool Allowed
+    {
+        get { return Application.isEditor || Debug.isDebugBuild; }
+    }
+
     bool visible = true;
     bool built;
     GameObject root;
@@ -50,12 +58,19 @@ public class DebugPanel : MonoBehaviour
     {
         if (instance != null)
             return;
+        if (!Allowed)   // 【P2.5-83】Release 包不建调试面板
+            return;
         var go = new GameObject("DebugPanel");
         instance = go.AddComponent<DebugPanel>();
     }
 
     void Awake()
     {
+        if (!Allowed)   // 【P2.5-83】兜底：万一被别处挂上，也自己销毁
+        {
+            Destroy(gameObject);
+            return;
+        }
         if (instance != null && instance != this)
         {
             Destroy(gameObject);
