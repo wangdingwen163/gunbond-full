@@ -74,6 +74,8 @@ public class DropItem : MonoBehaviour
             MaterialWallet.mat += 1;
             BuffRuntime.AddCollected(1);
         }
+        // 【P2.5-80】拾取音（两条一直在库里、从没接过）
+        SoundLibrary.PlayAt(healAmount > 0 ? "SFX_Pickup_Heart" : "SFX_Pickup_Material", transform.position, 1f);
         Destroy(gameObject);
     }
 }

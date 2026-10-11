@@ -59,6 +59,13 @@ public class EnemyEntrance : MonoBehaviour
         else
             groundPos = transform.position;
 
+        // 【P2.5-80】三条登场音一直在库里、从没接过
+        string entId = s == EntranceStyle.Burst ? "SFX_Entrance_Burst"
+                     : s == EntranceStyle.Drop ? "SFX_Entrance_Drop"
+                     : s == EntranceStyle.Mist ? "SFX_Entrance_Mist" : null;
+        if (entId != null)
+            SoundLibrary.PlayAt(entId, groundPos, 1f);
+
         if (nav != null) nav.enabled = false;
         if (move != null) move.enabled = false;
         if (atk != null) atk.enabled = false;

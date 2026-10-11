@@ -252,6 +252,7 @@ public class WeaponRuntime : MonoBehaviour
                 continue;
 
             bool killed = CombatUtil.HurtEnemy(hits[i].collider, def.damage, hits[i].point);
+            SoundLibrary.PlayAt("SFX_Elem_Pierce_Hit", hits[i].point, 0.9f);   // 【P2.5-80】穿透元素
             end = hits[i].point;
             ApplyOnHit(enemy, killed, hits[i].point);
 
@@ -365,18 +366,29 @@ public class WeaponRuntime : MonoBehaviour
         if (enemy == null)
             return;
 
+        SoundLibrary.PlayAt("SFX_Hit_Enemy", point, 0.8f);   // 【P2.5-80】命中音（一直没接过）
+
         bool killAnchor = def.explosionAnchor == ExplosionAnchor.KillPoint;
 
         if (def.burnDps > 0f && (def.burnOnHit || killAnchor))
+        {
             ApplyBurn(enemy, def.burnDps, killAnchor);
+            SoundLibrary.PlayAt("SFX_Elem_Burn_Ignite", point, 1f);   // 【P2.5-80】
+        }
 
         // 【P2-C1】霜冻核心：命中减速 + 易伤
         if (def.frostOnHit)
+        {
             enemy.ApplyFrost(def.frostDuration, def.frostSlow, def.frostVulnerability);
+            SoundLibrary.PlayAt("SFX_Elem_Frost_Freeze", point, 1f);   // 【P2.5-80】
+        }
 
         // 【P2-C1】噬血核心：命中回血 / 回材料
         if (def.siphonHealth > 0 || def.siphonMaterial > 0f)
+        {
             ApplySiphon();
+            SoundLibrary.PlayAt("SFX_Elem_Siphon_Drain", point, 1f);   // 【P2.5-80】
+        }
 
         // 【P2-C1】爆裂核心：非 Explosion 模式也在命中点引爆
         //   （Explosion 模式自己在 FireExplosion 里炸；喷火这类高频武器按 hitExplosionCooldown 节流）
@@ -392,7 +404,10 @@ public class WeaponRuntime : MonoBehaviour
         }
 
         if (killed && killAnchor)
+        {
+            SoundLibrary.PlayAt("SFX_Elem_Frag_Shards", point, 1f);   // 【P2.5-80】碎片元素
             ExplodeAt(enemy.transform.position);
+        }
     }
 
     /// <summary>【P2-C1 · SIPHON 材料】命中回复生命 / 材料。</summary>
@@ -438,6 +453,9 @@ public class WeaponRuntime : MonoBehaviour
         CombatUtil.HurtEnemiesInSphere(pos, def.explosionRadius, Mathf.RoundToInt(def.explosionDamage));
 
         // 【P2.5·S5-5】爆炸音：音效库优先（换音效只改 SoundLibrary），找不到才回退 def.explosionSound
+        // 【P2.5-80】BLAST 元素专属爆炸声（SFX_Elem_Blast_Boom 一直没接过）
+        if (def != null && def.id != null && def.id.Contains("+BLAST"))
+            SoundLibrary.PlayAt("SFX_Elem_Blast_Boom", fxPos, 1f);
         if (!SoundLibrary.PlayAt("SFX_Explosion", fxPos, 1f) && def.explosionSound != null)
             AudioManager.PlayOneShotAt(def.explosionSound, fxPos, 1f);
 

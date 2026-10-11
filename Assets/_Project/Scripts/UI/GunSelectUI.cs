@@ -336,6 +336,7 @@ public class GunSelectUI : MonoBehaviour
 
     void PickFirstDirect(int id)
     {
+        UiSfx.Select();   // 【P2.5-80】
         if (UpgradeManager.instance != null)
             UpgradeManager.instance.ChooseGun(id);
         Hide();
@@ -350,6 +351,7 @@ public class GunSelectUI : MonoBehaviour
 
     void PickFusionDirect(string code)
     {
+        UiSfx.Select();   // 【P2.5-80】
         if (UpgradeManager.instance != null)
             UpgradeManager.instance.SecondSelect(code);
         Hide();
@@ -429,6 +431,7 @@ public class GunSelectUI : MonoBehaviour
         colors.pressedColor = new Color(0.75f, 0.72f, 0.68f, 1f);
         btn.colors = colors;
         btn.onClick.AddListener(onClick);
+        btn.onClick.AddListener(UiSfx.Click);   // 【P2.5-80】UI 点击音
 
         float barW = Mathf.Min(220f, cardW - 40f);
         var bar = CreateUI("Bar", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(barW, 8f));

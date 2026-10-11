@@ -318,6 +318,7 @@ public class PauseMenu : MonoBehaviour
         RefreshVolumeLabel(GameAudio.Volume);
         panel.transform.SetAsLastSibling();
         panel.SetActive(true);
+        UiSfx.Open();   // 【P2.5-80】
         Time.timeScale = 0f;
     }
 
@@ -327,6 +328,7 @@ public class PauseMenu : MonoBehaviour
         isOpen = false;
         if (panel != null)
             panel.SetActive(false);
+        UiSfx.Close();   // 【P2.5-80】
         Time.timeScale = 1f;
     }
 
@@ -375,6 +377,7 @@ public class PauseMenu : MonoBehaviour
     void ReturnToCover()
     {
         GameAudio.Save();
+        UiSfx.Back();   // 【P2.5-80】
         isOpen = false;
         CoverUI.skipToGunSelect = false;
         MaterialWallet.mat = MaterialWallet.StartMaterial;
@@ -404,6 +407,7 @@ public class PauseMenu : MonoBehaviour
         colors.pressedColor = new Color(0.7f, 0.68f, 0.64f, 1f);
         btn.colors = colors;
         btn.onClick.AddListener(onClick);
+        btn.onClick.AddListener(UiSfx.Click);   // 【P2.5-80】UI 点击音
 
         var text = CreateLabel(go.transform, "Text", label, 28, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
         SetRect(text.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

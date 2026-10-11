@@ -119,6 +119,7 @@ public class UpgradeManager : MonoBehaviour
         MaterialWallet.mat = System.Math.Max(0m, MaterialWallet.mat - fusionCost);
         // 【P2-C3】记进融合图鉴（幂等：重复合成同一条不会重复计数）
         FusionCodex.Mark(upgradeID);
+        SoundLibrary.Play("SFX_Fusion_Success");   // 【P2.5-80】融合成功音
         GunManager.instance?.EquipCombo(upgradeID);
         if (secondSelectPanel != null)
             secondSelectPanel.SetActive(false);

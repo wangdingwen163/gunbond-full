@@ -97,12 +97,14 @@ public class CodexUI : MonoBehaviour
 
         Refresh();
         root.SetActive(true);
+        UiSfx.Open();   // 【P2.5-80】
     }
 
     public void Hide()
     {
         if (root != null)
             root.SetActive(false);
+        UiSfx.Close();   // 【P2.5-80】
     }
 
     // ------------------------------------------------------------

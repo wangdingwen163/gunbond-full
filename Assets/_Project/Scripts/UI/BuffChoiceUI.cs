@@ -220,13 +220,13 @@ public class BuffChoiceUI : MonoBehaviour
             cardImgs[i] = cards[i].GetComponent<Image>();
             cards[i].AddComponent<ClickStamp>();
             var btn = cards[i].GetComponent<Button>();
-            btn.onClick.AddListener(() => { if (ClickOk(cards[index])) Choose(index); });
+            btn.onClick.AddListener(() => { if (ClickOk(cards[index])) Choose(index); else UiSfx.Error(); });   // 【P2.5-80】被挡=错误音
         }
 
         var skip = CreateButton(panel.transform, "跳过（+" + skipMaterialReward + " 材料）", new Vector2(0f, 70f), new Vector2(340f, 64f), new Color(0.25f, 0.25f, 0.28f, 0.95f));
         skip.gameObject.AddComponent<ClickStamp>();
         GameObject skipGo = skip.gameObject;
-        skip.onClick.AddListener(() => { if (ClickOk(skipGo)) Skip(); });
+        skip.onClick.AddListener(() => { UiSfx.Click(); if (ClickOk(skipGo)) Skip(); else UiSfx.Error(); });   // 【P2.5-80】
 
         panel.SetActive(false);
     }
@@ -436,6 +436,7 @@ public class BuffChoiceUI : MonoBehaviour
         //   量到的宽度是 RectTransform 默认的 100 ⇒ preferredHeight 全错（实测框高恒为 100）。
         for (int i = 0; i < 3; i++)
             FitCard(i);
+        UiSfx.Open();   // 【P2.5-80】
         BuffRuntime.uiOpen = true;
         Time.timeScale = 0f;
         ArmPanel();
@@ -447,6 +448,7 @@ public class BuffChoiceUI : MonoBehaviour
             return;
 
         BuffRuntime.ApplyOffer(currentOffers[index]);
+        SoundLibrary.Play("SFX_Upgrade_Choose");   // 【P2.5-80】
         Close();
     }
 
@@ -474,6 +476,7 @@ public class BuffChoiceUI : MonoBehaviour
 
         if (panel != null)
             panel.SetActive(false);
+        UiSfx.Close();   // 【P2.5-80】
 
         BuffRuntime.uiOpen = false;
         currentOffers = null;

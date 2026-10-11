@@ -516,6 +516,7 @@ public class CoverUI : MonoBehaviour
         colors.pressedColor = new Color(0.7f, 0.68f, 0.64f, 1f);
         btn.colors = colors;
         btn.onClick.AddListener(onClick);
+        btn.onClick.AddListener(UiSfx.Click);   // 【P2.5-80】UI 点击音
 
         var text = CreateLabel(go.transform, "Text", label, 30, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
         SetRect(text.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

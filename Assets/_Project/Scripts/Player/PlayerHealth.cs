@@ -110,6 +110,8 @@ public class PlayerHealth : MonoBehaviour
     public void AddArmor(int amount)
     {
         armor += Mathf.Max(0, amount);
+        if (amount > 0)
+            SoundLibrary.Play("SFX_Player_Armor");   // 【P2.5-80】
         RefreshHealthUI();
     }
 
@@ -178,6 +180,8 @@ public class PlayerHealth : MonoBehaviour
         {
             int add = Mathf.Min(hpRoom, remain);
             starthealth += add;
+        if (add > 0)
+            SoundLibrary.Play("SFX_Player_Heal");   // 【P2.5-80】
             remain -= add;
         }
 
