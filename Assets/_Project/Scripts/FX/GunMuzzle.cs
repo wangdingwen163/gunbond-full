@@ -1,9 +1,25 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 
+/// <summary>
+/// 枪口/弹道特效。
+///
+/// 【P2.5-69 改造】原来是「0.045m 细线 + 0.08s」，在俯视相机下紧贴地面，
+/// 看起来像「画在地上的一条线」。改成：
+///   ① 加法混合发光条 + 宽度收细 + 末端 alpha 渐隐
+///   ② 寿命内整体淡出（实时时钟，Time.timeScale=0 也能回收）
+///   ③ 长度截断 —— 远端只画前 16m，避免「一条贴地长线」
+///   ④ 命中点补一颗小火花
+/// 接口不变（Ensure / HideNow / FlashOn）。
+/// </summary>
 public class GunMuzzle : MonoBehaviour
 {
     LineRenderer builtIn;
+
+    static Material additiveMat;
+    static ParticleSystem spark;
+
+    const float MaxTracerLength = 16f;
 
     void Awake()
     {
@@ -37,16 +53,31 @@ public class GunMuzzle : MonoBehaviour
         }
     }
 
-
     public void HideNow()
     {
         SuppressBuiltIn();
     }
 
-    public static void FlashOn(Component host, Vector3 from, Vector3 to, float duration = 0.08f)
+    public static void FlashOn(Component host, Vector3 from, Vector3 to, float duration = 0.07f)
     {
         Ensure(host);
         SpawnTracer(host, from, to, duration);
+    }
+
+    static Material Additive()
+    {
+        if (additiveMat != null) return additiveMat;
+        // 优先用 Resources 里的材质资产，避免 build 时 Shader.Find 被剥离
+        additiveMat = Resources.Load<Material>("M_Tracer");
+        if (additiveMat != null) return additiveMat;
+        Shader sh = Shader.Find("Legacy Shaders/Particles/Additive");
+        if (sh == null) sh = Shader.Find("Particles/Additive");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        if (sh == null) sh = Shader.Find("Unlit/Color");
+        if (sh == null) return null;
+        additiveMat = new Material(sh);
+        additiveMat.name = "M_TracerAdditive";
+        return additiveMat;
     }
 
     static void SpawnTracer(Component host, Vector3 from, Vector3 to, float duration)
@@ -57,63 +88,127 @@ public class GunMuzzle : MonoBehaviour
         lr.shadowCastingMode = ShadowCastingMode.Off;
         lr.receiveShadows = false;
         lr.positionCount = 2;
+
+        // 长度截断：太远的命中点只画前段，避免弹道贴着地面拖一条长线
+        Vector3 delta = to - from;
+        float len = delta.magnitude;
+        if (len > MaxTracerLength)
+            to = from + delta / len * MaxTracerLength;
+
         lr.SetPosition(0, from);
         lr.SetPosition(1, to);
-        lr.startWidth = 0.045f;
-        lr.endWidth = 0.045f;
-        lr.numCapVertices = 2;
-        lr.startColor = new Color(1f, 0.92f, 0.25f, 1f);
-        lr.endColor = new Color(1f, 0.75f, 0.1f, 1f);
 
-        LineRenderer src = host != null ? host.GetComponent<LineRenderer>() : null;
-        if (src != null && src.sharedMaterial != null)
-            lr.sharedMaterial = src.sharedMaterial;
+        float w = 0.032f;
+        lr.widthMultiplier = w;
+        lr.startWidth = w;
+        lr.endWidth = w * 0.3f;
+        lr.numCapVertices = 2;
+        lr.startColor = new Color(1f, 0.96f, 0.62f, 1f);
+        lr.endColor = new Color(1f, 0.55f, 0.16f, 0f);   // 末端 alpha=0 → 渐隐
+
+        Material m = Additive();
+        if (m != null) lr.sharedMaterial = m;
         else
         {
-            Shader sh = Shader.Find("Sprites/Default");
-            if (sh == null)
-                sh = Shader.Find("Unlit/Color");
-            if (sh != null)
-            {
-                var mat = new Material(sh);
-                mat.color = new Color(1f, 0.9f, 0.2f, 1f);
-                lr.material = mat;
-            }
+            LineRenderer src = host != null ? host.GetComponent<LineRenderer>() : null;
+            if (src != null && src.sharedMaterial != null) lr.sharedMaterial = src.sharedMaterial;
         }
 
         var life = go.AddComponent<TracerLife>();
-        life.seconds = Mathf.Max(0.05f, duration);
+        life.seconds = Mathf.Max(0.04f, duration);
+        life.line = lr;
+        life.baseWidth = w;
+
+        HitSpark(to);
+    }
+
+    /// <summary>命中火花：复用同一个粒子系统，避免每次开火都建对象。</summary>
+    static void HitSpark(Vector3 p)
+    {
+        if (spark == null)
+        {
+            var go = new GameObject("GunHitSpark");
+            if (Application.isPlaying) Object.DontDestroyOnLoad(go);
+            spark = go.AddComponent<ParticleSystem>();
+            var main = spark.main;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.duration = 0.06f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.06f, 0.12f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 4.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.055f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.92f, 0.45f), new Color(1f, 0.62f, 0.18f));
+            main.maxParticles = 32;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = 0.4f;
+
+            var em = spark.emission;
+            em.enabled = true;
+            em.rateOverTime = 0f;
+            em.SetBursts(new ParticleSystem.Burst[] { new ParticleSystem.Burst(0f, 7) });
+
+            var sh = spark.shape;
+            sh.enabled = true;
+            sh.shapeType = ParticleSystemShapeType.Sphere;
+            sh.radius = 0.03f;
+
+            var col = spark.colorOverLifetime;
+            col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(
+                new GradientColorKey[] { new GradientColorKey(new Color(1f, 0.95f, 0.6f), 0f), new GradientColorKey(new Color(1f, 0.5f, 0.15f), 1f) },
+                new GradientAlphaKey[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+            col.color = new ParticleSystem.MinMaxGradient(g);
+
+            var rend = spark.GetComponent<ParticleSystemRenderer>();
+            Material m = Additive();
+            if (m != null) rend.sharedMaterial = m;
+            rend.renderMode = ParticleSystemRenderMode.Billboard;
+            rend.shadowCastingMode = ShadowCastingMode.Off;
+            rend.receiveShadows = false;
+        }
+
+        if (!Application.isPlaying) return;
+        spark.transform.position = p;
+        spark.Clear(true);
+        spark.Play(true);
     }
 
     public static GunMuzzle Ensure(Component host)
     {
-        if (host == null)
-            return null;
+        if (host == null) return null;
         return Ensure(host.gameObject);
     }
 
     public static GunMuzzle Ensure(GameObject host)
     {
-        if (host == null)
-            return null;
+        if (host == null) return null;
         GunMuzzle fx = host.GetComponent<GunMuzzle>();
-        if (fx == null)
-            fx = host.AddComponent<GunMuzzle>();
+        if (fx == null) fx = host.AddComponent<GunMuzzle>();
         return fx;
     }
 }
 
-
 // 用真实时间回收弹道线：Time.timeScale = 0（面板弹出）时 Destroy(go, t) 永不触发，
-// 会导致 ShotTracer 无限堆积。
+// 会导致 ShotTracer 无限堆积。顺便在寿命内整体淡出 + 收细。
 public class TracerLife : MonoBehaviour
 {
-    public float seconds = 0.08f;
+    public float seconds = 0.07f;
+    public LineRenderer line;
+    public float baseWidth = 0.032f;
+
     float t;
 
     void Update()
     {
         t += Time.unscaledDeltaTime;
+        float k = 1f - Mathf.Clamp01(t / Mathf.Max(0.001f, seconds));
+        if (line != null)
+        {
+            line.widthMultiplier = baseWidth * (0.3f + 0.7f * k);
+            Color a = line.startColor; a.a = k; line.startColor = a;
+            Color b = line.endColor; b.a = 0f; line.endColor = b;
+        }
         if (t >= seconds)
             Destroy(gameObject);
     }

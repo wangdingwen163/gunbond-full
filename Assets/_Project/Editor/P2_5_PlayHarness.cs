@@ -4,7 +4,7 @@
 // 参数走环境变量（进 Play 会 domain reload，所以全部落 SessionState）：
 //   GB_H_DUR 游戏秒数(45) · GB_H_BOT 1/0(1) · GB_H_SEED(12345) · GB_H_SHOT 开枪间隔(0.22)
 //   GB_H_WP 巡游换点间隔(3.5) · GB_H_SPD 机器人速度(4.5) · GB_H_MAXF 帧上限(200000) · GB_H_TAG 后缀(run)
-using System.Collections.Generic; using System.IO; using System.Text;
+using System.Collections.Generic; using System.IO; using System.Reflection; using System.Text;
 using UnityEditor; using UnityEditor.SceneManagement; using UnityEngine;
 
 [InitializeOnLoad]
@@ -20,6 +20,7 @@ public static class P2_5_PlayHarness
     const string K_TWP="h_twp", K_TSH="h_tsh", K_DUR="h_dur", K_BOT="h_bot", K_SHOT="h_shot";
     const string K_WPI="h_wpi", K_MAXF="h_mf", K_SEED="h_sd", K_TAG="h_tag", K_NOTES="h_notes";
     const string K_HOLD="h_hold", K_WPSPD="h_wspd";
+    const string K_FIRE="h_fire", K_TGF="h_tgf";
 
     static readonly Dictionary<int, float> stuckAcc = new Dictionary<int, float>();
     static readonly Dictionary<int, float> firstSeen = new Dictionary<int, float>();
@@ -79,6 +80,8 @@ public static class P2_5_PlayHarness
         SessionState.SetFloat(K_WPSPD, EnvF("GB_H_SPD", 4.5f));
         SessionState.SetInt(K_SEED, EnvI("GB_H_SEED", 12345));
         SessionState.SetString(K_TAG, Env("GB_H_TAG", "run"));
+        SessionState.SetInt(K_FIRE, EnvI("GB_H_FIRE", 0));   // 【P2.5-69c】GB_H_FIRE=1 -> 真的走 WeaponRuntime.Shoot（验弹道/枪口/火花）
+        SessionState.SetFloat(K_TGF, -999f);
         SessionState.SetString(K_NOTES, string.Join("\n", notes.ToArray()));
 
         SessionState.SetInt(K_ARM, 1); SessionState.SetInt(K_FR, 0);
@@ -113,6 +116,7 @@ public static class P2_5_PlayHarness
         try
         {
             if (botOn == 1 && pl != null) Bot(pl, shotIv, wpIv);
+            if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
 
             var all = EnemyHealth.All;
             int alive = 0; float minD = SessionState.GetFloat(K_MIN, 999f), maxC = SessionState.GetFloat(K_MAXC, 0f);
@@ -168,6 +172,31 @@ public static class P2_5_PlayHarness
         catch (System.Exception) { }
 
         if (Time.time >= dur || frames >= maxFrames) Finish(false);
+    }
+
+    // 【P2.5-69c】真的调 WeaponRuntime 的开火（私有 Shoot()），用来验证弹道/枪口/火花
+    static void FireReal(GameObject pl, float iv)
+    {
+        if (Time.time - SessionState.GetFloat(K_TGF, -999f) < iv) return;
+        SessionState.SetFloat(K_TGF, Time.time);
+        // 首次：先装一把枪（无头下没人点 UI，def 会是 null -> Shoot() 直接 NRE）
+        if (SessionState.GetInt("h_eq", 0) == 0)
+        {
+            SessionState.SetInt("h_eq", 1);
+            var gm = GunManager.instance;
+            if (gm != null) { try { gm.EquipId("AR"); } catch { } }
+        }
+        var wr = pl.GetComponentInChildren<WeaponRuntime>(true);
+        if (wr == null) return;
+        if (wr.def == null) return;
+        var mi = typeof(WeaponRuntime).GetMethod("Shoot", BindingFlags.NonPublic | BindingFlags.Instance);
+        if (mi == null) return;
+        try { mi.Invoke(wr, null); }
+        catch (System.Exception e)
+        {
+            errCount++;
+            if (emsg.Count < 12) emsg.Add("FireReal: " + (e.InnerException != null ? e.InnerException.Message : e.Message));
+        }
     }
 
     // ==================== 机器人 ====================
