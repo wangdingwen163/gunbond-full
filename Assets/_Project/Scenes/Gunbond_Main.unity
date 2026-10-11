@@ -15,7 +15,7 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 9
   m_Fog: 1
-  m_FogColor: {r: 0.11, g: 0.126, b: 0.156, a: 1}
+  m_FogColor: {r: 0.165, g: 0.186, b: 0.225, a: 1}
   m_FogMode: 1
   m_FogDensity: 0.01
   m_LinearFogStart: 22
@@ -25539,7 +25539,7 @@ Camera:
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.11, g: 0.126, b: 0.156, a: 1}
+  m_BackGroundColor: {r: 0.165, g: 0.186, b: 0.225, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0

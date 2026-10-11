@@ -71,7 +71,7 @@ public static class P2_5_VoidUniform
     }
 
     // ==================== 落地 ====================
-    const int PICK = 2;   // ← 选中的档位（0-based）：K3 中暗
+    const int PICK = 3;   // ← 选中的档位（0-based）：K4 中 L46（用户 2026-10-11 17:23 选定）
 
     [MenuItem("Tools/GUNBOND/边界-统一色落地", false, 67)]
     public static void Land()
