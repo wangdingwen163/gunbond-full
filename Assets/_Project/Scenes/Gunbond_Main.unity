@@ -25157,22 +25157,23 @@ MonoBehaviour:
   waveClearDelay: 1.2
   waveTimeout: 55
   bossTimeout: 120
-  waveSupply: 20
+  waveSupply: 12
   spawnRateMul: 1
+  difficultyTier: 1
   waves:
-  - name: "\u7B2C 1 \u6CE2"
+  - name: "\u7B2C 1 \u5173"
     fast: 5
     tank: 0
     big: 0
     window: 8
     upgradeAfter: 1
-  - name: "\u7B2C 2 \u6CE2"
+  - name: "\u7B2C 2 \u5173"
     fast: 5
     tank: 2
     big: 0
     window: 10
     upgradeAfter: 1
-  - name: "\u7B2C 3 \u6CE2"
+  - name: "\u7B2C 3 \u5173"
     fast: 6
     tank: 3
     big: 0
@@ -25184,6 +25185,8 @@ MonoBehaviour:
   bossEscortFast: 3
   bossEscortTank: 1
   hudSortingOrder: 20
+  intermissionSupply: 20
+  intermissionHeal: 25
 --- !u!114 &935483223
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -34341,7 +34344,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8ec45203ae7a1a54c9d02c355f983833, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  speed: 6
+  speed: 4.8
 --- !u!136 &1252278526
 CapsuleCollider:
   m_ObjectHideFlags: 0

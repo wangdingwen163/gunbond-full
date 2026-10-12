@@ -50,6 +50,7 @@ public class MaterialWallet : MonoBehaviour
         DebugPanel.EnsureExists();         // 【P2-C4】局内调试面板（F1 开关）
         CodexUI.EnsureExists();            // 【P2-C3】融合图鉴（暂停菜单里打开）
         EnemyBuffBoardUI.EnsureExists();   // 【P2-C2】敌人进化板（Tab 展开）
+        IntermissionUI.EnsureExists();     // 【P3-11 · 小改】关间休整面板
     }
 
     void Update()

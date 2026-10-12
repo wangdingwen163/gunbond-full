@@ -16,9 +16,14 @@ public static class CombatUtil
         return baseInterval / Mathf.Max(0.15f, BuffRuntime.Player.fireRateMul);
     }
 
+    /// <summary>【P3-11 · 小改】全局开火耗料乘区（弹药收紧）：1.8 = 每发多耗 80%。
+    ///   放这里而不是逐把枪改 ammoCost —— 46 把武器的资产一次性动太脏，这里一处可调、易回滚。</summary>
+    public static float ammoCostMul = 1.8f;
+
     public static decimal AmmoCost(decimal baseCost)
     {
-        return baseCost * (decimal)Mathf.Max(0.05f, BuffRuntime.Player.costMul);
+        return baseCost * (decimal)Mathf.Max(0.05f, BuffRuntime.Player.costMul)
+                        * (decimal)Mathf.Max(0.1f, ammoCostMul);
     }
 
     public static void SpendAmmo(decimal baseCost)

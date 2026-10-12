@@ -24,7 +24,7 @@ public class LevelDirector : MonoBehaviour
     [System.Serializable]
     public class WaveDef
     {
-        public string name = "第 1 波";
+        public string name = "第 1 关";
         public int fast = 5;        // 小骷髅（EnemyKind.Bunny）
         public int tank = 0;        // 中骷髅（EnemyKind.Bear）
         public int big = 0;         // 大骷髅（EnemyKind.Elephant）
@@ -77,9 +77,9 @@ public class LevelDirector : MonoBehaviour
     [Header("波次")]
     public WaveDef[] waves = new WaveDef[]
     {
-        new WaveDef { name = "第 1 波", fast = 5, tank = 0, big = 0, window = 8f,  upgradeAfter = true },
-        new WaveDef { name = "第 2 波", fast = 5, tank = 2, big = 0, window = 10f, upgradeAfter = true },
-        new WaveDef { name = "第 3 波", fast = 6, tank = 3, big = 0, window = 12f, upgradeAfter = false }
+        new WaveDef { name = "第 1 关", fast = 5, tank = 0, big = 0, window = 8f,  upgradeAfter = true },
+        new WaveDef { name = "第 2 关", fast = 5, tank = 2, big = 0, window = 10f, upgradeAfter = true },
+        new WaveDef { name = "第 3 关", fast = 6, tank = 3, big = 0, window = 12f, upgradeAfter = false }
     };
 
     [Header("小 Boss")]
@@ -225,6 +225,7 @@ public class LevelDirector : MonoBehaviour
                 TickWave();
                 break;
             case Phase.Upgrade:
+                if (IntermissionUI.IsOpen) break;   // 【P3-11 · 小改】休整面板开着时不推进
                 if (BuffRuntime.pendingOffers <= 0 && !BuffRuntime.uiOpen) AfterUpgrade();
                 break;
             case Phase.Boss:
@@ -252,7 +253,7 @@ public class LevelDirector : MonoBehaviour
         offersAtStart = BuffRuntime.offersGiven;
         fusionAtStart = FusionCodex.Count;
         waveIndex = 0;
-        Trace("=== 开局：共 " + waves.Length + " 波 + 首领 ===");
+        Trace("=== 开局：共 " + waves.Length + " 关 + 首领 ===");
         StartPrepare();
     }
 
@@ -311,8 +312,10 @@ public class LevelDirector : MonoBehaviour
         if (w.upgradeAfter && !timeout)
         {
             phase = Phase.Upgrade;
-            BuffRuntime.GrantOffer();
-            Trace("-> 强化（导演指定的一张，不占材料门槛）");
+            IntermissionUI.EnsureExists();                      // 【P3-11 · 小改】关间休整
+            if (IntermissionUI.instance != null) IntermissionUI.instance.Open(waveIndex, waves.Length);
+            else BuffRuntime.GrantOffer();                      // 兜底：面板没建起来就按老规矩白送
+            Trace("-> 关间休整（第 " + (waveIndex + 1) + " 关）");
         }
         else
         {
@@ -387,6 +390,36 @@ public class LevelDirector : MonoBehaviour
         }
         if (r.point == null) r.point = transform;
         return r;
+    }
+
+    // ==================== 【P3-11 · 小改】关间休整 ====================
+    [Header("关间休整（P3-11）")]
+    public int intermissionSupply = 20;
+    public int intermissionHeal = 25;
+
+    /// <summary>关间休整面板的选择入口：0=强化 1=补给 2=修补。</summary>
+    public void ChooseIntermission(int which)
+    {
+        if (phase != Phase.Upgrade)
+            return;
+
+        switch (which)
+        {
+            case 0:
+                Trace("关间休整 -> 强化（三选一；敌人也会跟着变强）");
+                BuffRuntime.GrantOffer();
+                return;                 // 交给 BuffChoiceUI；它关掉后本组件 Update 会 AfterUpgrade()
+            case 1:
+                GrantSupply(intermissionSupply, "关间休整");
+                break;
+            default:
+                PlayerHealth ph = Object.FindObjectOfType<PlayerHealth>();
+                if (ph != null) ph.Heal(intermissionHeal);
+                Trace("关间休整 -> 修补 +" + intermissionHeal + " 血（现有 "
+                    + (ph != null ? ph.starthealth : -1) + " / " + (ph != null ? ph.maxHealth : -1) + "）");
+                break;
+        }
+        AfterUpgrade();
     }
 
     /// <summary>【P3-7】给玩家补「料」（= 子弹）。返回实际补到的量。</summary>
@@ -480,6 +513,7 @@ public class LevelDirector : MonoBehaviour
     public void ForceDefeat(string subtitle)
     {
         if (resultShown) return;
+        if (IntermissionUI.instance != null) IntermissionUI.instance.Close();   // 【P3-11】
         if (BuffChoiceUI.instance != null) BuffChoiceUI.instance.HideImmediate();
         GunSelectUI gsu = Object.FindObjectOfType<GunSelectUI>();
         if (gsu != null && GunSelectUI.IsShowing) { try { gsu.Hide(); } catch { } }
@@ -496,9 +530,10 @@ public class LevelDirector : MonoBehaviour
         string sub = !string.IsNullOrEmpty(subtitleOverride) ? subtitleOverride
                    : (win ? "全部波次清除"
                    : (phase == Phase.Boss ? "倒在首领战"
-                   : ("倒在第 " + Mathf.Min(waveIndex + 1, waves.Length) + " 波")));
+                   : ("倒在第 " + Mathf.Min(waveIndex + 1, waves.Length) + " 关")));
         phase = Phase.Result;
 
+        if (IntermissionUI.instance != null) IntermissionUI.instance.Close();   // 【P3-11】
         if (BuffChoiceUI.instance != null) BuffChoiceUI.instance.HideImmediate();
 
         var st = new ResultScreenUI.RunStats();
