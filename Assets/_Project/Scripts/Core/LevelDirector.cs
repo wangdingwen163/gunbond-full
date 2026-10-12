@@ -41,7 +41,14 @@ public class LevelDirector : MonoBehaviour
     public float prepareTime = 3f;
     public float betweenSpawn = 0.55f;
     public float waveClearDelay = 1.2f;
-    public float waveTimeout = 150f;
+    public float waveTimeout = 55f;     // 【P3-7】原来 150s -> 0 输出时空转 2.5 分钟；收窄到 55s
+    public float bossTimeout = 120f;    // 【P3-7】首领阶段上限（原来写死 240s）
+
+    [Header("弹药死局防线（P3-7 / ISS-23）")]
+    public int waveSupply = 20;         // 每波开始补的「料」（材料 = 子弹）
+    public int rescueThreshold = 5;     // 料 <= 此值进入「饥荒观察」
+    public float rescueDelay = 10f;     // 持续这么多秒没有回料 -> 触发救援
+    public int rescueAmount = 5;        // 救援一次补多少
 
     [Header("波次")]
     public WaveDef[] waves = new WaveDef[]
@@ -82,6 +89,8 @@ public class LevelDirector : MonoBehaviour
     int offersAtStart;
     int fusionAtStart;
     float peakMat;
+    float lastObservedMat = -1f;   // 【P3-7】
+    float lastMatGainAt;           // 【P3-7】
     bool resultShown;
     EnemyHealth bossRef;
 
@@ -179,6 +188,16 @@ public class LevelDirector : MonoBehaviour
         float m = (float)MaterialWallet.mat;
         if (m > peakMat) peakMat = m;
 
+        // 【P3-7 / ISS-23】弹药死局防线：料长期见底就补一次，保证「永远还能开枪」。
+        //   材料只从击杀掉落、敌人还偷料 => 打空又打不动时是自锁死循环。
+        if (lastObservedMat < 0f || m > lastObservedMat + 0.001f)
+        {
+            lastObservedMat = m;
+            lastMatGainAt = Time.time;
+        }
+        if (m <= rescueThreshold && Time.time - lastMatGainAt >= rescueDelay)
+            GrantSupply(rescueAmount, "弹药救援");
+
         PlayerHealth p = FindObjectOfType<PlayerHealth>();
         if (p != null && p.ispd) { ShowResult(false); return; }
 
@@ -214,6 +233,8 @@ public class LevelDirector : MonoBehaviour
     {
         runStartAt = Time.time;
         peakMat = (float)MaterialWallet.mat;
+        lastObservedMat = -1f;      // 【P3-7】
+        lastMatGainAt = Time.time;
         killsAtStart = ScoreBoard.scroes / 10;
         offersAtStart = BuffRuntime.offersGiven;
         fusionAtStart = FusionCodex.Count;
@@ -247,6 +268,7 @@ public class LevelDirector : MonoBehaviour
         deadline = Time.time + waveTimeout;
         lastSpawnAt = Time.time - 999f;
         Trace("开波 " + w.name + "：共 " + waveTotal + " 只，摊在 " + w.window.ToString("F1") + "s 里出场");
+        GrantSupply(waveSupply, w.name + " 开场");
     }
 
     void TickWave()
@@ -305,7 +327,8 @@ public class LevelDirector : MonoBehaviour
 
         SpawnOne(Req(EnemyKind.Elephant, true));
         lastSpawnAt = Time.time;
-        deadline = Time.time + 240f;
+        deadline = Time.time + bossTimeout;
+        GrantSupply(waveSupply, "首领战");
         Trace("首领登场：" + bossName + "（hp x" + bossHpMul.ToString("F1")
             + " / 体型 x" + bossScale.ToString("F2") + "，护卫 " + list.Count + " 只）");
     }
@@ -343,6 +366,15 @@ public class LevelDirector : MonoBehaviour
         }
         if (r.point == null) r.point = transform;
         return r;
+    }
+
+    /// <summary>【P3-7】给玩家补「料」（= 子弹）。返回实际补到的量。</summary>
+    void GrantSupply(int amount, string why)
+    {
+        if (amount <= 0) return;
+        MaterialWallet.mat += amount;
+        lastMatGainAt = Time.time;
+        Trace("补给 +" + amount + " 料（" + why + "）-> 现有 " + (long)MaterialWallet.mat);
     }
 
     void SpawnOne(SpawnReq r)
@@ -471,6 +503,13 @@ public class LevelDirector : MonoBehaviour
             remainText.text = "剩余敌人 " + Remaining();
         }
 
+        // 【P3-7】材料 = 子弹：见底时在 HUD 上直说，并给出救援倒计时
+        if ((float)MaterialWallet.mat <= rescueThreshold)
+        {
+            int wait = Mathf.Max(0, Mathf.CeilToInt(rescueDelay - (Time.time - lastMatGainAt)));
+            remainText.text += "      【材料耗尽 · " + wait + "s 后自动补 " + rescueAmount + " / 打怪也会回料】";
+        }
+
         if (phase != Phase.Boss && bossBar.activeSelf) bossBar.SetActive(false);
     }
 
@@ -478,18 +517,39 @@ public class LevelDirector : MonoBehaviour
     {
         if (hudRoot != null) return;
 
+        // 【P3-9 跨画布排序】关卡 HUD 必须**留在主画布内部**（嵌套），而不是自己开
+        //   一个独立根画布 —— 独立根画布的 sortingOrder 一律画在整棵主画布之上，
+        //   于是「材料够 -> 按 E 合成」这类**主画布内的弹窗**会被 HUD 压住。
+        //   嵌套 order 20：压在主 HUD(0) 之上，在进化板(100)/选卡(200)/图鉴(6000) 之下。
+        Canvas mainCanvas = UiScaler.Main();
         var hudGo = new GameObject("LevelHud", typeof(RectTransform));
         hudGo.layer = 5;
-        hudGo.transform.SetParent(transform, false);
+        if (mainCanvas != null)
+        {
+            hudGo.transform.SetParent(mainCanvas.transform, false);
+            var hrt = hudGo.GetComponent<RectTransform>();
+            hrt.anchorMin = Vector2.zero;
+            hrt.anchorMax = Vector2.one;
+            hrt.offsetMin = Vector2.zero;
+            hrt.offsetMax = Vector2.zero;
+        }
+        else
+        {
+            hudGo.transform.SetParent(transform, false);   // 兜底：找不到主画布才退回独立根画布
+        }
         Canvas canvas = hudGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.overrideSorting = true;
         canvas.sortingOrder = hudSortingOrder;
-        CanvasScaler scaler = hudGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = UiScaler.Reference;
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-        scaler.matchWidthOrHeight = 0.5f;
+        if (mainCanvas == null)
+        {
+            // 只有作为独立根画布时才自带缩放；嵌套时缩放继承主画布（自带会二次缩放）
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            CanvasScaler scaler = hudGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = UiScaler.Reference;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+        }
 
         uiFont = CjkFont.Get();
         white = MakeWhiteSprite();

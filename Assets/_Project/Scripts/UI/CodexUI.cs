@@ -105,6 +105,9 @@ public class CodexUI : MonoBehaviour
         if (root != null)
             root.SetActive(false);
         UiSfx.Close();   // 【P2.5-80】
+        // 【P3-8】图鉴是从暂停菜单打开的：关图鉴要把暂停面板恢复回来
+        if (PauseMenu.instance != null)
+            PauseMenu.instance.OnCodexClosed();
     }
 
     // ------------------------------------------------------------

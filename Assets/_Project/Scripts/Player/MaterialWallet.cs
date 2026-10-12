@@ -9,6 +9,7 @@ public class MaterialWallet : MonoBehaviour
     ///   （击杀 +1 / 被咬 -3）→ 正常玩永远解锁不了合成，核心玩法验不到。
     ///   鼎文拍板：改成 60（开局就能合成一次）。</summary>
     public const decimal StartMaterial = 60;
+    public const decimal LowMatWarning = 5;   // 【P3-7】材料 = 子弹：<= 此值 HUD 报警
     public static decimal mat = StartMaterial;
     public static MaterialWallet instance;
 
@@ -63,17 +64,20 @@ public class MaterialWallet : MonoBehaviour
 
             // 材料按整数显示（以前是 3 位小数，如 38.515）
             bool flashing = Time.unscaledTime < lossFlashUntil;
+            bool low = mat <= LowMatWarning;   // 【P3-7】材料 = 子弹：见底报警
             string text = "material:" + (long)decimal.Truncate(mat);
             if (flashing)
                 text += "  -" + lossAmount;
             else if (UpgradeManager.instance != null && UpgradeManager.instance.FusionUnlocked)
                 text += "   [E 合成]";   // 【P2-A4】合成入口还给玩家（材料够了才提示）
+            if (low)
+                text += "   无弹药!";    // 【P3-7】让玩家知道枪打不响是没子弹
             mattext.text = text;
 
             mattext.color = flashing
                 ? Color.Lerp(Color.white, new Color(1f, 0.3f, 0.25f, 1f),
                              0.5f + 0.5f * Mathf.PingPong(Time.unscaledTime * 10f, 1f))
-                : baseColor;
+                : (low ? new Color(1f, 0.55f, 0.2f, 1f) : baseColor);
         }
 
         // 同步给 UpgradeManager

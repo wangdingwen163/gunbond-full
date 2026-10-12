@@ -23,6 +23,7 @@ public class PauseMenu : MonoBehaviour
     Font uiFont;
     Sprite whiteSprite;
     bool built;
+    bool codexOpen;   // 【P3-8】图鉴是否由暂停菜单打开（打开时收起暂停面板，绕开跨画布排序）
 
     int lastEscFrame = -1;
 
@@ -328,18 +329,40 @@ public class PauseMenu : MonoBehaviour
     {
         GameAudio.Save();
         isOpen = false;
+        codexOpen = false;   // 【P3-8】
         if (panel != null)
             panel.SetActive(false);
         UiSfx.Close();   // 【P2.5-80】
         Time.timeScale = 1f;
     }
 
-    /// <summary>【P2-C3】打开融合图鉴（叠在暂停面板之上；不改 timeScale，因为暂停已经是 0）。</summary>
+    /// <summary>【P2-C3】打开融合图鉴。不改 timeScale（暂停已经是 0）。
+    ///   【P3-8 / ISS-24】图鉴是**主画布下的嵌套 Canvas**，它的 sortingOrder 跨不到
+    ///   暂停菜单这个**独立根画布**（5000）之上 —— 光调数字没用（实测暂停会压住图鉴）。
+    ///   所以这里把暂停面板整体收起来、关图鉴时再恢复：不依赖跨画布排序，最稳。</summary>
     void OpenCodex()
     {
+        codexOpen = true;
+        if (panel != null)
+            panel.SetActive(false);
         CodexUI.EnsureExists();
         if (CodexUI.instance != null)
             CodexUI.instance.Show();
+        else
+            OnCodexClosed();   // 图鉴建不出来就别把暂停面板锁没了
+    }
+
+    /// <summary>【P3-8】图鉴关闭时回调：把暂停面板恢复回屏幕。</summary>
+    public void OnCodexClosed()
+    {
+        if (!codexOpen)
+            return;
+        codexOpen = false;
+        if (panel != null)
+        {
+            panel.transform.SetAsLastSibling();
+            panel.SetActive(true);
+        }
     }
 
     /// <summary>【P2.5-77】退出游戏：编辑器里停播放，打包后 Application.Quit。</summary>
@@ -347,6 +370,7 @@ public class PauseMenu : MonoBehaviour
     {
         GameAudio.Save();
         isOpen = false;
+        codexOpen = false;   // 【P3-8】
         if (panel != null)
             panel.SetActive(false);
         Time.timeScale = 1f;
@@ -361,6 +385,7 @@ public class PauseMenu : MonoBehaviour
     {
         GameAudio.Save();
         isOpen = false;
+        codexOpen = false;   // 【P3-8】
         // 【P2-C2c】不再 skip 封面。
         //   原来这里写 true，想"重开时直接进选枪"；但那条路径很脆：
         //   封面已隐藏 + timeScale=0，一旦开局面板没建起来（数据表/顺序问题）
@@ -381,6 +406,7 @@ public class PauseMenu : MonoBehaviour
         GameAudio.Save();
         UiSfx.Back();   // 【P2.5-80】
         isOpen = false;
+        codexOpen = false;   // 【P3-8】
         CoverUI.skipToGunSelect = false;
         MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;

@@ -25,6 +25,8 @@ public static class P2_5_PlayHarness
     const string K_SPL="h_spl", K_SPLS="h_spls", K_SPLID="h_splid", K_SPLHP0="h_splhp0", K_SPLMAX="h_splmx", K_SPLHP="h_splhp";   // GB_H_SPLIT=1 分裂命中验证
     const string K_RF="h_rf";
     const string K_PAUSE="h_pz1";   // GB_H_PAUSE=1 打开暂停菜单并 dump 各 RectTransform（验按钮出界）   // 真实开火(WeaponRuntime.Shoot)次数
+    const string K_CODEX="h_cx";    // 【P3-8】GB_H_CODEX=1 在暂停里开图鉴，验暂停面板被收起/恢复
+    const string K_DRAIN="h_dr";    // 【P3-7】GB_H_DRAIN=1 把料强行压到 0，实测「弹药救援」兜底
 
     static readonly Dictionary<int, float> stuckAcc = new Dictionary<int, float>();
     static readonly Dictionary<int, float> firstSeen = new Dictionary<int, float>();
@@ -96,6 +98,8 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_SPLHP, -1);
         SessionState.SetInt(K_RF, 0);
         SessionState.SetInt(K_PAUSE, EnvI("GB_H_PAUSE", 0));
+        SessionState.SetInt(K_CODEX, EnvI("GB_H_CODEX", 0));
+        SessionState.SetInt(K_DRAIN, EnvI("GB_H_DRAIN", 0));
         SessionState.SetInt("h_pz", 0);
         SessionState.SetInt("h_uim", EnvI("GB_H_UI", 0));
         SessionState.SetInt("h_uic", 0);
@@ -154,6 +158,9 @@ public static class P2_5_PlayHarness
         {
             if (botOn == 1 && pl != null) Bot(pl, shotIv, wpIv);
             if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
+            // 【P3-7】弹药救援兜底实测：在一定时间窗内把料强压到 0
+            if (SessionState.GetInt(K_DRAIN, 0) == 1 && Time.time > 6f && Time.time < 20f)
+                MaterialWallet.mat = 0m;
             // 【S5-4】验 BGM 切换：把 GameState 推到 Playing（Derive() 条件是 selectedGun>=0）
             if (SessionState.GetInt(K_PLAY, 0) == 1 && Time.time > 2f && SessionState.GetInt("h_pg", 0) == 0)
             {
@@ -424,6 +431,24 @@ public static class P2_5_PlayHarness
                 }
                 db.AppendLine("[PAUSE] 光标 visible：暂停前=" + curBefore + " 暂停后=" + Cursor.visible
                     + "  lockState=" + Cursor.lockState + "（期望 前 False / 后 True）");
+                // 【P3-8】在暂停里开图鉴：验「暂停面板被收起 -> 关图鉴后恢复」
+                if (SessionState.GetInt(K_CODEX, 0) == 1)
+                {
+                    var panelGo = GameObject.Find("PausePanel");
+                    bool beforeActive = panelGo != null && panelGo.activeSelf;
+                    var mi = typeof(PauseMenu).GetMethod("OpenCodex",
+                        BindingFlags.NonPublic | BindingFlags.Instance);
+                    if (mi != null && PauseMenu.instance != null)
+                        mi.Invoke(PauseMenu.instance, null);
+                    bool afterHide = panelGo != null && !panelGo.activeSelf;
+                    bool codexShown = CodexUI.IsShowing;
+                    if (CodexUI.instance != null)
+                        CodexUI.instance.Hide();
+                    bool restored = panelGo != null && panelGo.activeSelf;
+                    db.AppendLine("[CODEX] 开图鉴前 暂停面板 active=" + beforeActive + "(期望 True)"
+                        + " | 开图鉴后 暂停面板 active=" + (!afterHide) + "(期望 False) CodexIsShowing=" + codexShown + "(期望 True)"
+                        + " | 关图鉴后 暂停面板 active=" + restored + "(期望 True)");
+                }
                 SessionState.SetString("h_pzdump", db.ToString());
                 Progress(db.ToString());
             }

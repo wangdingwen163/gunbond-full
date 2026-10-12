@@ -25154,7 +25154,12 @@ MonoBehaviour:
   prepareTime: 3
   betweenSpawn: 0.55
   waveClearDelay: 1.2
-  waveTimeout: 150
+  waveTimeout: 55
+  bossTimeout: 120
+  waveSupply: 20
+  rescueThreshold: 5
+  rescueDelay: 10
+  rescueAmount: 5
   waves:
   - name: "\u7B2C 1 \u6CE2"
     fast: 5
