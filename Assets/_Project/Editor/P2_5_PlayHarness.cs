@@ -27,6 +27,8 @@ public static class P2_5_PlayHarness
     const string K_PAUSE="h_pz1";   // GB_H_PAUSE=1 打开暂停菜单并 dump 各 RectTransform（验按钮出界）   // 真实开火(WeaponRuntime.Shoot)次数
     const string K_CODEX="h_cx";    // 【P3-8】GB_H_CODEX=1 在暂停里开图鉴，验暂停面板被收起/恢复
     const string K_DRAIN="h_dr";    // 【P3-7】GB_H_DRAIN=1 把料强行压到 0，实测「弹药救援」兜底
+    const string K_FAMINE="h_fm";   // 【P3-7 治根】GB_H_FAMINE=1/2/3/4 枯竭验收（1=只判负 2=保底射击 3=以血换弹 4=免扣融合）
+    const string K_FMW="h_fmw";     // 保底射击次数
 
     static readonly Dictionary<int, float> stuckAcc = new Dictionary<int, float>();
     static readonly Dictionary<int, float> firstSeen = new Dictionary<int, float>();
@@ -100,6 +102,11 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_PAUSE, EnvI("GB_H_PAUSE", 0));
         SessionState.SetInt(K_CODEX, EnvI("GB_H_CODEX", 0));
         SessionState.SetInt(K_DRAIN, EnvI("GB_H_DRAIN", 0));
+        SessionState.SetInt("h_tdps", EnvI("GB_H_TDPS", 1));   // GB_H_TDPS=0 关掉机器人直接扣血（隔离“真开火”验证）
+        SessionState.SetInt(K_FAMINE, EnvI("GB_H_FAMINE", 0));
+        SessionState.SetInt(K_FMW, 0);
+        SessionState.SetInt("h_fmc", 0);
+        SessionState.SetInt("h_fmopen", 0);
         SessionState.SetInt("h_pz", 0);
         SessionState.SetInt("h_uim", EnvI("GB_H_UI", 0));
         SessionState.SetInt("h_uic", 0);
@@ -161,6 +168,73 @@ public static class P2_5_PlayHarness
             // 【P3-7】弹药救援兜底实测：在一定时间窗内把料强压到 0
             if (SessionState.GetInt(K_DRAIN, 0) == 1 && Time.time > 6f && Time.time < 20f)
                 MaterialWallet.mat = 0m;
+
+            // 【P3-7 治根 A/B/H1/H2】枯竭危机验收
+            int fmMode = SessionState.GetInt(K_FAMINE, 0);
+            if (fmMode > 0 && pl != null && Time.time > 6f && !ResultScreenUI.isOpen)
+            {
+                bool fmEsc = SessionState.GetInt("h_fmesc", 0) == 1;
+                if (!fmEsc) MaterialWallet.mat = 0m;   // 脱险前才强行见底（脱险后放开）
+                if (FamineGuard.instance != null && !FamineGuard.instance.IsActive
+                    && SessionState.GetInt("h_fmopen", 0) == 1 && !fmEsc)
+                {
+                    SessionState.SetInt("h_fmesc", 1);
+                    Progress("[FAMINE] 枯竭结束 t=" + Time.time.ToString("F1")
+                        + " mat=" + (long)MaterialWallet.mat + " 结算屏=" + ResultScreenUI.isOpen);
+                }
+                if (!fmEsc && FamineGuard.instance != null && FamineGuard.instance.IsActive)
+                {
+                    if (SessionState.GetInt("h_fmopen", 0) == 0)
+                    {
+                        SessionState.SetInt("h_fmopen", 1);
+                        Progress("[FAMINE] 进入枯竭 t=" + Time.time.ToString("F1"));
+                    }
+                    if (fmMode == 2)   // 保底射击（走真代码路径 ShootWeak）
+                    {
+                        if (SessionState.GetInt("h_eq", 0) == 0)   // 先装枪，否则 wr.def == null
+                        {
+                            SessionState.SetInt("h_eq", 1);
+                            var gm3 = GunManager.instance;
+                            if (gm3 != null) { try { gm3.EquipId(Env("GB_H_GUN", "AR")); } catch { } }
+                        }
+                        var wr3 = pl.GetComponentInChildren<WeaponRuntime>(true);
+                        if (wr3 != null && wr3.def != null)
+                        {
+                            var mw = typeof(WeaponRuntime).GetMethod("ShootWeak", BindingFlags.NonPublic | BindingFlags.Instance);
+                            if (mw != null && Time.time - SessionState.GetFloat("h_fmt", -999f) > 0.3f)
+                            {
+                                SessionState.SetFloat("h_fmt", Time.time);
+                                SessionState.SetInt(K_FMW, SessionState.GetInt(K_FMW, 0) + 1);
+                                try { mw.Invoke(wr3, null); } catch (System.Exception) { errCount++; }
+                            }
+                        }
+                    }
+                    else if (fmMode == 3)   // 以血换弹（一次）
+                    {
+                        if (SessionState.GetInt("h_fmb", 0) == 0)
+                        {
+                            SessionState.SetInt("h_fmb", 1);
+                            try { FamineGuard.instance.TryBloodSwap(); } catch (System.Exception e) { errCount++; if (emsg.Count < 12) emsg.Add("blood: " + e.Message); }
+                        }
+                    }
+                    else if (fmMode == 4)   // 免扣融合（一次）
+                    {
+                        if (SessionState.GetInt("h_fmf", 0) == 0)
+                        {
+                            SessionState.SetInt("h_fmf", 1);
+                            var um2 = UpgradeManager.instance;
+                            if (um2 != null)
+                            {
+                                Progress("[FAMINE] 免扣融合可用=" + FamineGuard.instance.FreeFusionAvailable
+                                    + " FusionUnlocked=" + um2.FusionUnlocked + " mat=" + (long)MaterialWallet.mat);
+                                try { FamineGuard.instance.ConsumeFreeFusion(); } catch (System.Exception e) { errCount++; if (emsg.Count < 12) emsg.Add("freeFusion: " + (e.InnerException != null ? e.InnerException.Message : e.Message)); }
+                                Progress("[FAMINE] 免扣融合后 mat=" + (long)MaterialWallet.mat
+                                    + " IsActive=" + FamineGuard.instance.IsActive);
+                            }
+                        }
+                    }
+                }
+            }
             // 【S5-4】验 BGM 切换：把 GameState 推到 Playing（Derive() 条件是 selectedGun>=0）
             if (SessionState.GetInt(K_PLAY, 0) == 1 && Time.time > 2f && SessionState.GetInt("h_pg", 0) == 0)
             {
@@ -595,7 +669,7 @@ public static class P2_5_PlayHarness
             if (rb != null) rb.MovePosition(next); else pl.transform.position = next;
         }
 
-        if (Time.time - SessionState.GetFloat(K_TSH, -999f) > shotIv)
+        if (SessionState.GetInt("h_tdps", 1) == 1 && Time.time - SessionState.GetFloat(K_TSH, -999f) > shotIv)
         {
             SessionState.SetFloat(K_TSH, Time.time);
             EnemyHealth best = null; float bd = 40f;
@@ -692,6 +766,24 @@ public static class P2_5_PlayHarness
             sb.AppendLine("[分裂怪·低位补偿] 放置=" + (SessionState.GetInt(K_SPLID, 0) != 0)
                 + "  真实开火=" + rf + " 次  体型=x0.5  初期 hp=" + hp0 + "/" + hpm
                 + "  结束 hp=" + hp + "  isdead=" + splDead + "  " + verdict);
+        }
+
+        if (SessionState.GetInt(K_FAMINE, 0) > 0)
+        {
+            FamineGuard fg = FamineGuard.instance;
+            sb.AppendLine("[FAMINE] 模式=" + SessionState.GetInt(K_FAMINE, 0)
+                + "  组件=" + (fg != null) + "  当前 IsActive=" + (fg != null && fg.IsActive)
+                + "  isFamine=" + FamineGuard.isFamine
+                + "  保底射击=" + SessionState.GetInt(K_FMW, 0) + " 次"
+                + "  mat=" + (long)MaterialWallet.mat
+                + "  结算屏 isOpen=" + ResultScreenUI.isOpen);
+            if (fg != null)
+            {
+                sb.AppendLine("[FAMINE] 记录：");
+                foreach (var l in fg.trace) sb.AppendLine("    " + l);
+            }
+            GameObject rcard = GameObject.Find("ResultCard");
+            if (rcard != null) sb.AppendLine(DumpPanel("ResultCard"));
         }
 
         int e0 = SessionState.GetInt(K_ESC0, 0), e1 = EscLines();

@@ -18,6 +18,11 @@ public class EnemyAttack : MonoBehaviour
     //   这里保持 1，与实机量级一致；真要改扣料请改 prefab 或在这里加运行时统一覆盖。
     public int materialLossPerAttack = 1;
 
+    // 【P3-7 F】只偷到该下限为止 —— 保证「被围」不会把输出资源偷成死锁。
+    //   （原来的脚本默认值 1 其实被 prefab 覆盖成 兔 0 / 中骷髅 1 / 象 0，
+    //     这里加下限是为了将来任何 prefab 配置都不会造成锁死。）
+    public int materialFloor = 10;
+
     private void Awake()
     {
         player = GameObject.FindGameObjectWithTag("Player");
@@ -63,10 +68,13 @@ public class EnemyAttack : MonoBehaviour
         myheal.takedamage(damage);
 
         decimal before = MaterialWallet.mat;
-        if (MaterialWallet.mat >= materialLossPerAttack)
+        decimal floorM = (decimal)Mathf.Max(0, materialFloor);
+        if (MaterialWallet.mat > floorM)
+        {
             MaterialWallet.mat -= materialLossPerAttack;
-        else
-            MaterialWallet.mat = 0;
+            if (MaterialWallet.mat < floorM)
+                MaterialWallet.mat = floorM;
+        }
 
         int lost = (int)System.Math.Round(before - MaterialWallet.mat);
         if (lost > 0)

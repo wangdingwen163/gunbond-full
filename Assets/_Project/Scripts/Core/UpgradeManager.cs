@@ -43,7 +43,13 @@ public class UpgradeManager : MonoBehaviour
     /// <summary>【P2-A4】合成入口是否已解锁（HUD 用它显示提示）</summary>
     public bool FusionUnlocked
     {
-        get { return material >= fusionThreshold; }
+        get
+        {
+            // 【P3-7 H1】枯竭期开放一次「免扣融合」作为死局的出口
+            if (FamineGuard.instance != null && FamineGuard.instance.FreeFusionAvailable)
+                return true;
+            return material >= fusionThreshold;
+        }
     }
 
     void Start()
@@ -116,7 +122,12 @@ public class UpgradeManager : MonoBehaviour
     {
         // 【P2-A4】扣料改到"选完才扣"。原来面板弹出时就先扣了，
         // 而界面写着"消耗 35 材料"（将来时）→ 玩家以为还要再付一次。
-        MaterialWallet.mat = System.Math.Max(0m, MaterialWallet.mat - fusionCost);
+        // 【P3-7 H1】枯竭期免扣一次（并补料）—— 把「打光子弹」变成转折点而不是死局。
+        bool freeFusion = FamineGuard.instance != null && FamineGuard.instance.FreeFusionAvailable;
+        if (freeFusion)
+            FamineGuard.instance.ConsumeFreeFusion();
+        else
+            MaterialWallet.mat = System.Math.Max(0m, MaterialWallet.mat - fusionCost);
         // 【P2-C3】记进融合图鉴（幂等：重复合成同一条不会重复计数）
         FusionCodex.Mark(upgradeID);
         SoundLibrary.Play("SFX_Fusion_Success");   // 【P2.5-80】融合成功音

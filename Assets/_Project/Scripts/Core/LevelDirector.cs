@@ -44,11 +44,12 @@ public class LevelDirector : MonoBehaviour
     public float waveTimeout = 55f;     // 【P3-7】原来 150s -> 0 输出时空转 2.5 分钟；收窄到 55s
     public float bossTimeout = 120f;    // 【P3-7】首领阶段上限（原来写死 240s）
 
-    [Header("弹药死局防线（P3-7 / ISS-23）")]
+    [Header("弹药节奏（P3-7 / ISS-23）")]
     public int waveSupply = 20;         // 每波开始补的「料」（材料 = 子弹）
-    public int rescueThreshold = 5;     // 料 <= 此值进入「饥荒观察」
-    public float rescueDelay = 10f;     // 持续这么多秒没有回料 -> 触发救援
-    public int rescueAmount = 5;        // 救援一次补多少
+    // 【P3-7 治根】波内枯竭交给 FamineGuard 的「危机窗口」（A）；
+    //   原先的「饥荒救援 +5/10s」与 A 语义打架，已删除 —— 波间补给是节奏，波内枯竭是张力。
+    [Tooltip("枯竭期刷怪提速倍数，由 FamineGuard 运行时改写")]
+    public float spawnRateMul = 1f;
 
     [Header("波次")]
     public WaveDef[] waves = new WaveDef[]
@@ -89,8 +90,6 @@ public class LevelDirector : MonoBehaviour
     int offersAtStart;
     int fusionAtStart;
     float peakMat;
-    float lastObservedMat = -1f;   // 【P3-7】
-    float lastMatGainAt;           // 【P3-7】
     bool resultShown;
     EnemyHealth bossRef;
 
@@ -188,15 +187,7 @@ public class LevelDirector : MonoBehaviour
         float m = (float)MaterialWallet.mat;
         if (m > peakMat) peakMat = m;
 
-        // 【P3-7 / ISS-23】弹药死局防线：料长期见底就补一次，保证「永远还能开枪」。
-        //   材料只从击杀掉落、敌人还偷料 => 打空又打不动时是自锁死循环。
-        if (lastObservedMat < 0f || m > lastObservedMat + 0.001f)
-        {
-            lastObservedMat = m;
-            lastMatGainAt = Time.time;
-        }
-        if (m <= rescueThreshold && Time.time - lastMatGainAt >= rescueDelay)
-            GrantSupply(rescueAmount, "弹药救援");
+        // 【P3-7 治根】波内枯竭由 FamineGuard 接管（危机窗口 + 判负），这里不再自动救援
 
         PlayerHealth p = FindObjectOfType<PlayerHealth>();
         if (p != null && p.ispd) { ShowResult(false); return; }
@@ -233,8 +224,6 @@ public class LevelDirector : MonoBehaviour
     {
         runStartAt = Time.time;
         peakMat = (float)MaterialWallet.mat;
-        lastObservedMat = -1f;      // 【P3-7】
-        lastMatGainAt = Time.time;
         killsAtStart = ScoreBoard.scroes / 10;
         offersAtStart = BuffRuntime.offersGiven;
         fusionAtStart = FusionCodex.Count;
@@ -274,7 +263,8 @@ public class LevelDirector : MonoBehaviour
     void TickWave()
     {
         WaveDef w = waves[waveIndex];
-        float step = Mathf.Max(betweenSpawn, w.window / Mathf.Max(1, waveTotal));
+        float step = Mathf.Max(betweenSpawn, w.window / Mathf.Max(1, waveTotal))
+                     / Mathf.Max(1f, spawnRateMul);   // 【P3-7 A】枯竭期加压刷怪
 
         if (queue.Count > 0 && Time.time - lastSpawnAt >= step)
         {
@@ -284,7 +274,7 @@ public class LevelDirector : MonoBehaviour
 
         if (queue.Count == 0 && AliveCount() == 0 && Time.time - lastSpawnAt > waveClearDelay)
             EndWave(false);
-        else if (Time.time > deadline)
+        else if (!FamineGuard.isFamine && Time.time > deadline)   // 【P3-7 A】枯竭期间波不推进，保证窗口完整
             EndWave(true);
     }
 
@@ -344,10 +334,12 @@ public class LevelDirector : MonoBehaviour
         bool bossDown = bossRef == null || bossRef.isdead;
         if (bossDown && queue.Count == 0)
             ShowResult(true);
-        else if (Time.time > deadline)
+        else if (!FamineGuard.isFamine && Time.time > deadline)
         {
-            Trace("【超时】首领阶段强制结束");
-            ShowResult(true);
+            // 【P3-7 治根】原先超时判**胜** —— 等于「打不动首领也能通关」。
+            //   改成判负：没有击败首领就是没打完。
+            Trace("【超时】首领未被击败");
+            ShowResultWithSubtitle(false, "首领未被击败");
         }
     }
 
@@ -373,7 +365,6 @@ public class LevelDirector : MonoBehaviour
     {
         if (amount <= 0) return;
         MaterialWallet.mat += amount;
-        lastMatGainAt = Time.time;
         Trace("补给 +" + amount + " 料（" + why + "）-> 现有 " + (long)MaterialWallet.mat);
     }
 
@@ -415,6 +406,21 @@ public class LevelDirector : MonoBehaviour
         }
     }
 
+    /// <summary>【P3-7 A】场上活着的敌人数（给 FamineGuard 判断「有没有东西可杀」）。</summary>
+    public int AliveEnemies() { return AliveCount(); }
+
+    /// <summary>【P3-7 A】枯竭期兜底：立刻放几只杂兵，保证「自救条件可达」。</summary>
+    public void SpawnFodder(int count)
+    {
+        if (count <= 0) return;
+        for (int i = 0; i < count; i++)
+        {
+            SpawnOne(Req(EnemyKind.Bunny, false));
+            lastSpawnAt = Time.time;
+        }
+        Trace("枯竭兜底：立刻补 " + count + " 只杂兵");
+    }
+
     int AliveCount()
     {
         var all = EnemyHealth.All;
@@ -439,14 +445,29 @@ public class LevelDirector : MonoBehaviour
     }
 
     // ==================== 结算 ====================
-    void ShowResult(bool win)
+    void ShowResult(bool win) { ShowResultWithSubtitle(win, null); }
+
+    /// <summary>【P3-7 A】外部强制判负（枯竭窗口耗尽等）。先收拾可能挡着的面板。</summary>
+    public void ForceDefeat(string subtitle)
+    {
+        if (resultShown) return;
+        if (BuffChoiceUI.instance != null) BuffChoiceUI.instance.HideImmediate();
+        GunSelectUI gsu = Object.FindObjectOfType<GunSelectUI>();
+        if (gsu != null && GunSelectUI.IsShowing) { try { gsu.Hide(); } catch { } }
+        if (PauseMenu.instance != null && PauseMenu.isOpen) PauseMenu.instance.Resume();
+        Time.timeScale = 1f;
+        ShowResultWithSubtitle(false, subtitle);
+    }
+
+    void ShowResultWithSubtitle(bool win, string subtitleOverride)
     {
         if (resultShown) return;
         resultShown = true;
 
-        string sub = win ? "全部波次清除"
+        string sub = !string.IsNullOrEmpty(subtitleOverride) ? subtitleOverride
+                   : (win ? "全部波次清除"
                    : (phase == Phase.Boss ? "倒在首领战"
-                   : ("倒在第 " + Mathf.Min(waveIndex + 1, waves.Length) + " 波"));
+                   : ("倒在第 " + Mathf.Min(waveIndex + 1, waves.Length) + " 波")));
         phase = Phase.Result;
 
         if (BuffChoiceUI.instance != null) BuffChoiceUI.instance.HideImmediate();
@@ -503,12 +524,9 @@ public class LevelDirector : MonoBehaviour
             remainText.text = "剩余敌人 " + Remaining();
         }
 
-        // 【P3-7】材料 = 子弹：见底时在 HUD 上直说，并给出救援倒计时
-        if ((float)MaterialWallet.mat <= rescueThreshold)
-        {
-            int wait = Mathf.Max(0, Mathf.CeilToInt(rescueDelay - (Time.time - lastMatGainAt)));
-            remainText.text += "      【材料耗尽 · " + wait + "s 后自动补 " + rescueAmount + " / 打怪也会回料】";
-        }
+        // 【P3-7】材料 = 子弹：见底时在 HUD 上直说（具体自救提示由 FamineGuard 的横幅负责）
+        if ((float)MaterialWallet.mat <= (float)MaterialWallet.LowMatWarning)
+            remainText.text += "      【材料耗尽 · 打怪会回料】";
 
         if (phase != Phase.Boss && bossBar.activeSelf) bossBar.SetActive(false);
     }

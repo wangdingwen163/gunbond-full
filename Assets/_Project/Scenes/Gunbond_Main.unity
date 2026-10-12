@@ -25062,6 +25062,7 @@ GameObject:
   - component: {fileID: 935483221}
   - component: {fileID: 935483220}
   - component: {fileID: 935483222}
+  - component: {fileID: 935483223}
   m_Layer: 0
   m_Name: enemymanager
   m_TagString: Untagged
@@ -25157,9 +25158,7 @@ MonoBehaviour:
   waveTimeout: 55
   bossTimeout: 120
   waveSupply: 20
-  rescueThreshold: 5
-  rescueDelay: 10
-  rescueAmount: 5
+  spawnRateMul: 1
   waves:
   - name: "\u7B2C 1 \u6CE2"
     fast: 5
@@ -25185,6 +25184,31 @@ MonoBehaviour:
   bossEscortFast: 3
   bossEscortTank: 1
   hudSortingOrder: 20
+--- !u!114 &935483223
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 935483217}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29cc7d1a6588852478ae328128395f20, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  enabledGuard: 1
+  triggerMat: 0
+  windowSeconds: 25
+  escapeKills: 4
+  escapeAmmo: 15
+  spawnPressureMul: 1.4
+  fodderOnEnter: 2
+  bloodKey: 113
+  bloodCost: 20
+  bloodAmmo: 15
+  bloodMaxUses: 2
+  freeFusionAmmo: 15
+  hudSortingOrder: 40
 --- !u!1 &939669951
 GameObject:
   m_ObjectHideFlags: 0
@@ -59533,6 +59557,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   def: {fileID: 0}
+  weakShotEnabled: 1
+  weakDamageMul: 0.15
+  weakIntervalMul: 1.6
 --- !u!114 &1893149004
 MonoBehaviour:
   m_ObjectHideFlags: 0

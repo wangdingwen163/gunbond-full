@@ -119,6 +119,11 @@ public class WeaponRuntime : MonoBehaviour
         nextShotSound = 0f;
     }
 
+    [Header("【P3-7 治根 · B】0 料保底射击")]
+    public bool weakShotEnabled = true;
+    public float weakDamageMul = 0.15f;    // 伤害 = def.damage * 此系数（**刻意不吃增益乘区**）
+    public float weakIntervalMul = 1.6f;   // 射速更慢（间隔 × 此系数）
+
     void Update()
     {
         if (def == null)
@@ -147,7 +152,9 @@ public class WeaponRuntime : MonoBehaviour
             return;
         }
 
-        bool hold = Input.GetButton("Fire1") && MaterialWallet.mat > 0;
+        bool wantFire = Input.GetButton("Fire1");
+        bool starving = MaterialWallet.mat <= 0m;   // 【P3-7 B】0 料 => 走保底弱射击
+        bool hold = wantFire && !starving;
 
         if (def.fireMode == WeaponFireMode.Jet)
         {
@@ -165,11 +172,43 @@ public class WeaponRuntime : MonoBehaviour
             {
                 nextShotSound = 0f;
             }
+
+            // 【P3-7 B】喷射枪在 0 料时也要有保底动作，否则锁死依旧
+            if (wantFire && starving && weakShotEnabled
+                && time >= CombatUtil.FireInterval(def.fireInterval) * Mathf.Max(1f, weakIntervalMul))
+                ShootWeak();
             return;
         }
 
         if (hold && time >= CombatUtil.FireInterval(def.fireInterval))
             Shoot();
+        else if (wantFire && starving && weakShotEnabled
+                 && time >= CombatUtil.FireInterval(def.fireInterval) * Mathf.Max(1f, weakIntervalMul))
+            ShootWeak();
+    }
+
+    /// <summary>【P3-7 治根 · B】0 料保底射击：不耗料、不吃增益乘区、伤害极低。
+    ///   目的不是「能打赢」，而是**永远还有一个能推动循环的动作**（弱输出 -&gt; 能击杀 -&gt; 能回料）。
+    ///   保底击杀同样会走 EnemyHealth 的掉落逻辑 =&gt; 天然满足「保底击杀也计入掉落」。</summary>
+    void ShootWeak()
+    {
+        time = 0f;
+        PlayMuzzle();
+
+        Vector3 origin = transform.position;
+        Vector3 dir;
+        float dist;
+        ComputeRay(origin, out dir, out dist);
+
+        Vector3 end = origin + dir * dist;
+        RaycastHit hit;
+        if (CombatUtil.HitscanAssist(origin, dir, dist, mask, out hit))
+        {
+            end = hit.point;
+            int dmg = Mathf.Max(1, Mathf.RoundToInt(def.damage * weakDamageMul));
+            CombatUtil.HurtEnemy(hit.collider, dmg, hit.point);   // 刻意绕过 CombatUtil.PlayerDamage
+        }
+        GunMuzzle.FlashOn(this, origin, end);
     }
 
     // ============================================================
