@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>【P3-11 · 小改】关间休整面板 —— 每关清波后停一下，让玩家**三选一**（互斥才有取舍）：
@@ -32,6 +33,10 @@ public class IntermissionUI : MonoBehaviour
 
     static float openedAt;
     static bool autoPicked;
+
+    // 【P3-11b】"鼠标点得到吗"自证探针（开面板后 0.25s 跑一次，写日志）
+    bool probePending;
+    float probeAt;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset() { instance = null; IsOpen = false; }
@@ -68,6 +73,12 @@ public class IntermissionUI : MonoBehaviour
             return;
         }
 
+        if (probePending && Time.unscaledTime >= probeAt)
+        {
+            probePending = false;
+            ProbeClick();
+        }
+
         if (Input.GetKeyDown(KeyCode.Alpha1)) Pick(0);
         else if (Input.GetKeyDown(KeyCode.Alpha2)) Pick(1);
         else if (Input.GetKeyDown(KeyCode.Alpha3)) Pick(2);
@@ -89,6 +100,8 @@ public class IntermissionUI : MonoBehaviour
         autoPicked = false;
         BuffRuntime.uiOpen = true;
         UiSfx.Open();
+        probePending = true;
+        probeAt = Time.unscaledTime + 0.25f;   // 等布版落定再探
         Debug.Log("[P3-11] 关间休整打开：第 " + (no + 1) + " 关（autoPick=" + autoPickOption + "）");
     }
 
@@ -105,6 +118,47 @@ public class IntermissionUI : MonoBehaviour
         Close();
         if (LevelDirector.instance != null)
             LevelDirector.instance.ChooseIntermission(which);
+    }
+
+    /// <summary>【P3-11b】自证：把第一个按钮的屏幕坐标喂给 EventSystem，
+    ///   看最上面命中的是谁。用来证明「鼠标点得到」，而不是靠"我觉得"。</summary>
+    void ProbeClick()
+    {
+        try
+        {
+            if (EventSystem.current == null)
+            {
+                Debug.Log("[P3-11b] 探针：没有 EventSystem");
+                return;
+            }
+            Transform opt = panel.transform.Find("Card/Opt0");
+            if (opt == null)
+            {
+                Debug.Log("[P3-11b] 探针：找不到 Card/Opt0");
+                return;
+            }
+            Vector3 sp = RectTransformUtility.WorldToScreenPoint(null, opt.position);
+            var ped = new PointerEventData(EventSystem.current);
+            ped.position = sp;
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(ped, hits);
+
+            string top = "(无命中)";
+            if (hits.Count > 0 && hits[0].gameObject != null)
+            {
+                Canvas c = hits[0].gameObject.GetComponentInParent<Canvas>();
+                top = hits[0].gameObject.name
+                    + " [canvas=" + (c != null ? c.name : "-")
+                    + " order=" + (c != null ? c.sortingOrder : -999) + "]";
+            }
+            Debug.Log("[P3-11b] 探针：屏 " + Screen.width + "x" + Screen.height
+                + " 按钮屏坐标 " + sp.ToString("F0")
+                + " · 命中 " + hits.Count + " 个 · 最上面 = " + top);
+        }
+        catch (System.Exception e)
+        {
+            Debug.Log("[P3-11b] 探针异常：" + e.Message);
+        }
     }
 
     // ==================== 建面板 ====================
@@ -127,6 +181,14 @@ public class IntermissionUI : MonoBehaviour
         var canvas = go.AddComponent<Canvas>();
         canvas.overrideSorting = true;
         canvas.sortingOrder = hudSortingOrder;
+
+        // ★★ 【P3-11b 修 bug】必须给**自己这个嵌套 Canvas** 加 GraphicRaycaster。
+        //   UGUI 的 Graphic 是注册在「最近的祖先 Canvas」上的，主画布的 raycaster
+        //   **看不到**嵌套 Canvas 里的按钮 ⇒ 症状就是「键盘 1/2/3 能点、鼠标点不了」。
+        //   工程里每个能点的嵌套面板都自带一个：BuffChoiceUI:205 / CoverUI:211 /
+        //   GunSelectUI:177 / CodexUI:162。
+        if (go.GetComponent<GraphicRaycaster>() == null)
+            go.AddComponent<GraphicRaycaster>();
         if (main == null)
         {
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
