@@ -240,7 +240,7 @@ public class GunSelectUI : MonoBehaviour
         var fTitle = CreateLabel(fusionPanel.transform, "FTitle", "合成第二把枪", 42, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
         SetRect(fTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(900f, 50f));
 
-        var fHint = CreateLabel(fusionPanel.transform, "FHint", "消耗 35 材料，与当前枪械合成", 22, FontStyle.Normal,
+        var fHint = CreateLabel(fusionPanel.transform, "FHint", "消耗 " + fusionCostV + " 材料，与当前枪械合成　（融合枪射速 " + Mathf.RoundToInt((CombatUtil.fusionFireRateMul - 1f) * 100f) + "%）", 22, FontStyle.Normal,
             new Color(0.78f, 0.76f, 0.7f), TextAnchor.MiddleCenter);
         SetRect(fHint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(1000f, 32f));
 

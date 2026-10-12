@@ -38,6 +38,7 @@ public class WeaponRuntime : MonoBehaviour
     float time;
     float lightTimer;
     float laserTimer;
+    string loggedDefId;   // 【P3-11c】换枪时打一次自证
     float nextShotSound;
     float lastHitExplodeAt;
     int mask;
@@ -145,6 +146,16 @@ public class WeaponRuntime : MonoBehaviour
                 line.enabled = false;
         }
 
+        // 【P3-11c】换枪时打一行"融合代价"自证（只在 def 变化时打一次）
+        if (def != null && loggedDefId != def.id)
+        {
+            loggedDefId = def.id;
+            bool fz = CombatUtil.IsFusion(def);
+            Debug.Log("[P3-11c] 装备 " + def.id + " 融合=" + (fz ? "是" : "否")
+                + "  基础间隔 " + def.fireInterval.ToString("F3")
+                + "s -> 实际 " + CombatUtil.FireInterval(def.fireInterval, fz).ToString("F3") + "s");
+        }
+
         if (!CombatUtil.CanFire())
         {
             if (def.fireMode == WeaponFireMode.Jet)
@@ -160,7 +171,7 @@ public class WeaponRuntime : MonoBehaviour
         {
             SetJet(hold);
 
-            if (hold && time >= CombatUtil.FireInterval(def.fireInterval))
+            if (hold && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)))
                 ShootJet();
 
             if (hold && Time.time >= nextShotSound)
@@ -175,15 +186,15 @@ public class WeaponRuntime : MonoBehaviour
 
             // 【P3-7 B】喷射枪在 0 料时也要有保底动作，否则锁死依旧
             if (wantFire && starving && weakShotEnabled
-                && time >= CombatUtil.FireInterval(def.fireInterval) * Mathf.Max(1f, weakIntervalMul))
+                && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)) * Mathf.Max(1f, weakIntervalMul))
                 ShootWeak();
             return;
         }
 
-        if (hold && time >= CombatUtil.FireInterval(def.fireInterval))
+        if (hold && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)))
             Shoot();
         else if (wantFire && starving && weakShotEnabled
-                 && time >= CombatUtil.FireInterval(def.fireInterval) * Mathf.Max(1f, weakIntervalMul))
+                 && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)) * Mathf.Max(1f, weakIntervalMul))
             ShootWeak();
     }
 
