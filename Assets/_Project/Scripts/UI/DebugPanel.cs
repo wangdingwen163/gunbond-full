@@ -112,6 +112,21 @@ public class DebugPanel : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F4))
             KillAll();
 
+        // 【P3-10】难度分档热切换：F5 循环 保守 -> 中 -> 激进
+        if (Input.GetKeyDown(KeyCode.F5))
+        {
+            LevelDirector ldl = LevelDirector.instance;
+            if (ldl == null) Toast("找不到 LevelDirector");
+            else
+            {
+                int next = (ldl.difficultyTier + 1) % 3;
+                ldl.ApplyDifficultyTier(next);
+                Toast("难度 = " + LevelDirector.TierName(next)
+                    + "（敌人 x" + LevelDirector.TierEnemySpeed[next].ToString("F2")
+                    + " / 波间 " + LevelDirector.TierPrepareTime[next].ToString("F1") + "s）");
+            }
+        }
+
         // 【P2-C5】F6 在部分笔记本上被 Fn 锁成媒体键 → 同时支持 - = [ ] 和小键盘
         //   更清爽：[ / - / 小键盘- / F6    更明显：] / = / 小键盘+    复位：0
         if (Input.GetKeyDown(KeyCode.F6)

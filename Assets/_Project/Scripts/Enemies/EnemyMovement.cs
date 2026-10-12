@@ -15,6 +15,11 @@ public class EnemyMovement : MonoBehaviour
     private float repathTimer;
     private Vector3 lastDest;
 
+    /// <summary>【P3-10】难度分档：敌人移速总乘区（由 `LevelDirector.ApplyDifficultyTier` 写）。
+    ///   放在这里而不是 spawn 时改 nav.speed —— 因为 Awake 会把 nav.speed 抓成 baseSpeed，
+    ///   之后再改会被 Update 覆盖掉。</summary>
+    public static float difficultySpeedMul = 1f;
+
     private void Awake()
     {
         player = GameObject.FindGameObjectWithTag("Player");
@@ -62,19 +67,20 @@ public class EnemyMovement : MonoBehaviour
         float speed;
         if (!enemyHealth.isClone)
         {
-            speed = baseSpeed * BuffRuntime.Get(enemyHealth.kind).speedMul;
+            speed = baseSpeed * BuffRuntime.Get(enemyHealth.kind).speedMul
+                    * Mathf.Max(0.1f, difficultySpeedMul);   // 【P3-10】难度分档
         }
         else
         {
             if (!capturedCloneSpeed)
             {
-                cloneUnfrozenSpeed = nav.speed;
+                cloneUnfrozenSpeed = nav.speed / Mathf.Max(0.1f, difficultySpeedMul);   // 【P3-10】先除回基准，避免二次乘
                 float freeze = BuffRuntime.Player.freezeSlow;
                 if (enemyHealth.frozen && freeze > 0.001f && freeze < 0.999f)
                     cloneUnfrozenSpeed /= (1f - freeze);
                 capturedCloneSpeed = true;
             }
-            speed = cloneUnfrozenSpeed;
+            speed = cloneUnfrozenSpeed * Mathf.Max(0.1f, difficultySpeedMul);   // 【P3-10】
         }
 
         if (enemyHealth.frozen)

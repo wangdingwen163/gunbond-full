@@ -104,6 +104,10 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_DRAIN, EnvI("GB_H_DRAIN", 0));
         SessionState.SetInt("h_tdps", EnvI("GB_H_TDPS", 1));   // GB_H_TDPS=0 关掉机器人直接扣血（隔离“真开火”验证）
         SessionState.SetInt(K_FAMINE, EnvI("GB_H_FAMINE", 0));
+        SessionState.SetInt("h_tier", EnvI("GB_H_TIER", -1));          // 【P3-10】-1 = 不动
+        SessionState.SetInt("h_fto", EnvI("GB_H_FASTTIMEOUT", 0));     // 【P3-10】1 = waveTimeout 压到 6s（验超时不送强化）
+        SessionState.SetInt("h_tierm", (EnvI("GB_H_TIER", -1) >= 0 || EnvI("GB_H_FASTTIMEOUT", 0) == 1) ? 1 : 0);
+        SessionState.SetInt("h_tierc", 0);
         SessionState.SetInt(K_FMW, 0);
         SessionState.SetInt("h_fmc", 0);
         SessionState.SetInt("h_fmopen", 0);
@@ -318,6 +322,23 @@ public static class P2_5_PlayHarness
                     Progress("[LEVEL] 冒烟计划已装载（3x2 小怪 + 弱首领）");
                 }
                 else Progress("[LEVEL] !! LevelDirector.instance == null");
+            }
+
+            // 【P3-10】难度分档：局中切换并 dump 生效值
+            if (SessionState.GetInt("h_tierm", 0) == 1 && SessionState.GetInt("h_tierc", 0) == 0 && Time.time > 1.2f)
+            {
+                SessionState.SetInt("h_tierc", 1);
+                LevelDirector ld3 = LevelDirector.instance;
+                if (ld3 != null)
+                {
+                    int t = SessionState.GetInt("h_tier", -1);
+                    if (t >= 0) ld3.ApplyDifficultyTier(t);
+                    if (SessionState.GetInt("h_fto", 0) == 1) ld3.waveTimeout = 6f;
+                    Progress("[P3-10] tier=" + ld3.difficultyTier + "(" + LevelDirector.TierName(ld3.difficultyTier)
+                        + ") enemySpeedMul=" + EnemyMovement.difficultySpeedMul.ToString("F2")
+                        + " prepareTime=" + ld3.prepareTime.ToString("F2")
+                        + " waveTimeout=" + ld3.waveTimeout.ToString("F1"));
+                }
             }
 
             // 【P2.5-81】光标验收：先把封面收掉，造出「真·Playing」状态
@@ -727,6 +748,12 @@ public static class P2_5_PlayHarness
             LevelDirector ld = LevelDirector.instance;
             sb.AppendLine("[LEVEL] 导演 instance=" + (ld != null) + "  结算面板 isOpen=" + ResultScreenUI.isOpen);
             if (ld != null)
+                sb.AppendLine("[LEVEL] 【P3-10】难度档 = " + ld.difficultyTier + "(" + LevelDirector.TierName(ld.difficultyTier)
+                    + ")  敌人移速乘区 = " + EnemyMovement.difficultySpeedMul.ToString("F2")
+                    + "  波间准备 = " + ld.prepareTime.ToString("F2") + "s"
+                    + "  waveTimeout = " + ld.waveTimeout.ToString("F1")
+                    + "  强化次数 = " + BuffRuntime.offersGiven);
+            if (ld != null)
             {
                 sb.AppendLine("[LEVEL] 当前阶段 = " + ld.CurrentPhase);
                 sb.AppendLine("[LEVEL] 全过程：");
@@ -741,7 +768,7 @@ public static class P2_5_PlayHarness
                 sb.AppendLine("[LEVEL]   #" + ci + " kind=" + e.kind
                     + " scale=" + e.transform.localScale.x.ToString("F2")
                     + " isdead=" + e.isdead
-                    + (ag != null ? (" agent.enabled=" + ag.enabled + " onMesh=" + ag.isOnNavMesh + " r=" + ag.radius.ToString("F2") + " h=" + ag.height.ToString("F2")) : " agent=null")
+                    + (ag != null ? (" agent.enabled=" + ag.enabled + " onMesh=" + ag.isOnNavMesh + " r=" + ag.radius.ToString("F2") + " h=" + ag.height.ToString("F2") + " spd=" + ag.speed.ToString("F2")) : " agent=null")
                     + " pos=" + e.transform.position.ToString("F1"));
                 ci++;
             }

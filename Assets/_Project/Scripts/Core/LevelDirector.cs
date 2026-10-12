@@ -51,6 +51,29 @@ public class LevelDirector : MonoBehaviour
     [Tooltip("枯竭期刷怪提速倍数，由 FamineGuard 运行时改写")]
     public float spawnRateMul = 1f;
 
+    [Header("难度分档（P3-10 · B 类「结构」修正）")]
+    [Tooltip("0 = 保守 / 1 = 中 / 2 = 激进；Start 时 ApplyDifficultyTier 会把它写进敌人移速与波间准备时间")]
+    [Range(0, 2)] public int difficultyTier = 1;
+
+    /// <summary>【P3-10】三档的敌人移速乘区（Fast 4.4 → 4.4 / 5.28 / 6.07；玩家仍 6.0）。</summary>
+    public static readonly float[] TierEnemySpeed = { 1.00f, 1.20f, 1.38f };
+    /// <summary>【P3-10】三档的波间准备时间（保守沿用旧的 3s）。</summary>
+    public static readonly float[] TierPrepareTime = { 3.0f, 1.6f, 0.8f };
+
+    public static string TierName(int t) { return t == 0 ? "保守" : (t == 1 ? "中" : "激进"); }
+
+    /// <summary>【P3-10】把难度档写进实处：敌人移速乘区 + 波间准备时间。可在局中热切换（DebugPanel F5 / harness）。</summary>
+    public void ApplyDifficultyTier(int tier)
+    {
+        difficultyTier = Mathf.Clamp(tier, 0, 2);
+        EnemyMovement.difficultySpeedMul = TierEnemySpeed[difficultyTier];
+        prepareTime = TierPrepareTime[difficultyTier];
+        Trace("难度档 = " + TierName(difficultyTier)
+            + "（敌人移速 x" + TierEnemySpeed[difficultyTier].ToString("F2")
+            + " -> Fast " + (4.4f * TierEnemySpeed[difficultyTier]).ToString("F1")
+            + " / 玩家 6.0 ｜ 波间准备 " + prepareTime.ToString("F1") + "s）");
+    }
+
     [Header("波次")]
     public WaveDef[] waves = new WaveDef[]
     {
@@ -146,6 +169,7 @@ public class LevelDirector : MonoBehaviour
             if (spawners[i] != null) spawners[i].enabled = false;
 
         Trace("导演就位：接管 " + spawners.Count + " 个 EnemySpawner（无限刷怪已关）");
+        ApplyDifficultyTier(difficultyTier);   // 【P3-10】
         BuildHud();
     }
 
@@ -283,13 +307,18 @@ public class LevelDirector : MonoBehaviour
         WaveDef w = waves[waveIndex];
         Trace((timeout ? "【超时】" : "清波 ") + w.name + "（场上还剩 " + AliveCount() + " 只）");
 
-        if (w.upgradeAfter)
+        // 【P3-10】② 超时**不再白送**强化：只有真正清波才给。
+        if (w.upgradeAfter && !timeout)
         {
             phase = Phase.Upgrade;
             BuffRuntime.GrantOffer();
             Trace("-> 强化（导演指定的一张，不占材料门槛）");
         }
-        else NextWaveOrBoss();
+        else
+        {
+            if (timeout && w.upgradeAfter) Trace("-> 【超时】不送强化（P3-10）");
+            NextWaveOrBoss();
+        }
     }
 
     void AfterUpgrade()
