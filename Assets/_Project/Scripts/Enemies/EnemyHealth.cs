@@ -14,6 +14,16 @@ public class EnemyHealth : MonoBehaviour
     public bool isClone;
     public bool frozen;
 
+    /// <summary>【P3-14】象（大骷髅）：免疫控制（冻结/减速无效）—— 控场流对它失效，必须硬解。</summary>
+    public bool controlImmune = true;
+    /// <summary>【P3-14】象（大骷髅）的「骨甲」：每次受伤先扣固定值（下限 1）。逼玩家换高单发伤害的枪。</summary>
+    public int boneArmorFlat = 3;
+
+    /// <summary>【P3-14】是否免疫控制（只对大象生效）。</summary>
+    public bool IsControlImmune { get { return controlImmune && kind == EnemyKind.Elephant; } }
+    /// <summary>【P3-14】当前骨甲值（只对大象生效）。</summary>
+    public int BoneArmor { get { return kind == EnemyKind.Elephant ? Mathf.Max(0, boneArmorFlat) : 0; } }
+
     [Header("Frozen / 冰冻（P2-A3 2026-10-02）")]
     [Tooltip("冰冻持续时长上限（秒）。原实现是永久的，已修。")]
     public float frozenDuration = 3f;
@@ -240,6 +250,8 @@ public class EnemyHealth : MonoBehaviour
 
     void ApplyFrozen(float duration = -1f)
     {
+        if (IsControlImmune)
+            return;                                  // 【P3-14】象免疫冻结/减速
         frozen = true;
         float d = duration > 0f ? duration : frozenDuration;
         frozenUntil = Time.time + Mathf.Max(0.5f, d);
@@ -400,6 +412,11 @@ public class EnemyHealth : MonoBehaviour
             amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f + frozenVulnerability)));
             vulnerableHit = true;
         }
+
+        // 【P3-14】骨甲：象每次受伤先扣固定值（下限 1）；伤害数字里如实显示扣后的值
+        int boneArmor = BoneArmor;
+        if (boneArmor > 0)
+            amount = Mathf.Max(1, amount - boneArmor);
 
         if (BuffRuntime.Player.freezeSlow > 0.001f)
             ApplyFrozen();

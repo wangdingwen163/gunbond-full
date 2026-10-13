@@ -105,6 +105,10 @@ public class LevelDirector : MonoBehaviour
     public string bossName = "骷髅巨像";
     public float bossHpMul = 4f;
     public float bossScale = 1.45f;
+    /// <summary>【P3-14】首领速度乘区。★ 注意：首领是 clone，`EnemyMovement` 的 clone 分支
+    ///   会把难度关卡乘区约掉（`nav.speed/mul` 再 `*mul`）⇒ 首领的有效速度 = 3.2 × 本值。
+    ///   要「≈8.0 m/s（比玩家 4.8 快 67%）」就写 2.5；写 1.8 只有 5.76（比玩家快 20%）。</summary>
+    public float bossSpeedMul = 2.5f;
     public int bossEscortFast = 7;   // 【P3-12】3 -> 7（首领护卫合计 10）
     public int bossEscortTank = 3;   // 【P3-12】1 -> 3
 
@@ -137,6 +141,8 @@ public class LevelDirector : MonoBehaviour
 
     readonly Queue<SpawnReq> queue = new Queue<SpawnReq>();
     readonly List<EnemySpawner> spawners = new List<EnemySpawner>();
+    /// <summary>【P3-14】象卡代价：选卡时多放出来的象（非战斗期先记着，下一波开场一起排）。</summary>
+    readonly Dictionary<EnemyKind, int> pendingExtra = new Dictionary<EnemyKind, int>();
 
     Font uiFont;
     Sprite white;
@@ -300,6 +306,13 @@ public class LevelDirector : MonoBehaviour
         for (int i = 0; i < w.fast; i++) list.Add(Req(EnemyKind.Bunny, false));
         for (int i = 0; i < w.tank; i++) list.Add(Req(EnemyKind.Bear, false));
         for (int i = 0; i < w.big; i++) list.Add(Req(EnemyKind.Elephant, false));
+
+        // 【P3-14】象卡预排的额外敌人
+        int extraN = 0;
+        foreach (var kv in pendingExtra)
+            for (int i = 0; i < kv.Value; i++) { list.Add(Req(kv.Key, false)); extraN++; }
+        if (extraN > 0) { Trace("（并入象卡预排 " + extraN + " 只）"); pendingExtra.Clear(); }
+
         Shuffle(list);
         for (int i = 0; i < list.Count; i++) queue.Enqueue(list[i]);
 
@@ -311,6 +324,10 @@ public class LevelDirector : MonoBehaviour
         Trace("开波 " + w.name + "：共 " + waveTotal + " 只，摊在 " + w.window.ToString("F1") + "s 里出场"
             + (waveTotal > 0 ? "（每 " + stepNow.ToString("F2") + "s 一只 ≈ "
                 + (1f / Mathf.Max(0.01f, stepNow)).ToString("F1") + " 只/s）" : ""));
+        Trace("  来源：" + PointOf(EnemyKind.Bunny) + " 兔 " + w.fast
+            + " ｜ " + PointOf(EnemyKind.Bear) + " 熊 " + w.tank
+            + " ｜ " + PointOf(EnemyKind.Elephant) + " 象 " + w.big
+            + "（本波合计 " + waveTotal + "）");
         int sup = Mathf.Max(waveSupply, Mathf.RoundToInt(waveTotal * supplyPerEnemy));
         GrantSupply(sup, w.name + " 开场");
     }
@@ -508,6 +525,14 @@ public class LevelDirector : MonoBehaviour
                 eh.ScaleCurrentHp(bossHpMul);
                 eh.ScaleSize(bossScale);
                 bossRef = eh;
+
+                // 【P3-14】首领提速：必须在这里改 nav.speed —— EnemyMovement 的 clone 分支
+                //   会在第一帧把 nav.speed 抓成"自己的基准速度"，之后任何改动都会被覆盖。
+                UnityEngine.AI.NavMeshAgent bag = go.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (bag != null && bossSpeedMul > 0.01f)
+                    bag.speed *= bossSpeedMul;
+                Trace("首领提速：nav.speed x" + bossSpeedMul.ToString("F2")
+                    + " -> " + (bag != null ? bag.speed.ToString("F1") : "n/a") + " m/s");
             }
         }
 
@@ -532,6 +557,45 @@ public class LevelDirector : MonoBehaviour
             lastSpawnAt = Time.time;
         }
         Trace("枯竭兜底：立刻补 " + count + " 只杂兵");
+    }
+
+    /// <summary>【P3-14】象卡（C 方案）：选了「大象变强」的卡 → 代价立刻兑现（多放 N 只象）。</summary>
+    public void RequestExtraKind(EnemyKind kind, int count)
+    {
+        if (count <= 0) return;
+
+        if (phase == Phase.Fighting || phase == Phase.Boss)
+        {
+            for (int i = 0; i < count; i++) queue.Enqueue(Req(kind, false));
+            waveTotal += count;
+            Trace("象卡兑现：立刻 +" + count + " 只" + BuffRuntime.KindName(kind) + "（并入当前波）");
+        }
+        else
+        {
+            int cur;
+            pendingExtra.TryGetValue(kind, out cur);
+            pendingExtra[kind] = cur + count;
+            Trace("象卡兑现：+" + count + " 只" + BuffRuntime.KindName(kind) + " 已排入下一波");
+        }
+    }
+
+    /// <summary>【P3-14】预排还没放出去的额外敌人总数（给 harness 断言用）。</summary>
+    public int PendingExtraTotal
+    {
+        get
+        {
+            int s = 0;
+            foreach (var kv in pendingExtra) s += kv.Value;
+            return s;
+        }
+    }
+
+    /// <summary>【P3-14】某类敌人的出生点名（西/东/北），给「来源」日志用。</summary>
+    string PointOf(EnemyKind kind)
+    {
+        EnemySpawner s = SpawnerFor(kind);
+        if (s == null || s.point == null) return "(无点)";
+        return s.point.name;
     }
 
     int AliveCount()

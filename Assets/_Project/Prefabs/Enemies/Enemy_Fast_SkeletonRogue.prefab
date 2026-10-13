@@ -965,6 +965,8 @@ MonoBehaviour:
   kind: 0
   isClone: 0
   frozen: 0
+  controlImmune: 1
+  boneArmorFlat: 3
   frozenDuration: 3
   frozenVulnerability: 0.3
   frostSlowOverride: 0
@@ -1107,6 +1109,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   enedamage: 10
   materialLossPerAttack: 0
+  materialFloor: 10
 --- !u!114 &5219640614502385975
 MonoBehaviour:
   m_ObjectHideFlags: 0

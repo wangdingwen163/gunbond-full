@@ -83,7 +83,7 @@ public class EnemyMovement : MonoBehaviour
             speed = cloneUnfrozenSpeed * Mathf.Max(0.1f, difficultySpeedMul);   // 【P3-10】
         }
 
-        if (enemyHealth.frozen)
+        if (enemyHealth.frozen && !enemyHealth.IsControlImmune)   // 【P3-14】象免疫控制
         {
             // 【P2-C1】武器触发的冻结（frostSlowOverride）与全局强化取较强的那个
             float slow = Mathf.Max(BuffRuntime.Player.freezeSlow, enemyHealth.frostSlowOverride);

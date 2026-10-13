@@ -104,6 +104,16 @@ public static class P2_5_PlayHarness
         SessionState.SetInt("h_ohm", EnvI("GB_H_OVERHEAL", 0));   // 【P3-13】超血验证
         SessionState.SetInt("h_ohc", 0);
         SessionState.SetString("h_ohdump", "");
+        SessionState.SetFloat("h_oh_t0", 0f);
+        SessionState.SetFloat("h_oh_next", 99f);
+        SessionState.SetInt("h_oh_n", 0);
+        SessionState.SetInt("h_elem", EnvI("GB_H_ELEPHANT", 0));   // 【P3-14】象：免疫控制 + 骨甲
+        SessionState.SetInt("h_elemc", 0);
+        SessionState.SetString("h_elemdump", "");
+        SessionState.SetInt("h_ecard", EnvI("GB_H_ELEPHANTCARD", 0));   // 【P3-14】象卡代价兑现
+        SessionState.SetInt("h_ecardc", 0);
+        SessionState.SetString("h_ecarddump", "");
+        SessionState.SetFloat("h_bossmx", 0f);                     // 【P3-14】首领 nav.speed 峰值
         SessionState.SetInt(K_SPL, EnvI("GB_H_SPLIT", 0));
         SessionState.SetInt(K_SPLS, 0);
         SessionState.SetInt(K_SPLID, 0);
@@ -259,27 +269,127 @@ public static class P2_5_PlayHarness
                 if (um != null) { try { um.selectedGun = 2; } catch { } }
             }
 
-            // 【P3-13】超血验证：满血吃红心应能超过 100（直到 OverhealHpMax 上限）
-            if (SessionState.GetInt("h_ohm", 0) == 1 && SessionState.GetInt("h_ohc", 0) == 0
-                && Time.time > 2.5f && pl != null)
+            // 【P3-13/P3-14】超血：能否超过 100、封顶多少、以及「8 秒后每秒 -2」的衰减
+            if (SessionState.GetInt("h_ohm", 0) == 1)
             {
-                SessionState.SetInt("h_ohc", 1);
-                var pho = pl.GetComponent<PlayerHealth>();
-                if (pho != null)
+                int ohc = SessionState.GetInt("h_ohc", 0);
+                if (ohc == 0 && Time.time > 2.5f && pl != null)
                 {
-                    int cap = pho.OverhealHpMax;
-                    pho.starthealth = pho.maxHealth;           // 钉到「满血 100」
-                    int h0 = pho.starthealth;
-                    pho.Heal(5); pho.Heal(5); pho.Heal(5);     // 三颗红心
-                    int h3 = pho.starthealth;
-                    pho.Heal(200);                             // 猛灌，验上限
-                    int hMax = pho.starthealth;
-                    string msg = "[P3-13] 超血 cap=" + cap + "  满血=" + h0 + "  连吃3红心->" + h3
-                        + "  再灌200->" + hMax
-                        + "  判定=" + ((h3 > h0 && hMax == cap) ? "OK（能超血且封顶）" : "!! 不对");
-                    SessionState.SetString("h_ohdump", msg);
+                    SessionState.SetInt("h_ohc", 1);
+                    var pho = pl.GetComponent<PlayerHealth>();
+                    if (pho != null)
+                    {
+                        int cap = pho.OverhealHpMax;
+                        pho.starthealth = pho.maxHealth;           // 钉到「满血 100」
+                        int h0 = pho.starthealth;
+                        pho.Heal(5); pho.Heal(5); pho.Heal(5);     // 三颗红心
+                        int h3 = pho.starthealth;
+                        pho.Heal(200);                             // 猛灌，验上限
+                        int hMax = pho.starthealth;
+                        string msg = "[P3-13] 超血 cap=" + cap + " 满血=" + h0 + " 连吃3红心->" + h3
+                            + " 再灌200->" + hMax
+                            + " 判定=" + ((h3 > h0 && hMax == cap) ? "OK（能超血且封顶）" : "!! 不对");
+                        SessionState.SetString("h_ohdump", msg);
+                        Progress(msg);
+
+                        // 衰减采样：钉到上限，之后每 2 秒记一次
+                        pho.starthealth = pho.OverhealHpMax;
+                        SessionState.SetFloat("h_oh_t0", Time.time);
+                        SessionState.SetFloat("h_oh_next", 2f);
+                        SessionState.SetInt("h_oh_n", 0);
+                        SessionState.SetString("h_ohdump", SessionState.GetString("h_ohdump", "")
+                            + " || 衰减: 钉" + pho.OverhealHpMax + "(t0)");
+                    }
+                }
+                else if (ohc == 1 && pl != null)
+                {
+                    float ohT0 = SessionState.GetFloat("h_oh_t0", 0f);
+                    float ohNext = SessionState.GetFloat("h_oh_next", 99f);
+                    int nSample = SessionState.GetInt("h_oh_n", 0);
+                    if (nSample < 8 && Time.time - ohT0 >= ohNext)
+                    {
+                        var pho2 = pl.GetComponent<PlayerHealth>();
+                        if (pho2 != null)
+                            SessionState.SetString("h_ohdump", SessionState.GetString("h_ohdump", "")
+                                + " +" + ohNext.ToString("F0") + "s=" + pho2.starthealth);
+                        SessionState.SetInt("h_oh_n", nSample + 1);
+                        SessionState.SetFloat("h_oh_next", ohNext + 2f);
+                    }
+                }
+            }
+
+            // 【P3-14】象机制验证：免疫控制 + 骨甲（直接用 Golem prefab 起一只，量完就删）
+            if (SessionState.GetInt("h_elem", 0) == 1 && SessionState.GetInt("h_elemc", 0) == 0 && Time.time > 2.5f)
+            {
+                SessionState.SetInt("h_elemc", 1);
+                var gprefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/_Project/Prefabs/Enemies/Enemy_Big_SkeletonGolem.prefab");
+                if (gprefab == null) Progress("[P3-14] !! 找不到 Golem prefab");
+                else
+                {
+                    Vector3 gp = (pl != null ? pl.transform.position : Vector3.zero) + new Vector3(3f, 0f, 3f);
+                    var ggo = Object.Instantiate(gprefab, gp, Quaternion.identity);
+                    var geh = ggo.GetComponent<EnemyHealth>();
+                    if (geh == null) Progress("[P3-14] !! Golem 上没有 EnemyHealth");
+                    else
+                    {
+                        bool immune = geh.IsControlImmune;
+                        int armor = geh.BoneArmor;
+                        int hpBeforeFreeze = geh.starth;
+                        geh.ApplyFrost(3f, 0.6f, 0.3f);          // 尝试冻结
+                        bool gotFrozen = geh.frozen;             // 期望 false
+                        int before = geh.starth;
+                        geh.takedamage(10, gp);                  // 骨甲 -3 => 期望 -7
+                        int delta = before - geh.starth;
+                        string msg = "[P3-14] 象：免疫控制=" + immune + " 骨甲=" + armor
+                            + " 施冻后 frozen=" + gotFrozen + "（期望 False）"
+                            + " 10 点伤害实扣=" + delta + "（期望 " + (10 - armor) + "）"
+                            + " 判定=" + ((immune && !gotFrozen && delta == Mathf.Max(1, 10 - armor)) ? "OK" : "!! 不对");
+                        SessionState.SetString("h_elemdump", msg);
+                        Progress(msg);
+                        Object.Destroy(ggo);
+                    }
+                }
+            }
+
+            // 【P3-14】象卡验证：ApplyOffer(代价=象) 应额外预排 ElephantCardExtra 只象
+            if (SessionState.GetInt("h_ecard", 0) == 1 && SessionState.GetInt("h_ecardc", 0) == 0 && Time.time > 3.5f)
+            {
+                SessionState.SetInt("h_ecardc", 1);
+                var ldE = LevelDirector.instance;
+                if (ldE == null) Progress("[P3-14] !! LevelDirector null");
+                else
+                {
+                    int pre = ldE.PendingExtraTotal;
+                    var off = new BuffOffer();
+                    off.playerId = PlayerBuffId.Damage;
+                    off.playerValue = 10f;
+                    off.enemyKind = EnemyKind.Elephant;
+                    off.enemyId = EnemyBuffId.Hp;
+                    off.enemyValue = 35f;
+                    BuffRuntime.ApplyOffer(off);
+                    int post = ldE.PendingExtraTotal;
+                    string line = BuffRuntime.EnemyBuffLines(EnemyKind.Elephant).Length > 0
+                        ? BuffRuntime.EnemyBuffLines(EnemyKind.Elephant)[0] : "(空)";
+                    string msg = "[P3-14] 象卡：ApplyOffer(象) 预排 " + pre + " -> " + post
+                        + "（期望 +" + BuffRuntime.ElephantCardExtra + "） 象增益=" + line
+                        + " 判定=" + ((post - pre == BuffRuntime.ElephantCardExtra) ? "OK" : "!! 不对");
+                    SessionState.SetString("h_ecarddump", msg);
                     Progress(msg);
                 }
+            }
+
+            // 【P3-14】首领 nav.speed 采样（取峰值）
+            {
+                float mx = SessionState.GetFloat("h_bossmx", 0f);
+                foreach (var eb in EnemyHealth.All)
+                {
+                    if (eb == null || eb.isdead) continue;
+                    if (eb.kind != EnemyKind.Elephant || !eb.isClone) continue;
+                    var ag2 = eb.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                    if (ag2 != null && ag2.speed > mx) mx = ag2.speed;
+                }
+                SessionState.SetFloat("h_bossmx", mx);
             }
 
             // 【P2.5-76】分裂命中验证：在枪口正前方 8m 放一只 0.5 倍体型的敌人（钉住不动），
@@ -772,6 +882,20 @@ public static class P2_5_PlayHarness
 
         if (SessionState.GetInt("h_ohm", 0) == 1)
             sb.AppendLine(SessionState.GetString("h_ohdump", "(无超血 dump)"));
+        if (SessionState.GetInt("h_elem", 0) == 1)
+            sb.AppendLine(SessionState.GetString("h_elemdump", "(无象 dump)"));
+        if (SessionState.GetInt("h_ecard", 0) == 1)
+            sb.AppendLine(SessionState.GetString("h_ecarddump", "(无象卡 dump)"));
+        {
+            float bmx = SessionState.GetFloat("h_bossmx", 0f);
+            float ldMul = (LevelDirector.instance != null) ? LevelDirector.instance.bossSpeedMul : -1f;
+            // ★ 首领是 clone：clone 分支会把难度乘区约掉 ⇒ 有效速度 = 3.2 x bossSpeedMul
+            float exp = 3.2f * Mathf.Max(0f, ldMul);
+            sb.AppendLine("[P3-14] 首领 nav.speed 峰值 = " + bmx.ToString("F2")
+                + "  期望 ≈ 3.2 x bossSpeedMul " + ldMul.ToString("F2") + " = " + exp.ToString("F2")
+                + "（clone 会约掉难度乘区 " + EnemyMovement.difficultySpeedMul.ToString("F3") + "）"
+                + "  玩家 4.8");
+        }
 
         if (SessionState.GetInt("h_bufm", 0) == 1)
             sb.AppendLine(SessionState.GetString("h_buffdump", "(无 buff dump)"));

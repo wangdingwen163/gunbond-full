@@ -24,6 +24,13 @@ public class PlayerHealth : MonoBehaviour
     {
         get { return fullMax + Mathf.RoundToInt(fullMax * Mathf.Max(0f, overhealCap)); }
     }
+
+    /// <summary>【P3-14】超血衰减：距上次「挨打或补血」超过本秒数后，超出的部分开始衰减。</summary>
+    public float overhealDecayDelay = 8f;
+    /// <summary>【P3-14】超血衰减速度（每秒扣多少）；只会扣到 maxHealth 为止，不动普通血。</summary>
+    public float overhealDecayRate = 2f;
+    float overhealAccumulator;
+    float lastTopUpTime = -999f;
     public bool ispd = false;
     private Animator animator;
     private PlayerMovement playerMovement;
@@ -107,6 +114,30 @@ public class PlayerHealth : MonoBehaviour
 
         damage = false;
         TickRegen();
+        TickOverhealDecay();
+    }
+
+    /// <summary>【P3-14】超血衰减：8 秒没挨打/没补血 → 超出的部分每秒 -2，只扣到 maxHealth。</summary>
+    void TickOverhealDecay()
+    {
+        if (ispd || overhealDecayRate <= 0f)
+            return;
+
+        int ceil = maxHealth;                       // 只削「超过正常上限」的部分
+        if (starthealth <= ceil)
+            return;
+        if (Time.time - lastTopUpTime < overhealDecayDelay)
+            return;                                  // 刚挨打 / 刚补血 -> 计时重置
+
+        overhealAccumulator += Time.deltaTime;
+        while (overhealAccumulator >= 1f)
+        {
+            overhealAccumulator -= 1f;
+            if (starthealth <= ceil)
+                break;
+            starthealth = Mathf.Max(ceil, starthealth - Mathf.Max(1, Mathf.RoundToInt(overhealDecayRate)));
+            RefreshHealthUI();
+        }
     }
 
     public void AddMaxHealth(int amount)
@@ -204,6 +235,10 @@ public class PlayerHealth : MonoBehaviour
                 regenCurrent += Mathf.Min(regenRoom, remain);
         }
 
+        // 【P3-14】补血也算「刚被照顾过」→ 重置衰减计时
+        lastTopUpTime = Time.time;
+        overhealAccumulator = 0f;
+
         RefreshHealthUI();
     }
 
@@ -219,6 +254,8 @@ public class PlayerHealth : MonoBehaviour
         damage = true;
         lastHurtTime = Time.time;
         regenAccumulator = 0f;
+        lastTopUpTime = Time.time;      // 【P3-14】挨打也重置超血衰减计时
+        overhealAccumulator = 0f;
         // 【P2.5·S5-5】受伤音：库优先（SFX_Player_Hurt）
         if (!SoundLibrary.Play("SFX_Player_Hurt"))
             playaudio.Play();

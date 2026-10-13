@@ -96,6 +96,10 @@ public static class BuffRuntime
     // 血条常年显示 0（看似已死），而 death() 又要求两池同时归零 —— 游戏就失去失败条件了。
     public const float RegenFractionCap = 0.6f;
 
+    /// <summary>【P3-14】象卡（C 方案）：选到「大象变强」的卡时，额外多放几只象 ——
+    ///   让「代价」立刻兑现（此前象一局只 4 只 ⇒ 那张卡等于白嫖）。文案与逻辑共用这一个数。</summary>
+    public const int ElephantCardExtra = 2;
+
     /// <summary>【P2-A2/P2-C2】"被强化"染色的每层强度。
     ///   EnemyHealth 的染色与「敌人进化板」共用这**一个**数，
     ///   避免两处各写一个 0.25 然后在调参时只改了一边。</summary>
@@ -573,12 +577,23 @@ public static class BuffRuntime
                 offer.enemyDesc = $"12~15 秒未死亡会分裂，复制数量 +1（将分裂成 {nextCopies + 1} 个：血量/体积减半，速度 +25%）";
                 break;
         }
+
+        // 【P3-14 · C 方案】象卡：代价立刻兑现 —— 标题/描述都写明「它会来」
+        if (offer.enemyKind == EnemyKind.Elephant)
+        {
+            offer.enemyTitle = "大象 变强 + 会来";
+            offer.enemyDesc = offer.enemyDesc + $"；并额外多出 {ElephantCardExtra} 只大象";
+        }
     }
 
     public static void ApplyOffer(BuffOffer offer)
     {
         ApplyPlayer(offer.playerId, offer.playerValue, offer.playerValue2);
         ApplyEnemy(offer.enemyKind, offer.enemyId, offer.enemyValue);
+
+        // 【P3-14 · C 方案】象卡：代价立刻兑现 —— 额外多放象
+        if (offer.enemyKind == EnemyKind.Elephant && LevelDirector.instance != null)
+            LevelDirector.instance.RequestExtraKind(EnemyKind.Elephant, ElephantCardExtra);
     }
 
     public static void ApplyPlayer(PlayerBuffId id, float value, float value2 = 0f)
