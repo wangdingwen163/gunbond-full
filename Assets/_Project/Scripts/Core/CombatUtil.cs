@@ -11,12 +11,12 @@ public static class CombatUtil
         return true;
     }
 
-    /// <summary>【P3-11c · 走 A】融合代价：融合枪**射速 ×0.85**（= 开火间隔 ÷0.85）。
+    /// <summary>【P3-11c / P3-12 · 走 A】融合代价：融合枪**射速 ×0.75**（= 开火间隔 ÷0.75）。
     ///   为什么：实测 35 个武器资产 —— 融合后的"底子"与原枪**完全一样**
     ///   （AR 5/0.2/0.1 ≡ AR+BLAST 5/0.2/0.1），收益全在元素效果上、且**零代价** ⇒ 融合是"纯赚"。
     ///   给一个可调的代价乘区，把融合从"纯赚"变成"取舍"。
     ///   想更狠/更松只改这一个数（0.85 → 0.75 之类）。</summary>
-    public static float fusionFireRateMul = 0.85f;
+    public static float fusionFireRateMul = 0.75f;
 
     /// <summary>【P3-11c】是不是融合产物：id 形如 "AR+BLAST"（含 '+'）。</summary>
     public static bool IsFusion(WeaponDefinition d)

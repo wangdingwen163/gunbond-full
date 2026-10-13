@@ -94,6 +94,20 @@ public class IntermissionUI : MonoBehaviour
         if (subText != null)
             subText.text = "休整：挑一样再上路　（" + (no + 1) + " / " + total + " 关）";
 
+        // 【P3-12】修补选项动态文案：满血时明说「会折算成料」，避免死选项
+        Transform rep = panel.transform.Find("Card/Opt2/N");
+        if (rep != null)
+        {
+            Text rtx = rep.GetComponent<Text>();
+            if (rtx != null)
+            {
+                PlayerHealth rph = Object.FindObjectOfType<PlayerHealth>();
+                int rm = (LevelDirector.instance != null) ? LevelDirector.instance.repairToMaterial : 15;
+                rtx.text = (rph == null || rph.starthealth >= rph.maxHealth)
+                    ? ("血量已满 → 折算 +" + rm + " 料") : "回一口血，保命";
+            }
+        }
+
         panel.SetActive(true);
         IsOpen = true;
         openedAt = Time.unscaledTime;

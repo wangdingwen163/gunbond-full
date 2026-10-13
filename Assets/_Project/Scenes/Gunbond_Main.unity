@@ -25153,40 +25153,82 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   useDirector: 1
   prepareTime: 3
-  betweenSpawn: 0.55
+  betweenSpawn: 0.3
+  betweenWaveGap: 1.2
   waveClearDelay: 1.2
   waveTimeout: 55
   bossTimeout: 120
   waveSupply: 12
+  supplyPerEnemy: 1.3
   spawnRateMul: 1
   difficultyTier: 1
+  levelSpeedStep: 0.08
   waves:
-  - name: "\u7B2C 1 \u5173"
-    fast: 5
+  - name: "\u7B2C 1 \u5173 \xB7 \u6CE2 1"
+    level: 1
+    fast: 14
     tank: 0
     big: 0
-    window: 8
+    window: 14
     upgradeAfter: 1
-  - name: "\u7B2C 2 \u5173"
-    fast: 5
+  - name: "\u7B2C 1 \u5173 \xB7 \u6CE2 2"
+    level: 1
+    fast: 18
     tank: 2
     big: 0
-    window: 10
+    window: 18
     upgradeAfter: 1
-  - name: "\u7B2C 3 \u5173"
-    fast: 6
+  - name: "\u7B2C 2 \u5173 \xB7 \u6CE2 1"
+    level: 2
+    fast: 20
     tank: 3
     big: 0
-    window: 12
-    upgradeAfter: 0
+    window: 20
+    upgradeAfter: 1
+  - name: "\u7B2C 2 \u5173 \xB7 \u6CE2 2"
+    level: 2
+    fast: 24
+    tank: 4
+    big: 0
+    window: 22
+    upgradeAfter: 1
+  - name: "\u7B2C 2 \u5173 \xB7 \u6CE2 3"
+    level: 2
+    fast: 28
+    tank: 5
+    big: 0
+    window: 24
+    upgradeAfter: 1
+  - name: "\u7B2C 3 \u5173 \xB7 \u6CE2 1"
+    level: 3
+    fast: 30
+    tank: 6
+    big: 1
+    window: 24
+    upgradeAfter: 1
+  - name: "\u7B2C 3 \u5173 \xB7 \u6CE2 2"
+    level: 3
+    fast: 34
+    tank: 8
+    big: 1
+    window: 26
+    upgradeAfter: 1
+  - name: "\u7B2C 3 \u5173 \xB7 \u6CE2 3"
+    level: 3
+    fast: 38
+    tank: 10
+    big: 2
+    window: 28
+    upgradeAfter: 1
   bossName: "\u9AB7\u9AC5\u5DE8\u50CF"
   bossHpMul: 4
   bossScale: 1.45
-  bossEscortFast: 3
-  bossEscortTank: 1
+  bossEscortFast: 7
+  bossEscortTank: 3
   hudSortingOrder: 20
   intermissionSupply: 20
   intermissionHeal: 25
+  repairToMaterial: 15
 --- !u!114 &935483223
 MonoBehaviour:
   m_ObjectHideFlags: 0

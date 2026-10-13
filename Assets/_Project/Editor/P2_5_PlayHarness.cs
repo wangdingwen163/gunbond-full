@@ -51,6 +51,15 @@ public static class P2_5_PlayHarness
         }
     }
 
+    static int LevelChunk(LevelDirector ld, int level)
+    {
+        int n = 0;
+        if (ld != null && ld.waves != null)
+            for (int i = 0; i < ld.waves.Length; i++)
+                if (ld.waves[i].level == level) n += ld.waves[i].fast + ld.waves[i].tank + ld.waves[i].big;
+        return n;
+    }
+
     [MenuItem("Tools/GUNBOND/试玩-harness(无头Play)", false, 70)]
     public static void Run()
     {
@@ -753,6 +762,32 @@ public static class P2_5_PlayHarness
                     + "  波间准备 = " + ld.prepareTime.ToString("F2") + "s"
                     + "  waveTimeout = " + ld.waveTimeout.ToString("F1")
                     + "  强化次数 = " + BuffRuntime.offersGiven);
+                // 【P3-12】关卡递进 + 扩容：结构化断言（关数 / 每关波数 / 总怪量 / 密度参数）
+                {
+                    int lc = ld.LevelCount();
+                    int[] per = new int[lc + 1];
+                    for (int i = 0; i < ld.waves.Length; i++)
+                    {
+                        int lv = ld.waves[i].level;
+                        if (lv >= 1 && lv <= lc) per[lv]++;
+                    }
+                    string pl = "";
+                    for (int l = 1; l <= lc; l++) pl += (l > 1 ? "/" : "") + per[l];
+                    sb.AppendLine("[P3-12] 关数=" + lc + " 波数=" + ld.waves.Length + " 每关波数=" + pl
+                        + " 总怪量=" + ld.TotalEnemies()
+                        + " 关1怪量=" + LevelChunk(ld, 1) + " 关2怪量=" + LevelChunk(ld, 2) + " 关3怪量=" + LevelChunk(ld, 3));
+                    sb.AppendLine("[P3-12] 密度参数 betweenSpawn=" + ld.betweenSpawn.ToString("F2")
+                        + " betweenWaveGap=" + ld.betweenWaveGap.ToString("F2")
+                        + " supplyPerEnemy=" + ld.supplyPerEnemy.ToString("F2")
+                        + " levelSpeedStep=" + ld.levelSpeedStep.ToString("F2")
+                        + " 首领护卫=" + (ld.bossEscortFast + ld.bossEscortTank)
+                        + " fusionFireRateMul=" + CombatUtil.fusionFireRateMul.ToString("F2")
+                        + " 最终敌人乘区=" + EnemyMovement.difficultySpeedMul.ToString("F3")
+                        + " 当前关=" + (ld.waves.Length > 0 ? ld.waves[System.Math.Min(ld.waves.Length - 1, 0)].level : -1));
+                    int pc = 0;
+                    foreach (var ln in ld.trace) if (ln.Contains("关间休整（第")) pc++;
+                    sb.AppendLine("[P3-12] 关间面板出现次数=" + pc + "（期望 = 关数 3；波间不应出现）");
+                }
             if (ld != null)
             {
                 sb.AppendLine("[LEVEL] 当前阶段 = " + ld.CurrentPhase);

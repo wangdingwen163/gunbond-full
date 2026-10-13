@@ -24,7 +24,8 @@ public class LevelDirector : MonoBehaviour
     [System.Serializable]
     public class WaveDef
     {
-        public string name = "第 1 关";
+        public string name = "第 1 关 · 波 1";
+        public int level = 1;       // 【P3-12】这一波属于第几关（1 基）—— 一关的最后一波才开休整面板
         public int fast = 5;        // 小骷髅（EnemyKind.Bunny）
         public int tank = 0;        // 中骷髅（EnemyKind.Bear）
         public int big = 0;         // 大骷髅（EnemyKind.Elephant）
@@ -39,13 +40,15 @@ public class LevelDirector : MonoBehaviour
 
     [Header("节奏（秒）")]
     public float prepareTime = 3f;
-    public float betweenSpawn = 0.55f;
+    public float betweenSpawn = 0.30f;   // 【P3-12】0.55 -> 0.30：出场更密（同时在场 15~25）
+    public float betweenWaveGap = 1.2f;  // 【P3-12】同一关内 波与波 之间的短喘息（不给强化）
     public float waveClearDelay = 1.2f;
     public float waveTimeout = 55f;     // 【P3-7】原来 150s -> 0 输出时空转 2.5 分钟；收窄到 55s
     public float bossTimeout = 120f;    // 【P3-7】首领阶段上限（原来写死 240s）
 
     [Header("弹药节奏（P3-7 / ISS-23）")]
-    public int waveSupply = 20;         // 每波开始补的「料」（材料 = 子弹）
+    public int waveSupply = 20;         // 每波开始补的「料」（材料 = 子弹）—— 【P3-12】现在当「每波最少补给」
+    public float supplyPerEnemy = 1.3f; // 【P3-12】每波补给 = max(waveSupply, 怪数 × 本值)：怪多了弹药跟着涨
     // 【P3-7 治根】波内枯竭交给 FamineGuard 的「危机窗口」（A）；
     //   原先的「饥荒救援 +5/10s」与 A 语义打架，已删除 —— 波间补给是节奏，波内枯竭是张力。
     [Tooltip("枯竭期刷怪提速倍数，由 FamineGuard 运行时改写")]
@@ -59,6 +62,8 @@ public class LevelDirector : MonoBehaviour
     public static readonly float[] TierEnemySpeed = { 1.00f, 1.20f, 1.38f };
     /// <summary>【P3-10】三档的波间准备时间（保守沿用旧的 3s）。</summary>
     public static readonly float[] TierPrepareTime = { 3.0f, 1.6f, 0.8f };
+    /// <summary>【P3-12】每往下一关，敌人移速再乘 (1 + step)；第 1 关 = 档位基线。</summary>
+    public float levelSpeedStep = 0.08f;
 
     public static string TierName(int t) { return t == 0 ? "保守" : (t == 1 ? "中" : "激进"); }
 
@@ -66,28 +71,42 @@ public class LevelDirector : MonoBehaviour
     public void ApplyDifficultyTier(int tier)
     {
         difficultyTier = Mathf.Clamp(tier, 0, 2);
-        EnemyMovement.difficultySpeedMul = TierEnemySpeed[difficultyTier];
         prepareTime = TierPrepareTime[difficultyTier];
+        ApplyLevelSpeed();   // 【P3-12】敌人移速 = 档位基线 × 关号步进
         Trace("难度档 = " + TierName(difficultyTier)
-            + "（敌人移速 x" + TierEnemySpeed[difficultyTier].ToString("F2")
-            + " -> Fast " + (4.4f * TierEnemySpeed[difficultyTier]).ToString("F1")
-            + " / 玩家 6.0 ｜ 波间准备 " + prepareTime.ToString("F1") + "s）");
+            + "（敌人移速 x" + EnemyMovement.difficultySpeedMul.ToString("F2")
+            + " -> Fast " + (4.4f * EnemyMovement.difficultySpeedMul).ToString("F1")
+            + " / 玩家 4.8 ｜ 波间准备 " + prepareTime.ToString("F1") + "s）");
     }
 
-    [Header("波次")]
+    /// <summary>【P3-12】敌人移速乘区 = TierEnemySpeed[档] × (1 + levelSpeedStep×(关-1))；第 1 关 = 档位基线。</summary>
+    void ApplyLevelSpeed()
+    {
+        int lv = 1;
+        if (waves != null && waves.Length > 0)
+            lv = Mathf.Max(1, waves[Mathf.Clamp(waveIndex, 0, waves.Length - 1)].level);
+        EnemyMovement.difficultySpeedMul = TierEnemySpeed[difficultyTier] * (1f + levelSpeedStep * (lv - 1));
+    }
+
+    [Header("波次（P3-12：一关 = 2~3 波；level 决定它属于第几关）")]
     public WaveDef[] waves = new WaveDef[]
     {
-        new WaveDef { name = "第 1 关", fast = 5, tank = 0, big = 0, window = 8f,  upgradeAfter = true },
-        new WaveDef { name = "第 2 关", fast = 5, tank = 2, big = 0, window = 10f, upgradeAfter = true },
-        new WaveDef { name = "第 3 关", fast = 6, tank = 3, big = 0, window = 12f, upgradeAfter = false }
+        new WaveDef { level = 1, name = "第 1 关 · 波 1", fast = 14, tank = 0,  big = 0, window = 14f },
+        new WaveDef { level = 1, name = "第 1 关 · 波 2", fast = 18, tank = 2,  big = 0, window = 18f },
+        new WaveDef { level = 2, name = "第 2 关 · 波 1", fast = 20, tank = 3,  big = 0, window = 20f },
+        new WaveDef { level = 2, name = "第 2 关 · 波 2", fast = 24, tank = 4,  big = 0, window = 22f },
+        new WaveDef { level = 2, name = "第 2 关 · 波 3", fast = 28, tank = 5,  big = 0, window = 24f },
+        new WaveDef { level = 3, name = "第 3 关 · 波 1", fast = 30, tank = 6,  big = 1, window = 24f },
+        new WaveDef { level = 3, name = "第 3 关 · 波 2", fast = 34, tank = 8,  big = 1, window = 26f },
+        new WaveDef { level = 3, name = "第 3 关 · 波 3", fast = 38, tank = 10, big = 2, window = 28f }
     };
 
     [Header("小 Boss")]
     public string bossName = "骷髅巨像";
     public float bossHpMul = 4f;
     public float bossScale = 1.45f;
-    public int bossEscortFast = 3;
-    public int bossEscortTank = 1;
+    public int bossEscortFast = 7;   // 【P3-12】3 -> 7（首领护卫合计 10）
+    public int bossEscortTank = 3;   // 【P3-12】1 -> 3
 
     [Header("HUD")]
     public int hudSortingOrder = 20;
@@ -253,16 +272,23 @@ public class LevelDirector : MonoBehaviour
         offersAtStart = BuffRuntime.offersGiven;
         fusionAtStart = FusionCodex.Count;
         waveIndex = 0;
-        Trace("=== 开局：共 " + waves.Length + " 关 + 首领 ===");
+        Trace("=== 开局：共 " + LevelCount() + " 关 / " + waves.Length + " 波 + 首领（总怪量 "
+            + TotalEnemies() + " 只）===");
         StartPrepare();
     }
 
     void StartPrepare()
     {
         phase = Phase.Prepare;
-        phaseEnd = Time.time + prepareTime;
+        ApplyLevelSpeed();   // 【P3-12】进入新关 -> 敌人移速乘区跟着关卡递进
+        int lv = waves[waveIndex].level;
+        bool sameLevel = waveIndex > 0 && waves[waveIndex - 1].level == lv;
+        float t = sameLevel ? betweenWaveGap : prepareTime;
+        phaseEnd = Time.time + t;
         Trace("准备 " + (waveIndex + 1) + "/" + waves.Length + "：" + waves[waveIndex].name
-            + "（" + prepareTime.ToString("F1") + "s 后开始）");
+            + "（第 " + lv + " 关 · 波 " + WaveIndexInLevel(waveIndex) + "/" + WaveCountInLevel(waveIndex)
+            + "，敌人 x" + EnemyMovement.difficultySpeedMul.ToString("F2")
+            + "，" + t.ToString("F1") + "s 后开始）");
     }
 
     void BeginWave()
@@ -281,8 +307,12 @@ public class LevelDirector : MonoBehaviour
         phase = Phase.Fighting;
         deadline = Time.time + waveTimeout;
         lastSpawnAt = Time.time - 999f;
-        Trace("开波 " + w.name + "：共 " + waveTotal + " 只，摊在 " + w.window.ToString("F1") + "s 里出场");
-        GrantSupply(waveSupply, w.name + " 开场");
+        float stepNow = Mathf.Max(betweenSpawn, w.window / Mathf.Max(1, waveTotal));
+        Trace("开波 " + w.name + "：共 " + waveTotal + " 只，摊在 " + w.window.ToString("F1") + "s 里出场"
+            + (waveTotal > 0 ? "（每 " + stepNow.ToString("F2") + "s 一只 ≈ "
+                + (1f / Mathf.Max(0.01f, stepNow)).ToString("F1") + " 只/s）" : ""));
+        int sup = Mathf.Max(waveSupply, Mathf.RoundToInt(waveTotal * supplyPerEnemy));
+        GrantSupply(sup, w.name + " 开场");
     }
 
     void TickWave()
@@ -308,18 +338,20 @@ public class LevelDirector : MonoBehaviour
         WaveDef w = waves[waveIndex];
         Trace((timeout ? "【超时】" : "清波 ") + w.name + "（场上还剩 " + AliveCount() + " 只）");
 
-        // 【P3-10】② 超时**不再白送**强化：只有真正清波才给。
-        if (w.upgradeAfter && !timeout)
+        // 【P3-10】② 超时**不再白送**强化；【P3-12】③ 只有「这一关的最后一波」才开休整面板。
+        bool levelEnd = IsLevelEnd(waveIndex);
+        if (levelEnd && !timeout)
         {
             phase = Phase.Upgrade;
             IntermissionUI.EnsureExists();                      // 【P3-11 · 小改】关间休整
-            if (IntermissionUI.instance != null) IntermissionUI.instance.Open(waveIndex, waves.Length);
+            if (IntermissionUI.instance != null)
+                IntermissionUI.instance.Open(waves[waveIndex].level - 1, LevelCount());
             else BuffRuntime.GrantOffer();                      // 兜底：面板没建起来就按老规矩白送
-            Trace("-> 关间休整（第 " + (waveIndex + 1) + " 关）");
+            Trace("-> 关间休整（第 " + waves[waveIndex].level + " 关 / 共 " + LevelCount() + " 关）");
         }
         else
         {
-            if (timeout && w.upgradeAfter) Trace("-> 【超时】不送强化（P3-10）");
+            if (timeout && levelEnd) Trace("-> 【超时】不送强化（P3-10）");
             NextWaveOrBoss();
         }
     }
@@ -396,6 +428,7 @@ public class LevelDirector : MonoBehaviour
     [Header("关间休整（P3-11）")]
     public int intermissionSupply = 20;
     public int intermissionHeal = 25;
+    public int repairToMaterial = 15;   // 【P3-12】满血时修补折算成的料（消灭死选项）
 
     /// <summary>关间休整面板的选择入口：0=强化 1=补给 2=修补。</summary>
     public void ChooseIntermission(int which)
@@ -413,10 +446,28 @@ public class LevelDirector : MonoBehaviour
                 GrantSupply(intermissionSupply, "关间休整");
                 break;
             default:
+                // 【P3-12】消灭「死选项」：满血时不再白选 —— 折算成料，永远有用。
                 PlayerHealth ph = Object.FindObjectOfType<PlayerHealth>();
-                if (ph != null) ph.Heal(intermissionHeal);
-                Trace("关间休整 -> 修补 +" + intermissionHeal + " 血（现有 "
-                    + (ph != null ? ph.starthealth : -1) + " / " + (ph != null ? ph.maxHealth : -1) + "）");
+                if (ph != null)
+                {
+                    int hpBefore = ph.starthealth;
+                    int missing = Mathf.Max(0, ph.maxHealth - ph.starthealth);
+                    if (missing <= 0)
+                    {
+                        GrantSupply(repairToMaterial, "修补（已满血，折算）");
+                        Trace("关间休整 -> 修补：已满血 " + ph.starthealth + "/" + ph.maxHealth
+                            + "，折算 +" + repairToMaterial + " 料");
+                    }
+                    else
+                    {
+                        ph.Heal(intermissionHeal);
+                        int gained = ph.starthealth - hpBefore;
+                        int leftover = intermissionHeal - gained;
+                        if (leftover > 0) GrantSupply(Mathf.RoundToInt(leftover * 0.6f), "修补溢出折算");
+                        Trace("关间休整 -> 修补 +" + intermissionHeal + " 血（实际 +" + gained
+                            + "，现有 " + ph.starthealth + "/" + ph.maxHealth + "）");
+                    }
+                }
                 break;
         }
         AfterUpgrade();
@@ -497,6 +548,49 @@ public class LevelDirector : MonoBehaviour
 
     int Remaining() { return queue.Count + AliveCount(); }
 
+    // ==================== 【P3-12】关卡分组辅助 ====================
+    /// <summary>这一波是不是它所在关的最后一波。</summary>
+    bool IsLevelEnd(int i)
+    {
+        if (waves == null || waves.Length == 0) return true;
+        if (i < 0 || i >= waves.Length) return true;
+        return i >= waves.Length - 1 || waves[i + 1].level != waves[i].level;
+    }
+
+    /// <summary>一共几关（= waves[].level 的最大值）。</summary>
+    public int LevelCount()
+    {
+        int m = 1;
+        if (waves != null)
+            for (int i = 0; i < waves.Length; i++) if (waves[i].level > m) m = waves[i].level;
+        return m;
+    }
+
+    /// <summary>第 i 波是它所在关的第几波（1 基）。</summary>
+    int WaveIndexInLevel(int i)
+    {
+        int n = 0;
+        for (int j = 0; j <= i && j < waves.Length; j++) if (waves[j].level == waves[i].level) n++;
+        return n;
+    }
+
+    /// <summary>第 i 波所在关一共有几波。</summary>
+    int WaveCountInLevel(int i)
+    {
+        int n = 0;
+        for (int j = 0; j < waves.Length; j++) if (waves[j].level == waves[i].level) n++;
+        return n;
+    }
+
+    /// <summary>计划里的总怪量（不含首领护卫）。</summary>
+    public int TotalEnemies()
+    {
+        int n = 0;
+        if (waves != null)
+            for (int i = 0; i < waves.Length; i++) n += waves[i].fast + waves[i].tank + waves[i].big;
+        return n;
+    }
+
     static void Shuffle(List<SpawnReq> list)
     {
         for (int i = list.Count - 1; i > 0; i--)
@@ -527,10 +621,13 @@ public class LevelDirector : MonoBehaviour
         if (resultShown) return;
         resultShown = true;
 
+        int deadLevel = 1;
+        if (waves != null && waves.Length > 0)
+            deadLevel = Mathf.Min(waves[Mathf.Clamp(waveIndex, 0, waves.Length - 1)].level, LevelCount());
         string sub = !string.IsNullOrEmpty(subtitleOverride) ? subtitleOverride
                    : (win ? "全部波次清除"
                    : (phase == Phase.Boss ? "倒在首领战"
-                   : ("倒在第 " + Mathf.Min(waveIndex + 1, waves.Length) + " 关")));
+                   : ("倒在第 " + deadLevel + " 关")));
         phase = Phase.Result;
 
         if (IntermissionUI.instance != null) IntermissionUI.instance.Close();   // 【P3-11】
@@ -584,7 +681,8 @@ public class LevelDirector : MonoBehaviour
         }
         else
         {
-            waveText.text = waves[waveIndex].name + " / " + waves.Length;
+            waveText.text = waves[waveIndex].name + "（第 " + waves[waveIndex].level + "/" + LevelCount()
+                + " 关 · 波 " + WaveIndexInLevel(waveIndex) + "/" + WaveCountInLevel(waveIndex) + "）";
             remainText.text = "剩余敌人 " + Remaining();
         }
 
