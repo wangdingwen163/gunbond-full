@@ -13,6 +13,17 @@ public class PlayerHealth : MonoBehaviour
     public int armor;
     public int regenCurrent;
     public int regenMax;
+
+    /// <summary>【P3-13】超血上限比例：回血可以超过上限（0.5 = 可到 150%）。
+    ///   起因（鼎文 2026-10-13 反馈）：满血时吃红心 100% 浪费 → 应该能高于 100。
+    ///   设为 0 = 退回旧行为（满血白吃）。</summary>
+    public float overhealCap = 0.5f;
+
+    /// <summary>【P3-13】普通血可以堆到的最大值 = fullMax × (1 + overhealCap)。默认 150。</summary>
+    public int OverhealHpMax
+    {
+        get { return fullMax + Mathf.RoundToInt(fullMax * Mathf.Max(0f, overhealCap)); }
+    }
     public bool ispd = false;
     private Animator animator;
     private PlayerMovement playerMovement;
@@ -128,14 +139,14 @@ public class PlayerHealth : MonoBehaviour
         regenMax = Mathf.Clamp(Mathf.RoundToInt(fullMax * frac), 0, fullMax);
         maxHealth = Mathf.Max(0, fullMax - regenMax);
 
-        starthealth = Mathf.Min(maxHealth, total);
+        starthealth = Mathf.Min(OverhealHpMax, total);           // 【P3-13】超血不被夹掉
         regenCurrent = total - starthealth;
         if (regenCurrent > regenMax)
         {
-            starthealth = Mathf.Min(maxHealth, starthealth + (regenCurrent - regenMax));
+            starthealth = Mathf.Min(OverhealHpMax, starthealth + (regenCurrent - regenMax));
             regenCurrent = regenMax;
         }
-        starthealth = Mathf.Clamp(starthealth, 0, maxHealth);
+        starthealth = Mathf.Clamp(starthealth, 0, OverhealHpMax);   // 【P3-13】
         regenCurrent = Mathf.Clamp(regenCurrent, 0, regenMax);
     }
 
@@ -175,7 +186,8 @@ public class PlayerHealth : MonoBehaviour
             return;
 
         int remain = amount;
-        int hpRoom = Mathf.Max(0, maxHealth - starthealth);
+        // 【P3-13】允许超血：普通血可补到 OverhealHpMax（默认 150），不再一到 100 就浪费
+        int hpRoom = Mathf.Max(0, OverhealHpMax - starthealth);
         if (hpRoom > 0)
         {
             int add = Mathf.Min(hpRoom, remain);

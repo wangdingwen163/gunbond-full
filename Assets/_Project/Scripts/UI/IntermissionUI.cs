@@ -103,8 +103,8 @@ public class IntermissionUI : MonoBehaviour
             {
                 PlayerHealth rph = Object.FindObjectOfType<PlayerHealth>();
                 int rm = (LevelDirector.instance != null) ? LevelDirector.instance.repairToMaterial : 15;
-                rtx.text = (rph == null || rph.starthealth >= rph.maxHealth)
-                    ? ("血量已满 → 折算 +" + rm + " 料") : "回一口血，保命";
+                rtx.text = (rph == null || rph.starthealth >= rph.OverhealHpMax)
+                    ? ("血量已满 → 折算 +" + rm + " 料") : "回一口血（可超血），保命";
             }
         }
 

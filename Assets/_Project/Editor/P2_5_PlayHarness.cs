@@ -101,6 +101,9 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_FIRE, EnvI("GB_H_FIRE", 0));   // 【P2.5-69c】GB_H_FIRE=1 -> 真的走 WeaponRuntime.Shoot（验弹道/枪口/火花）
         SessionState.SetFloat(K_TGF, -999f);
         SessionState.SetInt(K_PLAY, EnvI("GB_H_PLAY", 0));
+        SessionState.SetInt("h_ohm", EnvI("GB_H_OVERHEAL", 0));   // 【P3-13】超血验证
+        SessionState.SetInt("h_ohc", 0);
+        SessionState.SetString("h_ohdump", "");
         SessionState.SetInt(K_SPL, EnvI("GB_H_SPLIT", 0));
         SessionState.SetInt(K_SPLS, 0);
         SessionState.SetInt(K_SPLID, 0);
@@ -254,6 +257,29 @@ public static class P2_5_PlayHarness
                 SessionState.SetInt("h_pg", 1);
                 var um = UpgradeManager.instance;
                 if (um != null) { try { um.selectedGun = 2; } catch { } }
+            }
+
+            // 【P3-13】超血验证：满血吃红心应能超过 100（直到 OverhealHpMax 上限）
+            if (SessionState.GetInt("h_ohm", 0) == 1 && SessionState.GetInt("h_ohc", 0) == 0
+                && Time.time > 2.5f && pl != null)
+            {
+                SessionState.SetInt("h_ohc", 1);
+                var pho = pl.GetComponent<PlayerHealth>();
+                if (pho != null)
+                {
+                    int cap = pho.OverhealHpMax;
+                    pho.starthealth = pho.maxHealth;           // 钉到「满血 100」
+                    int h0 = pho.starthealth;
+                    pho.Heal(5); pho.Heal(5); pho.Heal(5);     // 三颗红心
+                    int h3 = pho.starthealth;
+                    pho.Heal(200);                             // 猛灌，验上限
+                    int hMax = pho.starthealth;
+                    string msg = "[P3-13] 超血 cap=" + cap + "  满血=" + h0 + "  连吃3红心->" + h3
+                        + "  再灌200->" + hMax
+                        + "  判定=" + ((h3 > h0 && hMax == cap) ? "OK（能超血且封顶）" : "!! 不对");
+                    SessionState.SetString("h_ohdump", msg);
+                    Progress(msg);
+                }
             }
 
             // 【P2.5-76】分裂命中验证：在枪口正前方 8m 放一只 0.5 倍体型的敌人（钉住不动），
@@ -743,6 +769,9 @@ public static class P2_5_PlayHarness
 
         if (SessionState.GetInt("h_dmgm", 0) == 1)
             sb.AppendLine(SessionState.GetString("h_dmgdump", "(无 dmg dump)"));
+
+        if (SessionState.GetInt("h_ohm", 0) == 1)
+            sb.AppendLine(SessionState.GetString("h_ohdump", "(无超血 dump)"));
 
         if (SessionState.GetInt("h_bufm", 0) == 1)
             sb.AppendLine(SessionState.GetString("h_buffdump", "(无 buff dump)"));

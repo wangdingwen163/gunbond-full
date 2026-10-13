@@ -451,11 +451,11 @@ public class LevelDirector : MonoBehaviour
                 if (ph != null)
                 {
                     int hpBefore = ph.starthealth;
-                    int missing = Mathf.Max(0, ph.maxHealth - ph.starthealth);
+                    int missing = Mathf.Max(0, ph.OverhealHpMax - ph.starthealth);   // 【P3-13】超血上限
                     if (missing <= 0)
                     {
                         GrantSupply(repairToMaterial, "修补（已满血，折算）");
-                        Trace("关间休整 -> 修补：已满血 " + ph.starthealth + "/" + ph.maxHealth
+                        Trace("关间休整 -> 修补：已到超血上限 " + ph.starthealth + "/" + ph.OverhealHpMax
                             + "，折算 +" + repairToMaterial + " 料");
                     }
                     else
@@ -465,7 +465,7 @@ public class LevelDirector : MonoBehaviour
                         int leftover = intermissionHeal - gained;
                         if (leftover > 0) GrantSupply(Mathf.RoundToInt(leftover * 0.6f), "修补溢出折算");
                         Trace("关间休整 -> 修补 +" + intermissionHeal + " 血（实际 +" + gained
-                            + "，现有 " + ph.starthealth + "/" + ph.maxHealth + "）");
+                            + "，现有 " + ph.starthealth + "/" + ph.OverhealHpMax + "）");
                     }
                 }
                 break;
