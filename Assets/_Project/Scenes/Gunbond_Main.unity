@@ -34459,7 +34459,7 @@ MonoBehaviour:
   regenMax: 0
   overhealCap: 0.5
   overhealDecayDelay: 8
-  overhealDecayRate: 2
+  overhealDecayRate: 1
   ispd: 0
   playerhealth: {fileID: 1191677837}
   hujiaText: {fileID: 1876100013}

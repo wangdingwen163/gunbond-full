@@ -25,12 +25,21 @@ public class PlayerHealth : MonoBehaviour
         get { return fullMax + Mathf.RoundToInt(fullMax * Mathf.Max(0f, overhealCap)); }
     }
 
-    /// <summary>【P3-14】超血衰减：距上次「挨打或补血」超过本秒数后，超出的部分开始衰减。</summary>
+    /// <summary>【P3-14b】超血衰减：距上次「补血」超过本秒数后，超出的部分开始衰减。
+    ///   ★ 挨打**不再**重置计时（P3-14 老实现里 0.5s 一次的挨打会永久推迟窗口 ⇒ 衰减从不触发）。</summary>
     public float overhealDecayDelay = 8f;
-    /// <summary>【P3-14】超血衰减速度（每秒扣多少）；只会扣到 maxHealth 为止，不动普通血。</summary>
-    public float overhealDecayRate = 2f;
+    /// <summary>【P3-14b】超血衰减速度（每秒扣多少）。2 → 1：红心收入约 0.4~0.8 HP/s，
+    ///   衰减快过收入就永远攒不起来。只会扣到 maxHealth 为止，不动普通血。</summary>
+    public float overhealDecayRate = 1f;
     float overhealAccumulator;
     float lastTopUpTime = -999f;
+
+    // 【P3-14b】超血可视化：超血待衰减=青蓝，正在衰减=橙色+↓，还没开始掉时显示剩余秒数
+    Color baseHealthColor = Color.white;
+    Color overhealHudColor = new Color(0.42f, 0.85f, 1f, 1f);
+    Color decayHudColor = new Color(1f, 0.62f, 0.2f, 1f);
+    bool overhealHudOn;
+    int overhealHudKey = int.MinValue;
     public bool ispd = false;
     private Animator animator;
     private PlayerMovement playerMovement;
@@ -54,6 +63,7 @@ public class PlayerHealth : MonoBehaviour
         fullMax = starthealth;
         maxHealth = starthealth;
         BindHudTexts();
+        if (playerhealth != null) baseHealthColor = playerhealth.color;   // 【P3-14b】记住原色，衰减结束后复原
         RefreshHealthUI();
 
         if (playaudio == null)
@@ -115,9 +125,10 @@ public class PlayerHealth : MonoBehaviour
         damage = false;
         TickRegen();
         TickOverhealDecay();
+        RefreshOverhealHud();   // 【P3-14b】超血可视化
     }
 
-    /// <summary>【P3-14】超血衰减：8 秒没挨打/没补血 → 超出的部分每秒 -2，只扣到 maxHealth。</summary>
+    /// <summary>【P3-14b】超血衰减：8 秒没补血 → 超出的部分每秒 -1，只扣到 maxHealth（挨打不再重置计时）。</summary>
     void TickOverhealDecay()
     {
         if (ispd || overhealDecayRate <= 0f)
@@ -137,6 +148,54 @@ public class PlayerHealth : MonoBehaviour
                 break;
             starthealth = Mathf.Max(ceil, starthealth - Mathf.Max(1, Mathf.RoundToInt(overhealDecayRate)));
             RefreshHealthUI();
+        }
+    }
+
+    /// <summary>【P3-14b】超血可视化。只在显示内容变化时改文本，避免每帧分配字符串。</summary>
+    void RefreshOverhealHud(bool force = false)
+    {
+        if (playerhealth == null)
+            return;
+
+        int ceil = maxHealth;
+        if (starthealth <= ceil)
+        {
+            if (!overhealHudOn && !force)
+                return;
+            overhealHudOn = false;
+            overhealHudKey = int.MinValue;
+            playerhealth.color = baseHealthColor;
+            playerhealth.text = starthealth.ToString();
+            return;
+        }
+
+        int sec = 0;
+        if (overhealDecayRate > 0f)
+        {
+            float left = overhealDecayDelay - (Time.time - lastTopUpTime);
+            sec = left > 0f ? Mathf.CeilToInt(left) : 0;
+        }
+
+        int key = starthealth * 1000 + Mathf.Clamp(sec, 0, 999);
+        if (!force && overhealHudOn && key == overhealHudKey)
+            return;
+
+        overhealHudOn = true;
+        overhealHudKey = key;
+        if (overhealDecayRate <= 0f)
+        {
+            playerhealth.color = overhealHudColor;
+            playerhealth.text = starthealth.ToString();
+        }
+        else if (sec > 0)
+        {
+            playerhealth.color = overhealHudColor;
+            playerhealth.text = starthealth + " (" + sec + "s)";
+        }
+        else
+        {
+            playerhealth.color = decayHudColor;
+            playerhealth.text = starthealth + " ↓";
         }
     }
 
@@ -203,12 +262,23 @@ public class PlayerHealth : MonoBehaviour
 
     void RefreshHealthUI()
     {
+        // 【P3-14b】文本/颜色统一由 RefreshOverhealHud 输出。
+        //   若这里直接写 starthealth，takedamage 每帧调一次就会把「(6s) / ↓」覆盖掉（实测过）。
         if (playerhealth != null)
-            playerhealth.text = starthealth.ToString();
+            RefreshOverhealHud(true);
         if (hujiaText != null)
             hujiaText.text = armor.ToString();
         if (huixueText != null)
             huixueText.text = regenCurrent.ToString();
+    }
+
+    /// <summary>【P3-14b】拾取回血入口：满血时翻倍（红心 5 → 10），让超血真的攒得起来。
+    ///   残血仍按原值回血，避免整体治疗量翻倍把难度冲掉。</summary>
+    public int HealPickup(int baseAmount)
+    {
+        int amount = (baseAmount > 0 && starthealth >= maxHealth) ? baseAmount * 2 : baseAmount;
+        Heal(amount);
+        return amount;
     }
 
     public void Heal(int amount)
@@ -254,8 +324,8 @@ public class PlayerHealth : MonoBehaviour
         damage = true;
         lastHurtTime = Time.time;
         regenAccumulator = 0f;
-        lastTopUpTime = Time.time;      // 【P3-14】挨打也重置超血衰减计时
-        overhealAccumulator = 0f;
+        // 【P3-14b】挨打**不**重置超血衰减计时：
+        //   老实现让 8s 窗口永远攒不满（实战 0.5s 挨一次）⇒ 衰减从不触发。
         // 【P2.5·S5-5】受伤音：库优先（SFX_Player_Hurt）
         if (!SoundLibrary.Play("SFX_Player_Hurt"))
             playaudio.Play();

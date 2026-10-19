@@ -54,7 +54,7 @@ public static class P2_5_P3e_Install
         {
             ph.overhealCap = 0.5f;
             ph.overhealDecayDelay = 8f;
-            ph.overhealDecayRate = 2f;
+            ph.overhealDecayRate = 1f;   // 【P3-14b】2 -> 1
             EditorUtility.SetDirty(ph);
             sb.AppendLine("[P3-14] PlayerHealth overcHealCap=" + ph.overhealCap
                 + " 延迟=" + ph.overhealDecayDelay + "s 速率=" + ph.overhealDecayRate + "/s 上限=" + ph.OverhealHpMax);

@@ -66,7 +66,7 @@ public class DropItem : MonoBehaviour
             {
                 var hp = p.GetComponent<PlayerHealth>();
                 if (hp != null)
-                    hp.Heal(healAmount);
+                    hp.HealPickup(healAmount);   // 【P3-14b】满血拾取翻倍（红心 5 -> 10）
             }
         }
         else
