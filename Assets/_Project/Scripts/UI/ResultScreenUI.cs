@@ -172,6 +172,7 @@ public class ResultScreenUI : MonoBehaviour
 
     void Restart()
     {
+        Debug.Log("[RUN] again src=result");
         GameAudio.Save();
         isOpen = false;
         if (panel != null) panel.SetActive(false);
@@ -185,6 +186,7 @@ public class ResultScreenUI : MonoBehaviour
 
     void ReturnToCover()
     {
+        Debug.Log("[RUN] back");
         GameAudio.Save();
         UiSfx.Back();
         isOpen = false;

@@ -257,6 +257,7 @@ public class CoverUI : MonoBehaviour
     /// <summary>【P2.5-78】封面「退出游戏」：编辑器里停播放，打包后 Application.Quit。</summary>
     void QuitGame()
     {
+        Debug.Log("[RUN] quit");
         GameAudio.Save();
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
@@ -441,6 +442,8 @@ public class CoverUI : MonoBehaviour
 
     public void StartGameSkipTutorial()
     {
+        bool fromPanel = tutorialPanel != null && tutorialPanel.activeSelf;
+        Debug.Log("[RUN] tutorial " + (fromPanel ? "skip_from_panel" : "skip_from_cover"));
         GameAudio.Save();
         HideCover();
         HideTutorial();
@@ -452,6 +455,7 @@ public class CoverUI : MonoBehaviour
 
     public void EnterTutorial()
     {
+        Debug.Log("[RUN] tutorial open");
         GameAudio.Save();
         HideOldStart();
         Time.timeScale = 0f;

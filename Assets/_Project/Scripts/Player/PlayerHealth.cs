@@ -361,6 +361,7 @@ public class PlayerHealth : MonoBehaviour
         if (ispd)
             return;
         ispd = true;
+        Debug.Log("[RUN] death t=" + Time.time.ToString("F1") + " hp=" + (starthealth + regenCurrent));
 
         // 【P2.5·S5-5】死亡音：库优先（SFX_Player_Death），找不到回退旧 clip
         if (!SoundLibrary.Play("SFX_Player_Death"))

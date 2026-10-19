@@ -278,6 +278,7 @@ public class LevelDirector : MonoBehaviour
         offersAtStart = BuffRuntime.offersGiven;
         fusionAtStart = FusionCodex.Count;
         waveIndex = 0;
+        Debug.Log("[RUN] start tier=" + difficultyTier + " waves=" + (waves != null ? waves.Length : 0) + " levels=" + LevelCount());
         Trace("=== 开局：共 " + LevelCount() + " 关 / " + waves.Length + " 波 + 首领（总怪量 "
             + TotalEnemies() + " 只）===");
         StartPrepare();
@@ -452,6 +453,7 @@ public class LevelDirector : MonoBehaviour
     {
         if (phase != Phase.Upgrade)
             return;
+        Debug.Log("[RUN] intermission which=" + which + " level=" + (waves != null && waves.Length > 0 ? waves[Mathf.Clamp(waveIndex, 0, waves.Length - 1)].level : 1));
 
         switch (which)
         {
@@ -708,6 +710,7 @@ public class LevelDirector : MonoBehaviour
         st.codexTotal = FusionCodex.Total(Resources.Load<WeaponDatabase>("Data/WeaponDatabase"));
         st.peakMaterial = Mathf.RoundToInt(peakMat);
 
+        Debug.Log("[RUN] result win=" + (win ? 1 : 0) + " level=" + deadLevel + " waveIdx=" + waveIndex + " time=" + st.seconds.ToString("F1") + " kills=" + st.kills + " upgrades=" + st.upgrades + " fusions=" + st.newFusions + " peak=" + st.peakMaterial);
         GameManager.ReportScore(st.kills * 10);
 
         ResultScreenUI.EnsureExists();

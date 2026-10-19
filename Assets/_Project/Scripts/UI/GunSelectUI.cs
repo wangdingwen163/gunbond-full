@@ -336,6 +336,7 @@ public class GunSelectUI : MonoBehaviour
 
     void PickFirstDirect(int id)
     {
+        Debug.Log("[RUN] gun first id=" + id);
         UiSfx.Select();   // 【P2.5-80】
         if (UpgradeManager.instance != null)
             UpgradeManager.instance.ChooseGun(id);
@@ -351,6 +352,7 @@ public class GunSelectUI : MonoBehaviour
 
     void PickFusionDirect(string code)
     {
+        Debug.Log("[RUN] gun fusion code=" + code);
         UiSfx.Select();   // 【P2.5-80】
         if (UpgradeManager.instance != null)
             UpgradeManager.instance.SecondSelect(code);

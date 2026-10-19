@@ -26,6 +26,7 @@ public class GameOverManager : MonoBehaviour
 
     public void RestartGame()
     {
+        Debug.Log("[RUN] again src=gameover");
         ScoreBoard.scroes = 0;    // �� ���÷���
         BuffRuntime.Reset();
         SceneManager.LoadScene(0);
