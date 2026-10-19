@@ -337,9 +337,9 @@ public class CoverUI : MonoBehaviour
         CreateHelpBlock(card.transform, new Vector2(-330f, 70f), "操作",
             "WASD 移动\n鼠标瞄准方向\n左键射击（喷火需按住）\nEsc 暂停");
         CreateHelpBlock(card.transform, new Vector2(0f, 70f), "材料",
-            "开局 25 材料，开枪会消耗\n击杀掉落材料\n每收集 20 材料可选增益\n增益会同时强化一类敌人");
+            "开局 60 材料，开枪会消耗\n击杀掉落材料\n每关结束三选一：\n强化 / 补给 / 修补\n强化会同时强化敌人");
         CreateHelpBlock(card.transform, new Vector2(330f, 70f), "成长",
-            "材料达到 50 可花 35 合成第二把枪\n打死敌人有几率掉红心，回 5 血");
+            "材料 50 花 35 合成第二把枪\n红心：残血回 5，满血回 10\n（满血可超血，会缓慢衰减）");
 
         CreateMenuButton(card.transform, "开始游戏", new Vector2(-200f, 48f),
             new Color(0.72f, 0.28f, 0.08f, 0.95f), StartGameSkipTutorial);
