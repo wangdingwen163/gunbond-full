@@ -366,14 +366,29 @@ public class WeaponRuntime : MonoBehaviour
         {
             if (!got || hit.collider == null)
             {
-                GunMuzzle.FlashOn(this, origin, end);
+                // 【P3-14c】纯榴弹打空：炮弹只飞 12m 就消失（原逻辑不引爆）。
+                //   不能拿 100m 的射线终点 —— 否则炮弹会飞过整个屏幕，拖尾看起来又像一条长激光。
+                Vector3 missEnd = origin + dir * Mathf.Min(dist, 12f);
+                LaunchShell(origin, missEnd);
+                if (def.damage > 0f)
+                    GunMuzzle.FlashOn(this, origin, end);
                 return;
             }
             center = hit.point;
         }
 
-        ExplodeAt(center);
-        GunMuzzle.FlashOn(this, origin, end);
+        // 【P3-14c】榴弹改成伪炮弹：飞到了才爆。snapshot 防止中途换枪把新枪的数值带进旧炮弹。
+        WeaponDefinition snap = def;
+        LaunchShell(origin, center, delegate { ExplodeAt(center, snap); });
+
+        // 只有「带直伤段」的狙击榴弹保留激光；纯榴弹不再画那条线
+        if (def.damage > 0f)
+            GunMuzzle.FlashOn(this, origin, end);
+    }
+
+    void LaunchShell(Vector3 from, Vector3 to, System.Action onArrive = null)
+    {
+        ShellProjectile.Launch(from, to, onArrive);
     }
 
     /// <summary>喷射：沿朝向的锥 + 近身球，同一敌人只吃一次。</summary>
@@ -494,31 +509,41 @@ public class WeaponRuntime : MonoBehaviour
     /// <summary>在 pos 处引爆：特效 + 范围伤害 + 音效（+ KillPoint 模式的溅射点燃）。</summary>
     void ExplodeAt(Vector3 pos)
     {
-        Vector3 fxPos = pos + Vector3.up * def.explosionYOffset;
+        ExplodeAt(pos, def);
+    }
 
-        // 【S4-1】特效库优先：自制爆炸 -> def.explosionFx -> FlameFx 程序化兜底
-        if (!FxLibrary.PlayExplosion(fxPos, def.explosionFx, def.explosionFxLifetime))
+    /// <summary>【P3-14c】带武器快照的引爆：炮弹可能在换枪后才落地，用发射时的定义。</summary>
+    void ExplodeAt(Vector3 pos, WeaponDefinition useDef)
+    {
+        WeaponDefinition d = useDef != null ? useDef : def;
+        if (d == null)
+            return;
+
+        Vector3 fxPos = pos + Vector3.up * d.explosionYOffset;
+
+        // 【S4-1】特效库优先：自制爆炸 -> d.explosionFx -> FlameFx 程序化兜底
+        if (!FxLibrary.PlayExplosion(fxPos, d.explosionFx, d.explosionFxLifetime))
             FlameFx.PlayExplosion(fxPos);
 
-        CombatUtil.HurtEnemiesInSphere(pos, def.explosionRadius, Mathf.RoundToInt(def.explosionDamage));
+        CombatUtil.HurtEnemiesInSphere(pos, d.explosionRadius, Mathf.RoundToInt(d.explosionDamage));
 
-        // 【P2.5·S5-5】爆炸音：音效库优先（换音效只改 SoundLibrary），找不到才回退 def.explosionSound
+        // 【P2.5·S5-5】爆炸音：音效库优先（换音效只改 SoundLibrary），找不到才回退 d.explosionSound
         // 【P2.5-80】BLAST 元素专属爆炸声（SFX_Elem_Blast_Boom 一直没接过）
-        if (def != null && def.id != null && def.id.Contains("+BLAST"))
+        if (d.id != null && d.id.Contains("+BLAST"))
             SoundLibrary.PlayAt("SFX_Elem_Blast_Boom", fxPos, 1f);
-        if (!SoundLibrary.PlayAt("SFX_Explosion", fxPos, 1f) && def.explosionSound != null)
-            AudioManager.PlayOneShotAt(def.explosionSound, fxPos, 1f);
+        if (!SoundLibrary.PlayAt("SFX_Explosion", fxPos, 1f) && d.explosionSound != null)
+            AudioManager.PlayOneShotAt(d.explosionSound, fxPos, 1f);
 
         // 原 WeaponFlameNade：爆炸后给幸存者挂点燃
-        if (def.burnDps > 0f && def.explosionAnchor == ExplosionAnchor.KillPoint)
+        if (d.burnDps > 0f && d.explosionAnchor == ExplosionAnchor.KillPoint)
         {
-            Collider[] blast = Physics.OverlapSphere(pos, CombatUtil.ScaleRadius(def.explosionRadius), mask);
+            Collider[] blast = Physics.OverlapSphere(pos, CombatUtil.ScaleRadius(d.explosionRadius), mask);
             for (int i = 0; i < blast.Length; i++)
             {
                 EnemyHealth other = FindEnemy(blast[i]);
                 if (other == null || other.isdead)
                     continue;
-                ApplyBurn(other, def.burnDps, false);
+                ApplyBurn(other, d.burnDps, false);
             }
         }
     }

@@ -809,12 +809,12 @@ public class LevelDirector : MonoBehaviour
         waveText = MakeLabel(hudRoot.transform, "Wave", "", 34, FontStyle.Bold,
             new Color(1f, 0.93f, 0.82f), TextAnchor.UpperCenter);
         SetRect(waveText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -24f), new Vector2(1200f, 46f));
+            new Vector2(0f, -24f), new Vector2(760f, 46f));
 
         remainText = MakeLabel(hudRoot.transform, "Remain", "", 22, FontStyle.Normal,
             new Color(0.9f, 0.88f, 0.84f), TextAnchor.UpperCenter);
         SetRect(remainText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -66f), new Vector2(1400f, 30f));
+            new Vector2(0f, -66f), new Vector2(860f, 30f));
 
         // ---- 首领血条 ----
         bossBar = new GameObject("BossBar", typeof(RectTransform));
@@ -825,12 +825,12 @@ public class LevelDirector : MonoBehaviour
         brt.anchorMax = new Vector2(0.5f, 1f);
         brt.pivot = new Vector2(0.5f, 1f);
         brt.anchoredPosition = new Vector2(0f, -104f);
-        brt.sizeDelta = new Vector2(880f, 52f);
+        brt.sizeDelta = new Vector2(800f, 52f);
 
         bossLabel = MakeLabel(bossBar.transform, "BossName", "", 22, FontStyle.Bold,
             new Color(1f, 0.55f, 0.45f), TextAnchor.UpperCenter);
         SetRect(bossLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -12f), new Vector2(880f, 28f));
+            new Vector2(0f, -12f), new Vector2(800f, 28f));
 
         var barBg = new GameObject("BarBg", typeof(RectTransform));
         barBg.layer = 5;
@@ -840,7 +840,7 @@ public class LevelDirector : MonoBehaviour
         bgrt.anchorMax = new Vector2(0.5f, 1f);
         bgrt.pivot = new Vector2(0.5f, 1f);
         bgrt.anchoredPosition = new Vector2(0f, -40f);
-        bgrt.sizeDelta = new Vector2(880f, 20f);
+        bgrt.sizeDelta = new Vector2(800f, 20f);
         Image bgImg = barBg.AddComponent<Image>();
         bgImg.sprite = white;
         bgImg.color = new Color(0.07f, 0.07f, 0.08f, 0.88f);

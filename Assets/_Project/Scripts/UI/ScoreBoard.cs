@@ -5,23 +5,37 @@ using UnityEngine.UI;
 
 public class ScoreBoard : MonoBehaviour
 {
-    public static ScoreBoard instance;   // ¡ï ĞÂÔöµ¥Àı
-    public static int scroes = 0;     // ¡ï Ô­±¾±äÁ¿±£³Ö²»±ä
-    public Text scroestext;           // ¡ï ±£³ÖÔ­Ñù
+    public static ScoreBoard instance;   // â˜… å•ä¾‹
+    public static int scroes = 0;        // â˜… åˆ†æ•°
+    public Text scroestext;              // â˜… åˆ†æ•°æ–‡æœ¬
 
     void Awake()
     {
-        instance = this;              // ¡ï ½¨Á¢µ¥Àı
+        instance = this;
+
+        // ã€P3-14cã€‘é¡¶éƒ¨é˜²é‡å ï¼šscore åŸæ¥ anchor=(0.5,1)ã€y=-55ï¼Œå’Œå…³å¡ HUD çš„
+        //   Wave(y=-24,h46) / Remain(y=-66,h30) ä¸‰æ®µç›¸å‹ã€‚æ”¹ä¸ºå³ä¸Šè§’ç‹¬ç«‹å ä½ã€‚
+        if (scroestext != null)
+        {
+            RectTransform rt = scroestext.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-16f, -70f);   // ç´§è´´åœ¨ã€Œæš‚åœ Escã€æŒ‰é’®ä¸‹æ–¹ï¼ˆæŒ‰é’® 150x48ï¼Œå³ä¸Š -16,-16ï¼‰
+            rt.sizeDelta = new Vector2(260f, 28f);
+            scroestext.alignment = TextAnchor.UpperRight;
+            scroestext.fontSize = 20;
+            scroestext.color = new Color(0.92f, 0.9f, 0.86f, 0.85f);
+            scroestext.horizontalOverflow = HorizontalWrapMode.Overflow;
+            scroestext.verticalOverflow = VerticalWrapMode.Overflow;
+        }
     }
 
     void Update()
     {
-        // ¡ï ±£ÁôÄãµÄÔ­±¾·ÖÊıÏÔÊ¾¹¦ÄÜ
         if (scroestext != null)
             scroestext.text = $"score : {scroes}";
     }
 
-    // ¡ï ¿ÉÑ¡£ºÎªÁË¹æ·¶£¬Ò²¸øÄã¼ÓÒ»¸ö¼Ó·Ö·½·¨£¨²»Ó°ÏìÔ­±¾Ê¹ÓÃ£©
     public void AddScore(int value)
     {
         scroes += value;

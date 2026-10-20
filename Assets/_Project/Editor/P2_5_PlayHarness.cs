@@ -20,6 +20,8 @@ public static class P2_5_PlayHarness
     const string K_TWP="h_twp", K_TSH="h_tsh", K_DUR="h_dur", K_BOT="h_bot", K_SHOT="h_shot";
     const string K_WPI="h_wpi", K_MAXF="h_mf", K_SEED="h_sd", K_TAG="h_tag", K_NOTES="h_notes";
     const string K_HOLD="h_hold", K_WPSPD="h_wspd";
+    // 【P3-14c】GB_H_TOP=1 顶部 HUD 重叠探针 · GB_H_SHELL=1 榴弹伪炮弹端到端
+    const string K_TOP="h_top", K_SHELL="h_shell";
     const string K_FIRE="h_fire", K_TGF="h_tgf";
     const string K_PLAY="h_play";   // GB_H_PLAY=1 -> 强行进入 Playing（验 BGM 切战斗曲）
     const string K_SPL="h_spl", K_SPLS="h_spls", K_SPLID="h_splid", K_SPLHP0="h_splhp0", K_SPLMAX="h_splmx", K_SPLHP="h_splhp";   // GB_H_SPLIT=1 分裂命中验证
@@ -191,6 +193,42 @@ public static class P2_5_PlayHarness
         {
             if (botOn == 1 && pl != null) Bot(pl, shotIv, wpIv);
             if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
+
+            // 【P3-14c】顶部 HUD 重叠检查（GB_H_TOP=1）：只查顶部 220px，用文字实际宽高而不是 Rect
+            if (SessionState.GetInt(K_TOP, 0) == 0 && EnvI("GB_H_TOP", 0) == 1 && Time.time > 3.5f)
+            {
+                SessionState.SetInt(K_TOP, 1);
+                Progress(DumpTopHud());
+            }
+
+            // 【P3-14c】榴弹伪炮弹端到端（GB_H_SHELL=1）：装 GL -> 反射 Shoot -> 等落地
+            if (SessionState.GetInt(K_SHELL, 0) == 0 && EnvI("GB_H_SHELL", 0) == 1 && Time.time > 3.0f && pl != null)
+            {
+                SessionState.SetInt(K_SHELL, 1);
+                var gmS = GunManager.instance;
+                if (gmS != null) { try { gmS.EquipId("GL"); } catch { } }
+                var wrS = pl.GetComponentInChildren<WeaponRuntime>(true);
+                int l0 = ShellProjectile.Launched;
+                var ms = typeof(WeaponRuntime).GetMethod("Shoot", BindingFlags.NonPublic | BindingFlags.Instance);
+                if (wrS != null && ms != null && wrS.def != null)
+                {
+                    try { ms.Invoke(wrS, null); }
+                    catch (System.Exception e) { Progress("[SHELL] Shoot 异常: " + e.Message); }
+                }
+                SessionState.SetInt("h_shl", l0);
+                SessionState.SetFloat("h_sht2", Time.time);
+                Progress("[SHELL] 装 GL 并开火 def=" + (wrS != null && wrS.def != null ? wrS.def.id : "null")
+                    + " launched=" + ShellProjectile.Launched);
+            }
+            if (SessionState.GetInt(K_SHELL, 0) == 1 && SessionState.GetInt("h_shdone", 0) == 0
+                && Time.time - SessionState.GetFloat("h_sht2", 0f) > 1.2f)
+            {
+                SessionState.SetInt("h_shdone", 1);
+                int l0 = SessionState.GetInt("h_shl", 0);
+                int dl = ShellProjectile.Launched - l0;
+                Progress("[SHELL] 结果 launched +" + dl + " arrived总=" + ShellProjectile.Arrived
+                    + " 判定=" + (dl == 1 && ShellProjectile.Arrived >= 1 ? "OK（炮弹已发射并引爆）" : "!! 不对"));
+            }
             // 【P3-7】弹药救援兜底实测：在一定时间窗内把料强压到 0
             if (SessionState.GetInt(K_DRAIN, 0) == 1 && Time.time > 6f && Time.time < 20f)
                 MaterialWallet.mat = 0m;
@@ -284,14 +322,18 @@ public static class P2_5_PlayHarness
                         pho.starthealth = pho.maxHealth;           // 钉到「满血 100」
                         int h0 = pho.starthealth;
                         int heart = pho.HealPickup(5);             // 满血一颗红心应 +10
+                        // 【P3-14c】L1 飘字 / L4 一次性提示：拾取当帧就应存在
+                        bool popup = GameObject.Find("HealPopup") != null;
+                        bool hint = GameObject.Find("OverhealHint") != null;
                         pho.HealPickup(5); pho.HealPickup(5);
                         int h3 = pho.starthealth;
                         pho.Heal(200);                             // 猛灌，验上限
                         int hMax = pho.starthealth;
                         string msg = "[P3-13] 超血 cap=" + cap + " 满血=" + h0 + " 满血红心每颗+" + heart
                             + " 连吃3红心->" + h3 + " 再灌200->" + hMax
-                            + " 判定=" + ((heart == 10 && h3 == h0 + heart * 3 && hMax == cap)
-                                ? "OK（满血+10、能超血、封顶）" : "!! 不对");
+                            + " 飘字=" + (popup ? "有" : "无") + " 一次性提示=" + (hint ? "有" : "无")
+                            + " 判定=" + ((heart == 10 && h3 == h0 + heart * 3 && hMax == cap && popup && hint)
+                                ? "OK（满血+10、能超血、封顶、飘字+提示都在）" : "!! 不对");
                         Progress(msg);
 
                         pho.starthealth = pho.OverhealHpMax;
@@ -1037,6 +1079,120 @@ public static class P2_5_PlayHarness
     }
 
     static bool Finite(Vector3 v) { return !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) || float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z)); }
+    // 【P3-14c】顶部 HUD 重叠探针：用 Text.preferredWidth/Height 的真实字形框，而不是 Rect。
+    static string DumpTopHud()
+    {
+        var sb = new StringBuilder();
+        Canvas main = UiScaler.Main();
+        if (main == null) return "[TOPHUD] !! 主画布 null";
+        var mainRt = main.transform as RectTransform;
+        sb.AppendLine("[TOPHUD] 屏=" + Screen.width + "x" + Screen.height
+            + " 画布=" + (mainRt != null ? mainRt.rect.size.ToString("F0") : "?"));
+
+        Canvas.ForceUpdateCanvases();
+        RectTransform rootRt = main.transform as RectTransform;
+        if (rootRt == null) return "[TOPHUD] !! 主画布没有 RectTransform";
+
+        var texts = new List<UnityEngine.UI.Text>();
+        // 只量「顶部 HUD 本身」：LevelHud 子树 + 场景里的 score。
+        // 不扫全画布（调试面板/升级面板也在画布里，会误报）。
+        var hud = GameObject.Find("LevelHud");
+        if (hud != null) texts.AddRange(hud.GetComponentsInChildren<UnityEngine.UI.Text>(false));
+        var scoreGo = GameObject.Find("score");
+        if (scoreGo != null)
+        {
+            var st = scoreGo.GetComponent<UnityEngine.UI.Text>();
+            if (st != null) texts.Add(st);
+        }
+
+        var boxes = new List<KeyValuePair<string, Rect>>();
+
+        for (int i = 0; i < texts.Count; i++)
+        {
+            var t = texts[i];
+            if (t == null || !t.isActiveAndEnabled || string.IsNullOrEmpty(t.text)) continue;
+            RectTransform rt = t.rectTransform;
+            var w = new Vector3[4]; rt.GetWorldCorners(w);
+            // 统一换算到主画布局部单位（不随屏幕/缩放变化）
+            Vector2 p0 = rootRt.InverseTransformPoint(w[0]);
+            Vector2 p2 = rootRt.InverseTransformPoint(w[2]);
+            float cx = (p0.x + p2.x) * 0.5f;
+            float cy = (p0.y + p2.y) * 0.5f;
+            float bw = Mathf.Min(t.preferredWidth, Mathf.Max(8f, rt.rect.width));
+            float bh = Mathf.Min(t.preferredHeight, Mathf.Max(8f, rt.rect.height));
+            if (bw <= 1f || bh <= 1f) continue;
+
+            Rect r = new Rect(cx - bw * 0.5f, cy - bh * 0.5f, bw, bh);
+            // 按对齐方式取真实字形框（UpperCenter 不能当居中算）
+            float bx = r.xMin, by = r.yMin;
+            switch (t.alignment)
+            {
+                case TextAnchor.UpperLeft: case TextAnchor.MiddleLeft: case TextAnchor.LowerLeft:
+                    bx = r.xMin; break;
+                case TextAnchor.UpperRight: case TextAnchor.MiddleRight: case TextAnchor.LowerRight:
+                    bx = r.xMax - bw; break;
+                default:
+                    bx = cx - bw * 0.5f; break;
+            }
+            switch (t.alignment)
+            {
+                case TextAnchor.UpperLeft: case TextAnchor.UpperCenter: case TextAnchor.UpperRight:
+                    by = r.yMax - bh; break;
+                case TextAnchor.LowerLeft: case TextAnchor.LowerCenter: case TextAnchor.LowerRight:
+                    by = r.yMin; break;
+                default:
+                    by = cy - bh * 0.5f; break;
+            }
+            r = new Rect(bx, by, bw, bh);
+            string label = t.name + "「" + Short(t.text) + "」";
+            boxes.Add(new KeyValuePair<string, Rect>(label, r));
+            sb.AppendLine(string.Format("[TOPHUD]   {0,-26} x={1:F0}..{2:F0} y={3:F0}..{4:F0}",
+                label, r.xMin, r.xMax, r.yMin, r.yMax));
+        }
+
+        // 右上「暂停 Esc」按钮也占顶部，一并纳入防回归
+        var pauseGo = GameObject.Find("PauseHotkey");
+        if (pauseGo != null && pauseGo.activeInHierarchy)
+        {
+            RectTransform prt = pauseGo.GetComponent<RectTransform>();
+            if (prt != null)
+            {
+                var pw = new Vector3[4]; prt.GetWorldCorners(pw);
+                Vector2 q0 = rootRt.InverseTransformPoint(pw[0]);
+                Vector2 q2 = rootRt.InverseTransformPoint(pw[2]);
+                Rect pr = new Rect(q0.x, q0.y, q2.x - q0.x, q2.y - q0.y);
+                boxes.Add(new KeyValuePair<string, Rect>("PauseHotkey", pr));
+                sb.AppendLine(string.Format("[TOPHUD]   {0,-26} x={1:F0}..{2:F0} y={3:F0}..{4:F0}",
+                    "PauseHotkey", pr.xMin, pr.xMax, pr.yMin, pr.yMax));
+            }
+        }
+
+        int bad = 0;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            for (int j = i + 1; j < boxes.Count; j++)
+            {
+                Rect a = boxes[i].Value, b = boxes[j].Value;
+                a.xMin -= 2f; a.xMax += 2f; a.yMin -= 2f; a.yMax += 2f;   // 单侧 2px 安全边（双边会重复放大）
+                if (a.Overlaps(b))
+                {
+                    bad++;
+                    sb.AppendLine("[TOPHUD] !! 重叠: " + boxes[i].Key + " × " + boxes[j].Key);
+                }
+            }
+        }
+        sb.AppendLine("[TOPHUD] 顶部文本数=" + boxes.Count + "  重叠对数=" + bad
+            + "  判定=" + (bad == 0 ? "OK（无重叠）" : "!! 有重叠"));
+        return sb.ToString();
+    }
+
+    static string Short(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        s = s.Replace("\n", " " );
+        return s.Length <= 18 ? s : s.Substring(0, 18) + "…";
+    }
+
     static string Env(string k, string d) { var v = System.Environment.GetEnvironmentVariable(k); return string.IsNullOrEmpty(v) ? d : v; }
     static float EnvF(string k, float d) { float f; return float.TryParse(Env(k, ""), out f) ? f : d; }
     static int EnvI(string k, int d) { int i; return int.TryParse(Env(k, ""), out i) ? i : d; }

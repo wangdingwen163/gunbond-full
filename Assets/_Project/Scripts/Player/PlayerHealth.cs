@@ -40,6 +40,14 @@ public class PlayerHealth : MonoBehaviour
     Color decayHudColor = new Color(1f, 0.62f, 0.2f, 1f);
     bool overhealHudOn;
     int overhealHudKey = int.MinValue;
+
+    // 【P3-14c】L1 拾取飘字 / L2 数字弹跳 / L4 一次性说明
+    float hudPunch;
+    Vector3 hudBaseScale = Vector3.one;
+    GameObject overhealHint;
+    float overhealHintHideAt;
+    static bool overhealHintEverShown;
+
     public bool ispd = false;
     private Animator animator;
     private PlayerMovement playerMovement;
@@ -64,6 +72,7 @@ public class PlayerHealth : MonoBehaviour
         maxHealth = starthealth;
         BindHudTexts();
         if (playerhealth != null) baseHealthColor = playerhealth.color;   // 【P3-14b】记住原色，衰减结束后复原
+        if (playerhealth != null) hudBaseScale = playerhealth.rectTransform.localScale;   // 【P3-14c】L2 原始缩放
         RefreshHealthUI();
 
         if (playaudio == null)
@@ -126,6 +135,7 @@ public class PlayerHealth : MonoBehaviour
         TickRegen();
         TickOverhealDecay();
         RefreshOverhealHud();   // 【P3-14b】超血可视化
+        TickHudFeedback();      // 【P3-14c】L2 数字弹跳
     }
 
     /// <summary>【P3-14b】超血衰减：8 秒没补血 → 超出的部分每秒 -1，只扣到 maxHealth（挨打不再重置计时）。</summary>
@@ -277,15 +287,21 @@ public class PlayerHealth : MonoBehaviour
     public int HealPickup(int baseAmount)
     {
         int amount = (baseAmount > 0 && starthealth >= maxHealth) ? baseAmount * 2 : baseAmount;
-        Heal(amount);
+        HealInternal(amount, true);
         return amount;
     }
 
     public void Heal(int amount)
     {
+        HealInternal(amount, false);
+    }
+
+    void HealInternal(int amount, bool pickupFeedback)
+    {
         if (ispd || amount <= 0)
             return;
 
+        int before = starthealth;
         int remain = amount;
         // 【P3-13】允许超血：普通血可补到 OverhealHpMax（默认 150），不再一到 100 就浪费
         int hpRoom = Mathf.Max(0, OverhealHpMax - starthealth);
@@ -310,6 +326,16 @@ public class PlayerHealth : MonoBehaviour
         overhealAccumulator = 0f;
 
         RefreshHealthUI();
+
+        // 【P3-14c】只有「拾取红心」给表现反馈；噬血等高频回血不弹字，避免刷屏
+        if (pickupFeedback && starthealth > before)
+        {
+            hudPunch = 1f;
+            bool over = starthealth > maxHealth;
+            ShowHealPopup(starthealth - before, over);
+            if (over)
+                MaybeShowOverhealHint();
+        }
     }
 
     public void takedamage(int amount)
@@ -324,6 +350,7 @@ public class PlayerHealth : MonoBehaviour
         damage = true;
         lastHurtTime = Time.time;
         regenAccumulator = 0f;
+        if (amount > 0) hudPunch = Mathf.Max(hudPunch, 0.55f);   // 【P3-14c】L2 掉血也弹一下
         // 【P3-14b】挨打**不**重置超血衰减计时：
         //   老实现让 8s 窗口永远攒不满（实战 0.5s 挨一次）⇒ 衰减从不触发。
         // 【P2.5·S5-5】受伤音：库优先（SFX_Player_Hurt）
@@ -410,6 +437,111 @@ public class PlayerHealth : MonoBehaviour
     {
         yield return new WaitForSeconds(delay);
         SceneManager.LoadScene(0);
+    }
+
+    // ============================================================
+    // 【P3-14c】超血表现层：飘字 / 弹跳 / 一次性说明
+    // ============================================================
+
+    void TickHudFeedback()
+    {
+        if (playerhealth == null)
+            return;
+        if (hudPunch > 0f)
+        {
+            hudPunch = Mathf.MoveTowards(hudPunch, 0f, Time.unscaledDeltaTime * 5f);
+            playerhealth.rectTransform.localScale = hudBaseScale * (1f + 0.14f * hudPunch);
+            if (hudPunch <= 0f)
+                playerhealth.rectTransform.localScale = hudBaseScale;
+        }
+        if (overhealHint != null && Time.unscaledTime >= overhealHintHideAt)
+        {
+            Destroy(overhealHint);
+            overhealHint = null;
+        }
+    }
+
+    /// <summary>【P3-14c】L1：拾取瞬间在角色头顶弹「+10 超血」。</summary>
+    void ShowHealPopup(int amount, bool overheal)
+    {
+        if (amount <= 0)
+            return;
+        Canvas canvas = UiScaler.Main();
+        if (canvas == null)
+            return;
+
+        Camera cam = Camera.main;
+        Vector3 world = transform.position + Vector3.up * 1.15f;
+        Vector3 screen = cam != null ? cam.WorldToScreenPoint(world)
+                                     : new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f);
+        Vector2 local;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                canvas.transform as RectTransform, screen, null, out local))
+            return;
+
+        var go = new GameObject("HealPopup", typeof(RectTransform));
+        go.layer = 5;
+        go.transform.SetParent(canvas.transform, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = local + new Vector2(0f, 34f);
+        rt.sizeDelta = new Vector2(240f, 42f);
+
+        Text t = go.AddComponent<Text>();
+        t.font = CjkFont.Get();
+        t.fontSize = 26;
+        t.fontStyle = FontStyle.Bold;
+        t.alignment = TextAnchor.MiddleCenter;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        t.raycastTarget = false;
+        t.text = "+" + amount + (overheal ? " 超血" : " 血");
+        t.color = overheal ? new Color(0.42f, 0.92f, 1f, 1f) : new Color(0.5f, 0.95f, 0.6f, 1f);
+
+        Outline ol = go.AddComponent<Outline>();
+        ol.effectColor = new Color(0f, 0f, 0f, 0.8f);
+        ol.effectDistance = new Vector2(1.5f, -1.5f);
+
+        go.AddComponent<FloatingHealText>();
+    }
+
+    /// <summary>【P3-14c】L4：第一次触发超血时，底部一次性说明「会衰减」。</summary>
+    void MaybeShowOverhealHint()
+    {
+        if (overhealHintEverShown)
+            return;
+        overhealHintEverShown = true;
+
+        Canvas canvas = UiScaler.Main();
+        if (canvas == null)
+            return;
+
+        overhealHint = new GameObject("OverhealHint", typeof(RectTransform));
+        overhealHint.layer = 5;
+        overhealHint.transform.SetParent(canvas.transform, false);
+        var rt = overhealHint.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = new Vector2(0f, 132f);
+        rt.sizeDelta = new Vector2(980f, 42f);
+
+        Text t = overhealHint.AddComponent<Text>();
+        t.font = CjkFont.Get();
+        t.fontSize = 22;
+        t.fontStyle = FontStyle.Bold;
+        t.alignment = TextAnchor.MiddleCenter;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        t.raycastTarget = false;
+        t.text = "超血：8 秒内不补血会开始衰减（满血吃红心 +10）";
+        t.color = new Color(0.55f, 0.95f, 1f, 1f);
+
+        Outline ol = overhealHint.AddComponent<Outline>();
+        ol.effectColor = new Color(0f, 0f, 0f, 0.85f);
+        ol.effectDistance = new Vector2(1.5f, -1.5f);
+
+        overhealHintHideAt = Time.unscaledTime + 3.2f;
     }
 
     public void RestartLevel()
