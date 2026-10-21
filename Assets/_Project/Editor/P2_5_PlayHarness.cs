@@ -22,6 +22,8 @@ public static class P2_5_PlayHarness
     const string K_HOLD="h_hold", K_WPSPD="h_wspd";
     // 【P3-14c】GB_H_TOP=1 顶部 HUD 重叠探针 · GB_H_SHELL=1 榴弹伪炮弹端到端
     const string K_TOP="h_top", K_SHELL="h_shell";
+    // 【v0.2e 诊断】GB_H_AIM=1 转身漂移 A/B 探针（默认 COM vs 居中 COM，各转 90° 量位移）
+    const string K_AIM="h_aim";
     const string K_FIRE="h_fire", K_TGF="h_tgf";
     const string K_PLAY="h_play";   // GB_H_PLAY=1 -> 强行进入 Playing（验 BGM 切战斗曲）
     const string K_SPL="h_spl", K_SPLS="h_spls", K_SPLID="h_splid", K_SPLHP0="h_splhp0", K_SPLMAX="h_splmx", K_SPLHP="h_splhp";   // GB_H_SPLIT=1 分裂命中验证
@@ -199,6 +201,145 @@ public static class P2_5_PlayHarness
             {
                 SessionState.SetInt(K_TOP, 1);
                 Progress(DumpTopHud());
+            }
+
+            // 【v0.2e 诊断】转身漂移探针：验证「旋转把角色甩出去」到底是不是 COM 偏心导致
+            //   A 组 = prefab 原样（胶囊 center.x = 0.2 -> 自动 COM 偏心）
+            //   B 组 = 把 COM 强行改到 root 正下方，重复同样 90°
+            if (SessionState.GetInt(K_AIM, 0) == 0 && EnvI("GB_H_AIM", 0) == 1 && Time.time > 3.0f && pl != null)
+            {
+                var rbA = pl.GetComponent<Rigidbody>();
+                var ccA = pl.GetComponent<CapsuleCollider>();
+                if (rbA != null)
+                {
+                    SessionState.SetInt(K_AIM, 1);
+                    var pmA = pl.GetComponent<PlayerMovement>();
+                    if (pmA != null) pmA.enabled = false;   // 关掉真实转向，避免和探针抢同一个旋转
+                    Progress("[AIM] 基线 COM(local)=" + rbA.centerOfMass.ToString("F3")
+                        + "（" + (rbA.automaticCenterOfMass ? "自动" : "手动") + "）"
+                        + " 世界COM=" + rbA.worldCenterOfMass.ToString("F3")
+                        + " 插值=" + rbA.interpolation
+                        + " 胶囊center=" + (ccA != null ? ccA.center.ToString("F3") : "null")
+                        + " maxAngularVelocity=" + rbA.maxAngularVelocity.ToString("F2") + " rad/s ("
+                        + (rbA.maxAngularVelocity * Mathf.Rad2Deg).ToString("F0") + " °/s)"
+                        + " 物理步=" + Time.fixedDeltaTime.ToString("F3") + "s"
+                        + " Cursor.visible=" + Cursor.visible);
+                    SessionState.SetFloat("h_ax", pl.transform.position.x);
+                    SessionState.SetFloat("h_az", pl.transform.position.z);
+                    SessionState.SetFloat("h_ay", pl.transform.eulerAngles.y);
+                    Progress("[AIM] 起点 pos=" + pl.transform.position.ToString("F2") + " yaw=" + pl.transform.eulerAngles.y.ToString("F1"));
+                }
+            }
+            else if (SessionState.GetInt(K_AIM, 0) == 1 && Time.time > 3.3f && pl != null)
+            {
+                var rbA = pl.GetComponent<Rigidbody>();
+                if (rbA != null)
+                {
+                    rbA.rotation = Quaternion.Euler(0f, 0f, 0f);   // 直接写，作为零点
+                    float y0 = pl.transform.eulerAngles.y;
+                    SessionState.SetFloat("h_ay", y0);
+                    SessionState.SetFloat("h_atgt", 180f);
+                    SessionState.SetFloat("h_ax", pl.transform.position.x);
+                    SessionState.SetFloat("h_az", pl.transform.position.z);
+                    SessionState.SetFloat("h_at0", Time.time);
+                    SessionState.SetInt(K_AIM, 2);
+                    rbA.MoveRotation(Quaternion.Euler(0f, 180f, 0f));   // 要求瞬间转 180°
+                    Progress("[AIM] 零点 yaw=" + y0.ToString("F1") + " -> MoveRotation(+180°)，开始计步");
+                }
+            }
+            else if (SessionState.GetInt(K_AIM, 0) == 2 && Time.time > 3.34f && pl != null)
+            {
+                float tgt = SessionState.GetFloat("h_atgt", 180f);
+                float cur = pl.transform.eulerAngles.y;
+                float left = Mathf.Abs(Mathf.DeltaAngle(cur, tgt));
+                int n = SessionState.GetInt("h_an", 0) + 1;
+                SessionState.SetInt("h_an", n);
+                float ta0 = SessionState.GetFloat("h_at0", 0f);
+                Progress("[AIM] 步 " + n + "  t=+" + (Time.time - ta0).ToString("F3") + "s  yaw=" + cur.ToString("F1")
+                    + "  还剩 " + left.ToString("F1") + "°");
+                if (left < 1f || Time.time - ta0 > 3f)
+                {
+                    float dt = Time.time - ta0;
+                    float dx = pl.transform.position.x - SessionState.GetFloat("h_ax", 0f);
+                    float dz = pl.transform.position.z - SessionState.GetFloat("h_az", 0f);
+                    Progress("[AIM] 结论：180° 摆正用时 = " + dt.ToString("F3") + "s  步数=" + n
+                        + "  位置漂移=" + Mathf.Sqrt(dx * dx + dz * dz).ToString("F3") + "m"
+                        + "  实际角速度=" + (180f / Mathf.Max(0.001f, dt)).ToString("F0") + " °/s");
+                    SessionState.SetInt(K_AIM, 3);
+                    Finish(false);
+                }
+            }
+
+            // 【v0.2e】GB_H_TUT=1：教学切片 4 步 + 准星端到端
+            //   步 1 靠 bot 走路（真实位移）；步 2 由本探针强制转 120°（批甩鼠标）；
+            //   步 3 靠 GB_H_FIRE=1 的真开火（WeaponRuntime.Shoot）；步 4 靠 bot 杀人。
+            if (EnvI("GB_H_TUT", 0) == 1)
+            {
+                if (SessionState.GetInt("h_tut1", 0) == 0 && Time.time > 3.5f)
+                {
+                    SessionState.SetInt("h_tut1", 1);
+                    Progress("[TUT] 初始 gate=" + TutorialSlice.GateOpen + " step=" + TutorialSlice.CurrentStep
+                        + " ui=" + TutorialSlice.UiBuilt + " stepsDone=" + TutorialSlice.StepsDone);
+                    Progress("[XAIR] 准星 built=" + CrosshairUI.IsBuilt + " 可见=" + CrosshairUI.IsVisible
+                        + " 子元素=" + CrosshairUI.ChildCount + " 位置=" + CrosshairUI.ReticlePos.ToString("F0")
+                        + " 鼠标=" + ((Vector2)Input.mousePosition).ToString("F0"));
+                    var cardUI = GameObject.Find("TutCard");
+                    if (cardUI != null)
+                    {
+                        var prtU = cardUI.GetComponent<RectTransform>();
+                        var wU = new Vector3[4]; prtU.GetWorldCorners(wU);
+                        bool inScreen = wU[0].x >= -1f && wU[2].x <= Screen.width + 1f && wU[0].y >= -1f && wU[2].y <= Screen.height + 1f;
+                        Progress("[TUTUI] 卡片 左=" + wU[0].x.ToString("F0") + " 右=" + wU[2].x.ToString("F0")
+                            + " 底=" + wU[0].y.ToString("F0") + " 顶=" + wU[2].y.ToString("F0")
+                            + " 屏=" + Screen.width + "x" + Screen.height
+                            + " 子文本=" + prtU.childCount + " 判定=" + (inScreen ? "OK（在屏内）" : "!! 出界"));
+                    }
+                    else Progress("[TUTUI] 找不到 TutCard");
+                }
+                if (SessionState.GetInt("h_tut2", 0) == 0 && pl != null)
+                {
+                    // 步 1 未过之前，直接小步位移（PlayMovement.move() 无输入时会把 rb 钉住，
+                    //   所以不改走 rb.MovePosition，直接抬 transform）
+                    if (TutorialSlice.StepsDone < 1)
+                    {
+                        Vector3 d = new Vector3(Mathf.Cos(Time.time * 3f), 0f, Mathf.Sin(Time.time * 3f))
+                                  * 5f * Time.deltaTime;
+                        pl.transform.position = pl.transform.position + d;
+                    }
+                    // 步 1 一过，立刻甩一个 +120°（拟甩鼠标）
+                    else
+                    {
+                        SessionState.SetInt("h_tut2", 1);
+                        pl.transform.rotation = Quaternion.Euler(0f, pl.transform.eulerAngles.y + 120f, 0f);
+                        Progress("[TUT] 步1 已过 -> 强制转向 +120°（拟甩鼠标）");
+                    }
+                }
+                if (SessionState.GetInt("h_tut3", 0) == 0 && Time.time > 6.0f)
+                {
+                    SessionState.SetInt("h_tut3", 1);
+                    var ld0 = LevelDirector.instance;
+                    Progress("[TUT] 中途 gate=" + TutorialSlice.GateOpen + " step=" + TutorialSlice.CurrentStep
+                        + " stepsDone=" + TutorialSlice.StepsDone + " shots=" + WeaponRuntime.ShotsFired
+                        + " kills=" + (ScoreBoard.scroes / 10)
+                        + " 相位=" + (ld0 != null ? ld0.CurrentPhase.ToString() : "null"));
+                }
+                if (TutorialSlice.IsDone && SessionState.GetInt("h_tut4", 0) == 0)
+                {
+                    SessionState.SetInt("h_tut4", 1);
+                    var ld1 = LevelDirector.instance;
+                    Progress("[TUT] 结束 stepsDone=" + TutorialSlice.StepsDone + " t=" + Time.time.ToString("F1")
+                        + "s 相位=" + (ld1 != null ? ld1.CurrentPhase.ToString() : "null")
+                        + " shots=" + WeaponRuntime.ShotsFired + " kills=" + (ScoreBoard.scroes / 10)
+                        + "  → 判定=" + (TutorialSlice.StepsDone >= 4 && TutorialSlice.GateOpen ? "OK（4 步全过且已放行第一关）" : "!! 不对"));
+                    Finish(false);
+                }
+                if (Time.time > 45f && SessionState.GetInt("h_tut4", 0) == 0)
+                {
+                    SessionState.SetInt("h_tut4", 1);
+                    Progress("[TUT] !! 45s 未完成 step=" + TutorialSlice.CurrentStep + " stepsDone=" + TutorialSlice.StepsDone
+                        + " shots=" + WeaponRuntime.ShotsFired + " kills=" + (ScoreBoard.scroes / 10));
+                    Finish(false);
+                }
             }
 
             // 【P3-14c】榴弹伪炮弹端到端（GB_H_SHELL=1）：装 GL -> 反射 Shoot -> 等落地

@@ -35,6 +35,10 @@ public class LevelDirector : MonoBehaviour
 
     public static LevelDirector instance;
 
+    /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
+    ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
+    public const string RunVersion = "0.2e";
+
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
 
@@ -263,6 +267,8 @@ public class LevelDirector : MonoBehaviour
 
     bool CanStartRun()
     {
+        // 【v0.2e P0-c】教学切片未完成（前 3 步）不放行 —— 导演停在 Idle，不刷怪
+        if (!TutorialSlice.GateOpen) return false;
         if (GameManager.State != GameState.Playing) return false;
         if (CoverUI.IsShowing || GunSelectUI.IsShowing) return false;
         if (PauseMenu.isOpen || BuffRuntime.uiOpen) return false;
@@ -278,7 +284,7 @@ public class LevelDirector : MonoBehaviour
         offersAtStart = BuffRuntime.offersGiven;
         fusionAtStart = FusionCodex.Count;
         waveIndex = 0;
-        Debug.Log("[RUN] start tier=" + difficultyTier + " waves=" + (waves != null ? waves.Length : 0) + " levels=" + LevelCount());
+        Debug.Log("[RUN] start tier=" + difficultyTier + " waves=" + (waves != null ? waves.Length : 0) + " levels=" + LevelCount() + " ver=" + RunVersion);
         Trace("=== 开局：共 " + LevelCount() + " 关 / " + waves.Length + " 波 + 首领（总怪量 "
             + TotalEnemies() + " 只）===");
         StartPrepare();

@@ -1,0 +1,153 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>【v0.2e P0-a】准星。
+///
+/// 【为什么必须有】原工程里 `CrosshairUI.prefab` 存在，但在 Gunbond_Main.unity 里
+///   **引用 0 次** —— 也就是说打枪时屏幕上没有任何瞄准标记；而 `GameCursor` 又把系统
+///   光标藏了。玩家唯一能参照的是「角色身体朝哪」。
+///   试玩 6 人里 3 人用文字点名了这个问题（「人物转向转不过来」「经常瞄不准」）。
+///
+/// 【做什么】运行时建一个 Overlay 画布，画一个十字准星，每帧贴到鼠标位置。
+///   不接 GraphicRaycaster、所有 Image 的 raycastTarget=false —— 绝不挡 UI 点击。
+///   开火时轻微放大（读 WeaponRuntime.ShotsFired），给一点「打出去了」的反馈。
+///
+/// 【不碰什么】不改任何数值、不改射击逻辑、不改光标状态。
+/// </summary>
+[DisallowMultipleComponent]
+public class CrosshairUI : MonoBehaviour
+{
+    public static CrosshairUI instance;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void DomainReset() { instance = null; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot() { Ensure(); }
+
+    public static void Ensure()
+    {
+        if (instance != null) return;
+        var go = new GameObject("CrosshairUI");
+        DontDestroyOnLoad(go);
+        instance = go.AddComponent<CrosshairUI>();
+    }
+
+    // ---- 尺寸（屏幕像素，1:1 贴鼠标，不受 Canvas 缩放影响）----
+    const float TickLen = 9f, TickThick = 2f, Gap = 7f, Dot = 3f, Outline = 1.5f;
+
+    RectTransform root;
+    CanvasGroup group;
+    Canvas canvas;
+    int lastShots;
+    float pop;
+
+    // ---- 探针用只读口 ----
+    public static bool IsBuilt { get { return instance != null && instance.root != null; } }
+    public static bool IsVisible { get { return instance != null && instance.group != null && instance.group.alpha > 0.5f; } }
+    public static Vector2 ReticlePos
+    {
+        get
+        {
+            if (instance == null || instance.root == null) return Vector2.zero;
+            float w = instance.canvas != null ? instance.canvas.pixelRect.width : Screen.width;
+            float h = instance.canvas != null ? instance.canvas.pixelRect.height : Screen.height;
+            Vector2 c = new Vector2(w * 0.5f, h * 0.5f);
+            return instance.root.anchoredPosition + c;
+        }
+    }
+    public static int ChildCount { get { return instance == null || instance.root == null ? 0 : instance.root.childCount; } }
+
+    void Awake()
+    {
+        if (instance != null && instance != this) { Destroy(gameObject); return; }
+        instance = this;
+        Build();
+    }
+
+    void OnDestroy() { if (instance == this) instance = null; }
+
+    void Build()
+    {
+        var canvasGO = new GameObject("CrosshairCanvas", typeof(Canvas));
+        canvasGO.transform.SetParent(transform, false);
+        canvas = canvasGO.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 900;              // 高于 HUD(20)，低于弹窗
+        // 故意不加 CanvasScaler / GraphicRaycaster：像素坐标、不拦截点击
+
+        var rgo = new GameObject("Reticle", typeof(RectTransform));
+        rgo.transform.SetParent(canvasGO.transform, false);
+        root = rgo.GetComponent<RectTransform>();
+        root.anchorMin = root.anchorMax = new Vector2(0.5f, 0.5f);
+        root.pivot = new Vector2(0.5f, 0.5f);
+        root.sizeDelta = new Vector2(64f, 64f);
+        group = rgo.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.interactable = false;
+
+        // 四根短线 + 中心点；每根先画一圈深色描边再叠白色，保证在任何背景上都看得见
+        AddTick(new Vector2(0f, Gap + TickLen * 0.5f), new Vector2(TickThick, TickLen));    // 上
+        AddTick(new Vector2(0f, -(Gap + TickLen * 0.5f)), new Vector2(TickThick, TickLen));  // 下
+        AddTick(new Vector2(-(Gap + TickLen * 0.5f), 0f), new Vector2(TickLen, TickThick));  // 左
+        AddTick(new Vector2(Gap + TickLen * 0.5f, 0f), new Vector2(TickLen, TickThick));     // 右
+        AddTick(Vector2.zero, new Vector2(Dot, Dot));                                        // 中心点
+    }
+
+    void AddTick(Vector2 pos, Vector2 size)
+    {
+        // 描边（放大 Outline 像素，近黑半透明）
+        var back = NewImage("o", new Color(0f, 0f, 0f, 0.75f));
+        back.rectTransform.anchoredPosition = pos;
+        back.rectTransform.sizeDelta = size + new Vector2(Outline * 2f, Outline * 2f);
+        // 前景白
+        var front = NewImage("f", new Color(1f, 1f, 1f, 0.95f));
+        front.rectTransform.anchoredPosition = pos;
+        front.rectTransform.sizeDelta = size;
+    }
+
+    Image NewImage(string name, Color c)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(root, false);
+        var img = go.GetComponent<Image>();
+        img.color = c;
+        img.raycastTarget = false;
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        return img;
+    }
+
+    /// <summary>正在玩 = Playing 且没有被面板挡住（与 GameCursor 同口径）。</summary>
+    static bool IsActuallyPlaying()
+    {
+        if (GameManager.State != GameState.Playing) return false;
+        if (PauseMenu.isOpen || BuffRuntime.uiOpen) return false;
+        if (CoverUI.IsShowing || GunSelectUI.IsShowing) return false;
+        if (ResultScreenUI.isOpen) return false;
+        return true;
+    }
+
+    void Update()
+    {
+        if (root == null) return;
+
+        bool show = IsActuallyPlaying();
+        if (group != null) group.alpha = show ? 1f : 0f;
+        if (!show) return;
+
+        // 按画布中心算 anchoredPosition —— 直接写 .position 会被 UGUI 的锚点布局盖回去
+        float w = canvas != null && canvas.pixelRect.width > 1f ? canvas.pixelRect.width : Screen.width;
+        float h = canvas != null && canvas.pixelRect.height > 1f ? canvas.pixelRect.height : Screen.height;
+        Vector2 mp = Input.mousePosition;
+        root.anchoredPosition = mp - new Vector2(w * 0.5f, h * 0.5f);
+
+        // 开火反馈：打出去的那一帧弹一下
+        int shots = WeaponRuntime.ShotsFired;
+        if (shots != lastShots && shots > lastShots) pop = 1f;
+        lastShots = shots;
+        pop = Mathf.MoveTowards(pop, 0f, Time.unscaledDeltaTime * 6f);
+        root.localScale = Vector3.one * (1f + 0.35f * pop);
+    }
+}

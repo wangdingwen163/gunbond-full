@@ -25,6 +25,10 @@ public class WeaponRuntime : MonoBehaviour
     [Tooltip("该武器用哪条定义。运行时可被 GunManager 换掉。")]
     public WeaponDefinition def;
 
+    /// <summary>【v0.2e】累计真实开火次数（含保底射击 / 喷射）。
+    ///   用途：准星开火反馈 + 教学切片第 3 步「开火 ≥ 5 发」判定。只增不减。</summary>
+    public static int ShotsFired;
+
     // ---- 缓存组件（原代码每个类各自缓存一遍，这里只缓存一次）----
     AudioSource audioSource;
     Light muzzleLight;
@@ -204,6 +208,7 @@ public class WeaponRuntime : MonoBehaviour
     void ShootWeak()
     {
         time = 0f;
+        ShotsFired++;
         PlayMuzzle();
 
         Vector3 origin = transform.position;
@@ -229,6 +234,7 @@ public class WeaponRuntime : MonoBehaviour
     void Shoot()
     {
         time = 0f;
+        ShotsFired++;
         CombatUtil.SpendAmmo((decimal)def.ammoCost);
         PlayMuzzle();
 
@@ -395,6 +401,7 @@ public class WeaponRuntime : MonoBehaviour
     void ShootJet()
     {
         time = 0f;
+        ShotsFired++;
         CombatUtil.SpendAmmo((decimal)def.ammoCost);
 
         Vector3 origin = transform.position;

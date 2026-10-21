@@ -55,9 +55,45 @@ public class PlayerMovement : MonoBehaviour
         float h = Input.GetAxisRaw("Horizontal");
         float v = Input.GetAxisRaw("Vertical");
         move(h, v);
-        turn();
         Anima(h,v);
     }
+
+    // 【v0.2e P0-b】转向从 FixedUpdate 搬到 Update —— 改因：
+    //   原来 `turn()` 在 FixedUpdate（50Hz，固定 0.02s 一步）里 `rb.MoveRotation`，
+    //   所以瞄准方向**最多晚一个物理步（20ms）才生效**，而且渲染帧率越高、这个滞后看起来越明显。
+    //   实测反馈：5/5 试玩者说「转身时枪是飘的，转完就好了」——「转完就好」正是因为
+    //   鼠标停住后下一个物理步把角度补齐了。
+    //   现在改成每渲染帧算一次、直接写 transform.rotation：枪和角色当帧到位。
+    //   子弹仍在 Update 里用 CombatUtil.MouseAim()，两边同帧同源，不再分叉。
+    private void Update()
+    {
+        ComputeAim();
+        ApplyTurn();
+    }
+
+    void ComputeAim()
+    {
+        Vector3 self = transform.position;
+        // 与 WeaponRuntime.ComputeRay 同一个函数（aimMode=Mouse 时）—— 一套基准
+        Vector3 aim = CombatUtil.MouseAim(self + transform.forward * 6f);
+        aim.y = self.y;                       // 只按地面朝向，不被墙面高度差带偏
+        Vector3 d = aim - self;
+        if (d.sqrMagnitude < 0.0025f) { aimValid = false; return; }   // 鼠标压在角色身上时不抖
+        aimPoint = aim;
+        aimValid = true;
+    }
+
+    void ApplyTurn()
+    {
+        if (!aimValid) return;
+        Vector3 d = aimPoint - transform.position;
+        d.y = 0f;
+        if (d.sqrMagnitude < 1e-6f) return;
+        transform.rotation = Quaternion.LookRotation(d);
+    }
+
+    private Vector3 aimPoint;
+    private bool aimValid;
     void move(float h, float v)
     {
 
@@ -71,20 +107,6 @@ public class PlayerMovement : MonoBehaviour
         next.x = Mathf.Clamp(next.x, -LIMIT, LIMIT);
         next.z = Mathf.Clamp(next.z, -LIMIT, LIMIT);
         rb.MovePosition(next);
-    }
-    void turn()
-    {
-        Ray camray = Camera.main.ScreenPointToRay(Input.mousePosition);
-        int floorlay = LayerMask.GetMask("floor");
-        RaycastHit floorhit;
-        bool istouch =  Physics.Raycast(camray,out floorhit,100,floorlay);
-        if (istouch)
-        {
-            Vector3 v3 = floorhit.point - transform.position;
-            v3.y = 0;
-            Quaternion quaternion = Quaternion.LookRotation(v3);
-            rb.MoveRotation(quaternion);
-        }
     }
      void Anima(float h, float v)
     {
