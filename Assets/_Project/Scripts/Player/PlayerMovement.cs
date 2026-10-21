@@ -68,9 +68,7 @@ public class PlayerMovement : MonoBehaviour
     //   相机位置怎么缓动都不影响，鼠标停住 = 朝向立刻停住。
     private void Update()
     {
-        if (!AimSolver.HasSolution) return;
-        // 菜单 / 暂停 / 结算屏里不转身（封面后面转起来没有意义，也会影响暂停时的观感）
-        if (GameManager.State != GameState.Playing) return;
+        if (!AimSolver.EnsureSolved()) return;
 
         Quaternion q = Quaternion.Euler(0f, AimSolver.Yaw, 0f);
         transform.rotation = q;

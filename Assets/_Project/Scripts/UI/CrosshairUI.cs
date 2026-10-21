@@ -138,6 +138,8 @@ public class CrosshairUI : MonoBehaviour
         if (group != null) group.alpha = show ? 1f : 0f;
         if (!show) return;
 
+        AimSolver.EnsureSolved();
+
         // 按画布中心算 anchoredPosition —— 直接写 .position 会被 UGUI 的锚点布局盖回去
         float w = canvas != null && canvas.pixelRect.width > 1f ? canvas.pixelRect.width : Screen.width;
         float h = canvas != null && canvas.pixelRect.height > 1f ? canvas.pixelRect.height : Screen.height;

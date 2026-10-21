@@ -598,6 +598,7 @@ public class WeaponRuntime : MonoBehaviour
     /// </summary>
     void ComputeShot(out Vector3 hitOrigin, out Vector3 dir, out float dist, out Vector3 visualOrigin)
     {
+        AimSolver.EnsureSolved();
         visualOrigin = transform.position;
 
         if (def.aimMode == WeaponAimMode.Mouse && Camera.main != null)
@@ -609,8 +610,11 @@ public class WeaponRuntime : MonoBehaviour
             return;
         }
 
+        // aimMode = Forward：方向也取准星水平方向。
+        //   不能再用 transform.forward —— GunAimAlign 对齐的是枪管的 local +Y，
+        //   transform.forward 与枪管垂直，两者不是一回事。
         hitOrigin = visualOrigin;
-        dir = transform.forward;
+        dir = AimSolver.HasSolution ? AimSolver.HorizontalDir : transform.forward;
         dist = MaxRayDistance;
     }
 

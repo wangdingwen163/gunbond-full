@@ -24,6 +24,7 @@ public class GunAimAlign : MonoBehaviour
 
     void LateUpdate()
     {
+        AimSolver.EnsureSolved();
         Transform r = aimRef != null ? aimRef : transform.root;
 
         // 【v0.2f】枪管直接指向 AimSolver 的水平方向，而不是角色根节点的 forward。

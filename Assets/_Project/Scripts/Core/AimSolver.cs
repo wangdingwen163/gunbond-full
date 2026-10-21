@@ -35,8 +35,19 @@ public static class AimSolver
         get { return ~LayerMask.GetMask("Player", "UI", "Ignore Raycast"); }
     }
 
+    static int solvedFrame = -1;
+    static bool loggedBoot;
+
+    /// <summary>消费者直接调用：同一帧只算一次。不依赖任何隐藏的 Runner。</summary>
+    public static bool EnsureSolved()
+    {
+        if (solvedFrame != Time.frameCount) Solve();
+        return HasSolution;
+    }
+
     public static void Solve()
     {
+        solvedFrame = Time.frameCount;
         Camera cam = Camera.main;
         if (cam == null) { HasSolution = false; return; }
 
@@ -64,27 +75,13 @@ public static class AimSolver
         }
 
         HasSolution = true;
-    }
-}
 
-/// <summary>把解算挂到每帧的固定相位上（不依赖脚本执行顺序的运气）。</summary>
-[DefaultExecutionOrder(200)]
-public class AimSolverRunner : MonoBehaviour
-{
-    static AimSolverRunner inst;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Boot()
-    {
-        if (inst != null) return;
-        var go = new GameObject("AimSolverRunner");
-        DontDestroyOnLoad(go);
-        inst = go.AddComponent<AimSolverRunner>();
-    }
-
-    void Update()
-    {
-        AimSolver.Solve();
+        if (!loggedBoot)
+        {
+            loggedBoot = true;
+            Debug.Log("[AIM] solver boot cam=" + cam.name + " screen=" + ScreenPoint.ToString("F0")
+                + " yaw=" + Yaw.ToString("F1") + " hit=" + HitPoint.ToString("F2"));
+        }
     }
 }
 
