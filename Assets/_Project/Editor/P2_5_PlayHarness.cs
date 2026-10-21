@@ -24,6 +24,8 @@ public static class P2_5_PlayHarness
     const string K_TOP="h_top", K_SHELL="h_shell";
     // 【v0.2e 诊断】GB_H_AIM=1 转身漂移 A/B 探针（默认 COM vs 居中 COM，各转 90° 量位移）
     const string K_AIM="h_aim";
+    const string K_AIM2="h_aim2";   // 【v0.2f】准星/相机射线/枪口射线/转身误差 四合一探针
+    const string K_WALL="h_wall";   // 【v0.2f】贴墙：枪口射线 vs 相机射线 的落点差（像素）
     const string K_FIRE="h_fire", K_TGF="h_tgf";
     const string K_PLAY="h_play";   // GB_H_PLAY=1 -> 强行进入 Playing（验 BGM 切战斗曲）
     const string K_SPL="h_spl", K_SPLS="h_spls", K_SPLID="h_splid", K_SPLHP0="h_splhp0", K_SPLMAX="h_splmx", K_SPLHP="h_splhp";   // GB_H_SPLIT=1 分裂命中验证
@@ -105,6 +107,9 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_FIRE, EnvI("GB_H_FIRE", 0));   // 【P2.5-69c】GB_H_FIRE=1 -> 真的走 WeaponRuntime.Shoot（验弹道/枪口/火花）
         SessionState.SetFloat(K_TGF, -999f);
         SessionState.SetInt(K_PLAY, EnvI("GB_H_PLAY", 0));
+        SessionState.SetInt(K_AIM2, EnvI("GB_H_AIM2", 0));
+        SessionState.SetInt(K_WALL, EnvI("GB_H_WALL", 0));
+        aim2Samples = 0; maxRetErr = maxCamErr = maxMuzzleErr = maxYawErr = maxGunErr = 0f;
         SessionState.SetInt("h_ohm", EnvI("GB_H_OVERHEAL", 0));   // 【P3-13】超血验证
         SessionState.SetInt("h_ohc", 0);
         SessionState.SetString("h_ohdump", "");
@@ -195,6 +200,12 @@ public static class P2_5_PlayHarness
         {
             if (botOn == 1 && pl != null) Bot(pl, shotIv, wpIv);
             if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
+            if (SessionState.GetInt(K_AIM2, 0) == 1 && pl != null && Time.time > 1.2f) MeasureAim2(pl);
+            if (SessionState.GetInt(K_WALL, 0) == 1 && pl != null && Time.time > 2.6f && SessionState.GetInt("h_wallc", 0) == 0)
+            {
+                SessionState.SetInt("h_wallc", 1);
+                WallTest(pl);
+            }
 
             // 【P3-14c】顶部 HUD 重叠检查（GB_H_TOP=1）：只查顶部 220px，用文字实际宽高而不是 Rect
             if (SessionState.GetInt(K_TOP, 0) == 0 && EnvI("GB_H_TOP", 0) == 1 && Time.time > 3.5f)
@@ -957,6 +968,181 @@ public static class P2_5_PlayHarness
         if (Time.time >= dur || frames >= maxFrames) Finish(false);
     }
 
+    // ==================== 【v0.2f】贴墙测试 ====================
+    /// <summary>把玩家挪到北墙前 3m，全屏找「相机射线打到 Wall」的点，
+    /// 再量同一目标点用枪口起算会偏多少像素。旧做法（枪口起算）的误差就是它。</summary>
+    static void WallTest(GameObject pl)
+    {
+        var rb = pl.GetComponent<Rigidbody>();
+        Vector3 spot = new Vector3(0f, 0.05f, 0f);
+        pl.transform.position = spot;
+        if (rb != null) { rb.position = spot; rb.velocity = Vector3.zero; }
+
+        Camera cam = Camera.main;
+        if (cam == null) { Progress("[WALLTEST] no camera"); return; }
+
+        // 在玩家正前方（沿相机水平前向）临时立一面 4m x 1.2m 的墙。
+        // 这样不依赖场景里墙的位置，也能保证它在相机视野内。
+        Vector3 fwd = cam.transform.forward; fwd.y = 0f;
+        if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.forward;
+        fwd.Normalize();
+        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        wall.name = "TMP_Wall";
+        wall.transform.position = spot + fwd * 3.5f + Vector3.up * 0.6f;
+        wall.transform.rotation = Quaternion.LookRotation(fwd);
+        wall.transform.localScale = new Vector3(4f, 1.2f, 0.3f);
+        // 新建的碰撞体必须同步一次才进物理场景，否则同帧 Raycast 看不见它
+        Physics.SyncTransforms();
+
+        var wr = pl.GetComponentInChildren<WeaponRuntime>(true);
+        Vector3 muzzle = wr != null ? wr.transform.position : spot;
+
+        // 直接取墙面上几个世界点：中心 / 左右各 1m / 上沿，投影到屏幕再反算射线。
+        //   不靠网格扫描，避免墙太小被漏掉。
+        Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
+        Vector3[] pts = new Vector3[]
+        {
+            wall.transform.position,
+            wall.transform.position + right * 1.0f,
+            wall.transform.position - right * 1.0f,
+            wall.transform.position + Vector3.up * 0.45f,
+        };
+
+        float best = 0f; int miss = 0; string info = "(没有射到 TMP_Wall 的点)";
+        for (int i = 0; i < pts.Length; i++)
+        {
+            Vector2 p = cam.WorldToScreenPoint(pts[i]);
+            Ray cr = cam.ScreenPointToRay(p);
+            RaycastHit ch;
+            if (!Physics.Raycast(cr, out ch, 60f, AimSolver.Mask, QueryTriggerInteraction.Ignore)) continue;
+            if (ch.collider == null || ch.collider.name != "TMP_Wall") continue;
+
+            Vector3 md = ch.point - muzzle;
+            if (md.sqrMagnitude < 1e-6f) continue;
+            RaycastHit mh;
+            bool got = Physics.Raycast(muzzle, md.normalized, out mh, 60f, AimSolver.Mask, QueryTriggerInteraction.Ignore);
+            if (!got || mh.collider == null || mh.collider.name != "TMP_Wall") { miss++; continue; }
+
+            float d = Vector2.Distance(cam.WorldToScreenPoint(ch.point), cam.WorldToScreenPoint(mh.point));
+            if (d > best)
+            {
+                best = d;
+                info = "sp=(" + p.x.ToString("F0") + "," + p.y.ToString("F0") + ")"
+                     + " 相机命中=(" + ch.point.x.ToString("F2") + "," + ch.point.y.ToString("F2") + "," + ch.point.z.ToString("F2") + ")"
+                     + " 枪口命中=(" + mh.point.x.ToString("F2") + "," + mh.point.y.ToString("F2") + "," + mh.point.z.ToString("F2") + ")";
+            }
+        }
+        Object.DestroyImmediate(wall);
+        Progress("[WALLTEST] 枪口射线 vs 相机射线 最大落点差=" + best.ToString("F1") + "px  脱靶=" + miss + "/" + pts.Length + "  " + info);
+    }
+
+    // ==================== 【v0.2f】AIM2 探针 ====================
+    static int aim2Samples;
+    static float maxRetErr, maxCamErr, maxMuzzleErr, maxYawErr, maxGunErr;
+
+    /// <summary>每 0.2s 采一次：
+    ///   1) 准星反算屏幕坐标 vs AimSolver.ScreenPoint -> 准星 UI 是否贴鼠标
+    ///   2) 相机射线命中点投影 vs 准星 -> 世界落点是否在准星下
+    ///   3) 枪口射线命中点投影 vs 准星 -> 旧做法的误差（用来证明 A 方案的必要性）
+    ///   4) 角色 yaw vs AimSolver.Yaw -> 转身是否当帧到位
+    ///   5) 枪管方向 vs 水平瞄准 -> 枪是否指对
+    /// </summary>
+    static void MeasureAim2(GameObject pl)
+    {
+        if (Time.time - SessionState.GetFloat("h_a2t", -999f) < 0.2f) return;
+        SessionState.SetFloat("h_a2t", Time.time);
+
+        Camera cam = Camera.main;
+        if (cam == null || !AimSolver.HasSolution) return;
+        // 封面还开着时准星故意不显示（IsActuallyPlaying=false），这段不能计入误差
+        if (!CrosshairUI.IsVisible) return;
+
+        Vector2 sp = AimSolver.ScreenPoint;
+        Vector2 ret = CrosshairUI.ReticlePos;
+        float retErr = Vector2.Distance(sp, ret);
+
+        Vector3 camHit = AimSolver.HitPoint;
+        Vector2 camScr = cam.WorldToScreenPoint(camHit);
+        float camErr = Vector2.Distance(camScr, ret);
+
+        var wr = pl.GetComponentInChildren<WeaponRuntime>(true);
+        Vector3 muzzle = wr != null ? wr.transform.position : pl.transform.position;
+        Vector3 mDir = camHit - muzzle;
+        Vector3 mHit = camHit;
+        if (mDir.sqrMagnitude > 1e-6f)
+        {
+            RaycastHit h;
+            if (Physics.Raycast(muzzle, mDir.normalized, out h, 200f, AimSolver.Mask, QueryTriggerInteraction.Ignore))
+                mHit = h.point;
+        }
+        float muzzleErr = Vector2.Distance(cam.WorldToScreenPoint(mHit), ret);
+
+        float yawErr = Mathf.Abs(Mathf.DeltaAngle(pl.transform.eulerAngles.y, AimSolver.Yaw));
+
+        float gunErr = -1f;
+        var ga = pl.GetComponentInChildren<GunAimAlign>(true);
+        if (ga != null)
+        {
+            Vector3 b = ga.transform.TransformDirection(ga.barrelLocal.normalized);
+            b.y = 0f;
+            if (b.sqrMagnitude > 1e-6f) gunErr = Vector3.Angle(b.normalized, AimSolver.HorizontalDir);
+        }
+
+        aim2Samples++;
+        maxRetErr = Mathf.Max(maxRetErr, retErr);
+        maxCamErr = Mathf.Max(maxCamErr, camErr);
+        maxMuzzleErr = Mathf.Max(maxMuzzleErr, muzzleErr);
+        maxYawErr = Mathf.Max(maxYawErr, yawErr);
+        if (gunErr >= 0f) maxGunErr = Mathf.Max(maxGunErr, gunErr);
+
+        if (aim2Samples <= 10 || aim2Samples % 10 == 0)
+            Progress(string.Format("[AIM2] n={0} sp=({1:F0},{2:F0}) 准星={3:F2}px 相机落点={4:F2}px 枪口射线={5:F2}px yaw={6:F2}° 枪={7:F1}°",
+                aim2Samples, sp.x, sp.y, retErr, camErr, muzzleErr, yawErr, gunErr));
+
+        // 【一次性墙边扫描】在整屏 9x5 网格里找「枪口射线 vs 相机射线」落点差最大的一点。
+        //   这是 A 方案的直接证据：贴墙时旧做法（枪口起算）会偏多少像素。
+        if (aim2Samples == 10)
+        {
+            float best = 0f; Vector2 bestSp = Vector2.zero;
+            for (int ix = 1; ix <= 9; ix++)
+            {
+                for (int iy = 1; iy <= 5; iy++)
+                {
+                    Vector2 p = new Vector2(Screen.width * ix / 10f, Screen.height * iy / 6f);
+                    Ray cr = cam.ScreenPointToRay(p);
+                    RaycastHit ch;
+                    if (!Physics.Raycast(cr, out ch, 200f, AimSolver.Mask, QueryTriggerInteraction.Ignore)) continue;
+                    Vector3 md = ch.point - muzzle;
+                    if (md.sqrMagnitude < 1e-6f) continue;
+                    RaycastHit mh;
+                    Vector3 wallHit = ch.point;
+                    if (Physics.Raycast(muzzle, md.normalized, out mh, 200f, AimSolver.Mask, QueryTriggerInteraction.Ignore))
+                        wallHit = mh.point;
+                    float d = Vector2.Distance(cam.WorldToScreenPoint(ch.point), cam.WorldToScreenPoint(wallHit));
+                    if (d > best) { best = d; bestSp = p; }
+                }
+            }
+            Progress("[AIM2WALL] 全屏扫描：枪口射线 vs 相机射线 最大落点差=" + best.ToString("F1") + "px @ (" + bestSp.x.ToString("F0") + "," + bestSp.y.ToString("F0") + ")");
+        }
+
+        if (aim2Samples == 5)
+        {
+            var ci = CrosshairUI.instance;
+            var cv = ci != null ? ci.GetComponentInChildren<Canvas>(true) : null;
+            var rt = ci != null ? ci.transform.Find("CrosshairCanvas/Reticle") as RectTransform : null;
+            Progress("[AIM2DBG] Screen=" + Screen.width + "x" + Screen.height
+                + " canvasPixel=" + (cv != null ? cv.pixelRect.ToString() : "null")
+                + " canvasScale=" + (cv != null ? cv.scaleFactor.ToString("F2") : "-")
+                + " anchored=" + (rt != null ? rt.anchoredPosition.ToString("F1") : "null")
+                + " rootPos=" + (rt != null ? rt.position.ToString("F1") : "null")
+                + " ret=" + ret.ToString("F1") + " sp=" + sp.ToString("F1")
+                + " visible=" + CrosshairUI.IsVisible
+                + " state=" + GameManager.State
+                + " cover=" + CoverUI.IsShowing + " gunsel=" + GunSelectUI.IsShowing
+                + " pause=" + PauseMenu.isOpen + " buff=" + BuffRuntime.uiOpen);
+        }
+    }
+
     // 【P2.5-69c】真的调 WeaponRuntime 的开火（私有 Shoot()），用来验证弹道/枪口/火花
     static void FireReal(GameObject pl, float iv)
     {
@@ -1047,6 +1233,13 @@ public static class P2_5_PlayHarness
         sb.AppendLine("[边界] 最大 |coord| = " + SessionState.GetFloat(K_MAXC, 0f).ToString("F2") + " m（墙在 40.0）");
         sb.AppendLine("[寻路] Agent 离网采样(出生3s后) = " + SessionState.GetInt(K_OFFNAV, 0) + "   卡死>2.5s 累计 = " + SessionState.GetInt(K_STUCK, 0));
         sb.AppendLine("[健全] NaN/Inf 位置采样 = " + SessionState.GetInt(K_NAH, 0) + "   Console Error/Exception = " + errCount);
+        if (SessionState.GetInt(K_AIM2, 0) == 1)
+            sb.AppendLine("[AIM2] 样本=" + aim2Samples
+                + "  准星-鼠标 max=" + maxRetErr.ToString("F2") + "px"
+                + "  相机落点-准星 max=" + maxCamErr.ToString("F2") + "px"
+                + "  枪口射线-准星 max=" + maxMuzzleErr.ToString("F2") + "px"
+                + "  转身 yaw max=" + maxYawErr.ToString("F2") + "°"
+                + "  枪管 max=" + maxGunErr.ToString("F1") + "°");
         if (SessionState.GetInt("h_aum", 0) == 1)
             sb.AppendLine(SessionState.GetString("h_auddump", "(无 audio dump)"));
 

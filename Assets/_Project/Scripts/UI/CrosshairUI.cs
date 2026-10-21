@@ -15,6 +15,7 @@ using UnityEngine.UI;
 /// 【不碰什么】不改任何数值、不改射击逻辑、不改光标状态。
 /// </summary>
 [DisallowMultipleComponent]
+[DefaultExecutionOrder(500)]
 public class CrosshairUI : MonoBehaviour
 {
     public static CrosshairUI instance;
@@ -140,7 +141,8 @@ public class CrosshairUI : MonoBehaviour
         // 按画布中心算 anchoredPosition —— 直接写 .position 会被 UGUI 的锚点布局盖回去
         float w = canvas != null && canvas.pixelRect.width > 1f ? canvas.pixelRect.width : Screen.width;
         float h = canvas != null && canvas.pixelRect.height > 1f ? canvas.pixelRect.height : Screen.height;
-        Vector2 mp = Input.mousePosition;
+        // 与 AimSolver 同一个屏幕点：探针覆盖时准星也一起走，才能量「准星 vs 世界」的差
+        Vector2 mp = AimSolver.HasSolution ? AimSolver.ScreenPoint : (Vector2)Input.mousePosition;
         root.anchoredPosition = mp - new Vector2(w * 0.5f, h * 0.5f);
 
         // 开火反馈：打出去的那一帧弹一下

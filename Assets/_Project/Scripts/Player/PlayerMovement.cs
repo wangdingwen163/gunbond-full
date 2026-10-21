@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 
+[DefaultExecutionOrder(300)]
 public class PlayerMovement : MonoBehaviour
 {
     public float speed = 4.8f;   // 【P3-11 · 小改】6.0 -> 4.8：比中档敌人(5.28)慢，风筝不再免费
@@ -58,42 +59,26 @@ public class PlayerMovement : MonoBehaviour
         Anima(h,v);
     }
 
-    // 【v0.2e P0-b】转向从 FixedUpdate 搬到 Update —— 改因：
-    //   原来 `turn()` 在 FixedUpdate（50Hz，固定 0.02s 一步）里 `rb.MoveRotation`，
-    //   所以瞄准方向**最多晚一个物理步（20ms）才生效**，而且渲染帧率越高、这个滞后看起来越明显。
-    //   实测反馈：5/5 试玩者说「转身时枪是飘的，转完就好了」——「转完就好」正是因为
-    //   鼠标停住后下一个物理步把角度补齐了。
-    //   现在改成每渲染帧算一次、直接写 transform.rotation：枪和角色当帧到位。
-    //   子弹仍在 Update 里用 CombatUtil.MouseAim()，两边同帧同源，不再分叉。
+    // 【v0.2f · 手感修复】转向只读 AimSolver 的 yaw，不再自己打射线。
+    //
+    //   旧做法（v0.2e）是「鼠标射线打到地面的点 - 玩家位置」算朝向。问题是：
+    //   相机在身后 0.2s 缓动追随，鼠标不动、相机在动 ⇒ 地面命中点一直在漂
+    //   ⇒ 角色转完还在慢慢转（试玩反馈「停鼠标还飘」的直接来源）。
+    //   现在 yaw = 相机射线方向的水平分量 —— 只跟屏幕点和相机旋转有关，
+    //   相机位置怎么缓动都不影响，鼠标停住 = 朝向立刻停住。
     private void Update()
     {
-        ComputeAim();
-        ApplyTurn();
-    }
+        if (!AimSolver.HasSolution) return;
+        // 菜单 / 暂停 / 结算屏里不转身（封面后面转起来没有意义，也会影响暂停时的观感）
+        if (GameManager.State != GameState.Playing) return;
 
-    void ComputeAim()
-    {
-        Vector3 self = transform.position;
-        // 与 WeaponRuntime.ComputeRay 同一个函数（aimMode=Mouse 时）—— 一套基准
-        Vector3 aim = CombatUtil.MouseAim(self + transform.forward * 6f);
-        aim.y = self.y;                       // 只按地面朝向，不被墙面高度差带偏
-        Vector3 d = aim - self;
-        if (d.sqrMagnitude < 0.0025f) { aimValid = false; return; }   // 鼠标压在角色身上时不抖
-        aimPoint = aim;
-        aimValid = true;
-    }
+        Quaternion q = Quaternion.Euler(0f, AimSolver.Yaw, 0f);
+        transform.rotation = q;
 
-    void ApplyTurn()
-    {
-        if (!aimValid) return;
-        Vector3 d = aimPoint - transform.position;
-        d.y = 0f;
-        if (d.sqrMagnitude < 1e-6f) return;
-        transform.rotation = Quaternion.LookRotation(d);
+        // 同步给物理体：Rigidbody 插值关着（场景实测 m_Interpolate=0），
+        // 但物理体自己的 rotation 也要跟上，否则下一次物理步可能把 transform 写回旧角度。
+        if (rb != null) rb.rotation = q;
     }
-
-    private Vector3 aimPoint;
-    private bool aimValid;
     void move(float h, float v)
     {
 

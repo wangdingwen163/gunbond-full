@@ -20,6 +20,7 @@ using UnityEngine;
 /// 这里统一「缺了就补一个」，不影响听感。
 /// </summary>
 [DisallowMultipleComponent]
+[DefaultExecutionOrder(400)]
 public class WeaponRuntime : MonoBehaviour
 {
     [Tooltip("该武器用哪条定义。运行时可被 GunManager 换掉。")]
@@ -211,10 +212,9 @@ public class WeaponRuntime : MonoBehaviour
         ShotsFired++;
         PlayMuzzle();
 
-        Vector3 origin = transform.position;
-        Vector3 dir;
+        Vector3 origin, dir, vis;
         float dist;
-        ComputeRay(origin, out dir, out dist);
+        ComputeShot(out origin, out dir, out dist, out vis);
 
         Vector3 end = origin + dir * dist;
         RaycastHit hit;
@@ -224,7 +224,7 @@ public class WeaponRuntime : MonoBehaviour
             int dmg = Mathf.Max(1, Mathf.RoundToInt(def.damage * weakDamageMul));
             CombatUtil.HurtEnemy(hit.collider, dmg, hit.point);   // 刻意绕过 CombatUtil.PlayerDamage
         }
-        GunMuzzle.FlashOn(this, origin, end);
+        GunMuzzle.FlashOn(this, vis, end);
     }
 
     // ============================================================
@@ -267,10 +267,9 @@ public class WeaponRuntime : MonoBehaviour
     /// <summary>单发：一条射线打一个目标。</summary>
     void FireSingle()
     {
-        Vector3 origin = transform.position;
-        Vector3 dir;
+        Vector3 origin, dir, vis;
         float dist;
-        ComputeRay(origin, out dir, out dist);
+        ComputeShot(out origin, out dir, out dist, out vis);
 
         Vector3 end = origin + dir * dist;
         RaycastHit hit;
@@ -282,16 +281,15 @@ public class WeaponRuntime : MonoBehaviour
             ApplyOnHit(enemy, killed, hit.point);
         }
 
-        GunMuzzle.FlashOn(this, origin, end);
+        GunMuzzle.FlashOn(this, vis, end);
     }
 
     /// <summary>穿透：一条射线命中路径上多个目标（pierceLimit 限制个数，<=0 为不限）。</summary>
     void FirePierce()
     {
-        Vector3 origin = transform.position;
-        Vector3 dir;
+        Vector3 origin, dir, vis;
         float dist;
-        ComputeRay(origin, out dir, out dist);
+        ComputeShot(out origin, out dir, out dist, out vis);
 
         Vector3 end = origin + dir * dist;
         int limit = def.pierceLimit <= 0 ? int.MaxValue : def.pierceLimit;
@@ -318,9 +316,9 @@ public class WeaponRuntime : MonoBehaviour
         }
 
         if (def.fireTrail)
-            FlameTrail.Spawn(origin, end, def.trailDuration, def.trailDps, limit == int.MaxValue ? 3 : limit);
+            FlameTrail.Spawn(vis, end, def.trailDuration, def.trailDps, limit == int.MaxValue ? 3 : limit);
 
-        GunMuzzle.FlashOn(this, origin, end);
+        GunMuzzle.FlashOn(this, vis, end);
     }
 
     /// <summary>
@@ -331,10 +329,9 @@ public class WeaponRuntime : MonoBehaviour
     /// </summary>
     void FireExplosion()
     {
-        Vector3 origin = transform.position;
-        Vector3 dir;
+        Vector3 origin, dir, vis;
         float dist;
-        ComputeRay(origin, out dir, out dist);
+        ComputeShot(out origin, out dir, out dist, out vis);
 
         Vector3 end = origin + dir * dist;
         RaycastHit hit;
@@ -374,10 +371,10 @@ public class WeaponRuntime : MonoBehaviour
             {
                 // 【P3-14c】纯榴弹打空：炮弹只飞 12m 就消失（原逻辑不引爆）。
                 //   不能拿 100m 的射线终点 —— 否则炮弹会飞过整个屏幕，拖尾看起来又像一条长激光。
-                Vector3 missEnd = origin + dir * Mathf.Min(dist, 12f);
-                LaunchShell(origin, missEnd);
+                Vector3 missEnd = vis + dir * Mathf.Min(dist, 12f);
+                LaunchShell(vis, missEnd);
                 if (def.damage > 0f)
-                    GunMuzzle.FlashOn(this, origin, end);
+                    GunMuzzle.FlashOn(this, vis, end);
                 return;
             }
             center = hit.point;
@@ -385,11 +382,11 @@ public class WeaponRuntime : MonoBehaviour
 
         // 【P3-14c】榴弹改成伪炮弹：飞到了才爆。snapshot 防止中途换枪把新枪的数值带进旧炮弹。
         WeaponDefinition snap = def;
-        LaunchShell(origin, center, delegate { ExplodeAt(center, snap); });
+        LaunchShell(vis, center, delegate { ExplodeAt(center, snap); });
 
         // 只有「带直伤段」的狙击榴弹保留激光；纯榴弹不再画那条线
         if (def.damage > 0f)
-            GunMuzzle.FlashOn(this, origin, end);
+            GunMuzzle.FlashOn(this, vis, end);
     }
 
     void LaunchShell(Vector3 from, Vector3 to, System.Action onArrive = null)
@@ -405,7 +402,7 @@ public class WeaponRuntime : MonoBehaviour
         CombatUtil.SpendAmmo((decimal)def.ammoCost);
 
         Vector3 origin = transform.position;
-        Vector3 dir = transform.forward;
+        Vector3 dir = AimSolver.HasSolution ? AimSolver.HorizontalDir : transform.forward;
 
         seen.Clear();
 
@@ -593,17 +590,26 @@ public class WeaponRuntime : MonoBehaviour
     // ============================================================
 
     /// <summary>算出本次射击的射线。aimMode = Mouse 时指向鼠标命中点。</summary>
-    void ComputeRay(Vector3 origin, out Vector3 dir, out float dist)
+    /// <summary>【v0.2f】命中射线与视觉起点分离。
+    ///
+    ///   * 命中射线：aimMode = Mouse 时直接用**相机射线**（准星指哪打哪）。
+    ///     旧做法从枪口起算，贴墙时 0.5m 的横向偏移会先撞到另一面墙，落点必偏。
+    ///   * 视觉起点：始终是枪口（弹道线从枪口画到命中点，贴墙时由 GunMuzzle 裁掉墙内段）。
+    /// </summary>
+    void ComputeShot(out Vector3 hitOrigin, out Vector3 dir, out float dist, out Vector3 visualOrigin)
     {
-        if (def.aimMode == WeaponAimMode.Mouse)
+        visualOrigin = transform.position;
+
+        if (def.aimMode == WeaponAimMode.Mouse && Camera.main != null)
         {
-            Vector3 aim = CombatUtil.MouseAim(origin + transform.forward * MouseAimFallback);
-            Vector3 delta = aim - origin;
-            dist = Mathf.Max(0.2f, delta.magnitude);
-            dir = delta / dist;
+            Ray r = AimSolver.HasSolution ? AimSolver.CameraRay : Camera.main.ScreenPointToRay(Input.mousePosition);
+            hitOrigin = r.origin;
+            dir = r.direction;
+            dist = MaxRayDistance;
             return;
         }
 
+        hitOrigin = visualOrigin;
         dir = transform.forward;
         dist = MaxRayDistance;
     }

@@ -60,6 +60,18 @@ public class GunMuzzle : MonoBehaviour
 
     public static void FlashOn(Component host, Vector3 from, Vector3 to, float duration = 0.07f)
     {
+        // 【v0.2f】弹道线从枪口出发：先裁掉「枪口 -> 命中点」之间的墙。
+        //   命中判定已经改成相机射线，落点是准星指的；但视觉线从枪口画过去，
+        //   贴墙时可能穿墙，所以这里先求一次遮挡，把线截在墙面外 2cm。
+        Vector3 delta = to - from;
+        float len = delta.magnitude;
+        if (len > 0.05f)
+        {
+            RaycastHit block;
+            if (Physics.Raycast(from, delta / len, out block, len - 0.05f, AimSolver.Mask, QueryTriggerInteraction.Ignore))
+                to = block.point + (from - block.point).normalized * 0.02f;
+        }
+
         Ensure(host);
         SpawnTracer(host, from, to, duration);
     }
@@ -82,6 +94,9 @@ public class GunMuzzle : MonoBehaviour
 
     static void SpawnTracer(Component host, Vector3 from, Vector3 to, float duration)
     {
+        // 火花永远打在真实命中点：线可能因 16m 截断而提前结束，落点不能跟着提前。
+        Vector3 realTo = to;
+
         var go = new GameObject("ShotTracer");
         var lr = go.AddComponent<LineRenderer>();
         lr.useWorldSpace = true;
@@ -119,7 +134,7 @@ public class GunMuzzle : MonoBehaviour
         life.line = lr;
         life.baseWidth = w;
 
-        HitSpark(to);
+        HitSpark(realTo);
     }
 
     /// <summary>命中火花：复用同一个粒子系统，避免每次开火都建对象。</summary>

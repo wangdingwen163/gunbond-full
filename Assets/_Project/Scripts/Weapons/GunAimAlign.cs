@@ -13,6 +13,7 @@ using UnityEngine;
 /// 【不碰什么】不改游戏逻辑数值；不动组件；不写盘。
 /// </summary>
 [DisallowMultipleComponent]
+[DefaultExecutionOrder(600)]
 public class GunAimAlign : MonoBehaviour
 {
     [Tooltip("枪管轴（本体局部轴）。KayKit 的 SpaceRanger_Rifle 是 +Y")]
@@ -24,9 +25,12 @@ public class GunAimAlign : MonoBehaviour
     void LateUpdate()
     {
         Transform r = aimRef != null ? aimRef : transform.root;
-        if (r == null) return;
 
-        Vector3 fwd = r.forward;
+        // 【v0.2f】枪管直接指向 AimSolver 的水平方向，而不是角色根节点的 forward。
+        //   这样即使身体因为物理/动画晚一帧，枪也不晚 —— 枪口永远指向准星。
+        Vector3 fwd = AimSolver.HasSolution
+            ? AimSolver.HorizontalDir
+            : (r != null ? r.forward : transform.forward);
         fwd.y = 0f;                    // 只按水平朝向对齐，避免枪跟着抬头/低头
         if (fwd.sqrMagnitude < 1e-6f) return;
         fwd.Normalize();
