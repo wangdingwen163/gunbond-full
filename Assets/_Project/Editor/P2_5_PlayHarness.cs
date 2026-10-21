@@ -110,6 +110,7 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_AIM2, EnvI("GB_H_AIM2", 0));
         SessionState.SetInt(K_WALL, EnvI("GB_H_WALL", 0));
         aim2Samples = 0; maxRetErr = maxCamErr = maxMuzzleErr = maxYawErr = maxGunErr = 0f;
+        aim2MinYaw = 9999f; aim2MaxYaw = -9999f;
         SessionState.SetInt("h_ohm", EnvI("GB_H_OVERHEAL", 0));   // 【P3-13】超血验证
         SessionState.SetInt("h_ohc", 0);
         SessionState.SetString("h_ohdump", "");
@@ -1039,6 +1040,7 @@ public static class P2_5_PlayHarness
     // ==================== 【v0.2f】AIM2 探针 ====================
     static int aim2Samples;
     static float maxRetErr, maxCamErr, maxMuzzleErr, maxYawErr, maxGunErr;
+    static float aim2MinYaw = 9999f, aim2MaxYaw = -9999f;
 
     /// <summary>每 0.2s 采一次：
     ///   1) 准星反算屏幕坐标 vs AimSolver.ScreenPoint -> 准星 UI 是否贴鼠标
@@ -1078,6 +1080,8 @@ public static class P2_5_PlayHarness
         float muzzleErr = Vector2.Distance(cam.WorldToScreenPoint(mHit), ret);
 
         float yawErr = Mathf.Abs(Mathf.DeltaAngle(pl.transform.eulerAngles.y, AimSolver.Yaw));
+        aim2MinYaw = Mathf.Min(aim2MinYaw, AimSolver.Yaw);
+        aim2MaxYaw = Mathf.Max(aim2MaxYaw, AimSolver.Yaw);
 
         float gunErr = -1f;
         var ga = pl.GetComponentInChildren<GunAimAlign>(true);
@@ -1239,6 +1243,7 @@ public static class P2_5_PlayHarness
                 + "  相机落点-准星 max=" + maxCamErr.ToString("F2") + "px"
                 + "  枪口射线-准星 max=" + maxMuzzleErr.ToString("F2") + "px"
                 + "  转身 yaw max=" + maxYawErr.ToString("F2") + "°"
+                + "  yaw范围=" + (aim2MaxYaw - aim2MinYaw).ToString("F1") + "°"
                 + "  枪管 max=" + maxGunErr.ToString("F1") + "°");
         if (SessionState.GetInt("h_aum", 0) == 1)
             sb.AppendLine(SessionState.GetString("h_auddump", "(无 audio dump)"));
