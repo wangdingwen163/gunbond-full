@@ -74,8 +74,9 @@ public class WeaponRuntime : MonoBehaviour
     public void Configure(WeaponDefinition d)
     {
         def = d;
-        time = 0f;
+        time = 999f;      // 【R14】首发立即就绪：以前 time=0 → 换 SR 要先干等 1.0s（SG 0.6s），点第一下没反应
         nextShotSound = 0f;
+        fireBufferedUntil = 0f;
     }
 
     void Awake()
@@ -130,6 +131,10 @@ public class WeaponRuntime : MonoBehaviour
     public float weakDamageMul = 0.15f;    // 伤害 = def.damage * 此系数（**刻意不吃增益乘区**）
     public float weakIntervalMul = 1.6f;   // 射速更慢（间隔 × 此系数）
 
+    // 【R14】输入缓冲窗口（秒）：点射枪按下即记，冷好补发
+    public const float FireBuffer = 0.25f;
+    float fireBufferedUntil;
+
     void Update()
     {
         if (def == null)
@@ -172,6 +177,15 @@ public class WeaponRuntime : MonoBehaviour
         bool starving = MaterialWallet.mat <= 0m;   // 【P3-7 B】0 料 => 走保底弱射击
         bool hold = wantFire && !starving;
 
+        // 【R14 2026-10-23】输入缓冲：鼎文反馈「霰弹/狙击要点两次才出子弹」。
+        //   这两个恰好是间隔最长的点射枪（SR 1.0s / SG 0.6s），玩家习惯「点一下」。
+        //   点按落在冷却里 → GetButton 只真 1~2 帧 → 这一下被完全吞掉，必须再点一次。
+        //   做法：记住「刚才想开火」0.25s，冷好立刻补发（按住本来就连发，不必缓冲）。
+        //   只在「按下那一帧」记缓冲：按住靠 hold 本身就连发了，不需要再刷缓冲，
+        //   否则松手后还会多打一发（0.2s 的枪尤其明显）。
+        if (Input.GetButtonDown("Fire1")) fireBufferedUntil = Time.time + FireBuffer;
+        bool wantShot = hold || Time.time <= fireBufferedUntil;
+
         if (def.fireMode == WeaponFireMode.Jet)
         {
             SetJet(hold);
@@ -190,15 +204,18 @@ public class WeaponRuntime : MonoBehaviour
             }
 
             // 【P3-7 B】喷射枪在 0 料时也要有保底动作，否则锁死依旧
-            if (wantFire && starving && weakShotEnabled
+            if (wantShot && starving && weakShotEnabled
                 && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)) * Mathf.Max(1f, weakIntervalMul))
                 ShootWeak();
             return;
         }
 
-        if (hold && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)))
+        if (wantShot && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)))
+        {
+            fireBufferedUntil = 0f;   // 缓冲只兑现一次，不叠成连发
             Shoot();
-        else if (wantFire && starving && weakShotEnabled
+        }
+        else if (wantShot && starving && weakShotEnabled
                  && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)) * Mathf.Max(1f, weakIntervalMul))
             ShootWeak();
     }

@@ -38,8 +38,8 @@ public class CrosshairUI : MonoBehaviour
     // 【R4 2026-10-22】降级：测认员说「不需要准星，只有狙击才用」。
     //   保留（命中真值就在这），但把它压成「背景信息」：更细、更短、更淡。
     // 【R11 2026-10-23】鼎文：「准星还是太大」→ 再降一档（十字外径 19px / 线宽 1px / 点 1.8px）
-    const float TickLen = 5f, TickThick = 1f, Gap = 4.5f, Dot = 1.8f, Outline = 0.7f;
-    const float RingPx = 34f;   // 地面落点圈直径
+    const float TickLen = 3.5f, TickThick = 0.8f, Gap = 3.5f, Dot = 1.4f, Outline = 0.6f;
+    const float RingPx = 20f;   // 地面落点圈直径
 
     RectTransform root;
     RectTransform ring;
@@ -111,7 +111,7 @@ public class CrosshairUI : MonoBehaviour
         var rimg = rgo2.GetComponent<Image>();
         rimg.sprite = MakeRingSprite(64, 5f);
         rimg.raycastTarget = false;
-        rimg.color = new Color(1f, 1f, 1f, 0.30f);
+        rimg.color = new Color(1f, 1f, 1f, 0.25f);
         rgo2.SetActive(false);
     }
 

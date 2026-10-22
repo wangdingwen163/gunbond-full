@@ -339,6 +339,108 @@ public static class P2_5_PlayHarness
         }
     }
 
+    // ===== 【R14 2026-10-23】首发就绪延迟（「点半天空枪」的量化证据）
+    //   旧：Configure 里 time = 0 → 换枪后必须干等满一个间隔才允许开第一枪（SR 1.0s / SG 0.6s）。
+    //   新：time = 999 → 第一枪立即就绪；且加 0.25s 输入缓冲，点按落在冷却里也会补发。
+    static float trigT0 = 0f;
+    static float trigIv = 0f;
+
+    static System.Reflection.FieldInfo FTime()
+    {
+        return typeof(WeaponRuntime).GetField("time", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    }
+
+    static WeaponRuntime TrigRuntime()
+    {
+        var pl = GameObject.FindGameObjectWithTag("Player");
+        if (pl != null)
+        {
+            var w = pl.GetComponentInChildren<WeaponRuntime>(true);
+            if (w != null) return w;
+        }
+        var any = Object.FindObjectOfType<WeaponRuntime>(true);
+        if (any != null) return any;
+        var gm = GunManager.instance != null ? GunManager.instance : Object.FindObjectOfType<GunManager>();
+        if (gm != null)
+        {
+            var f = typeof(GunManager).GetField("runtime", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            if (f != null) return f.GetValue(gm) as WeaponRuntime;
+        }
+        return null;
+    }
+
+    static void TrigTick()
+    {
+        try { TrigInner(); }
+        catch (System.Exception e) { Progress("[TRIG] 异常 " + e.GetType().Name + " " + e.Message); Finish(false); }
+    }
+
+    static void TrigInner()
+    {
+        if (Time.time < 2.5f) return;
+
+        var cov = GameObject.Find("GunbondCover");
+        if (cov != null) cov.SetActive(false);
+        CoverUI.isOpen = false;
+        var um = UpgradeManager.instance;
+        if (um != null) { try { um.selectedGun = 0; } catch { } }
+
+        var rt = TrigRuntime();
+        var fi = FTime();
+        if (rt == null || rt.def == null || fi == null)
+        {
+            // 枪还没装上：先逼一次装备，再等几帧（同帧 def 一定还是 null）
+            if (SessionState.GetInt("h_trig_eq", 0) == 0)
+            {
+                SessionState.SetInt("h_trig_eq", 1);
+                var gm0 = GunManager.instance != null ? GunManager.instance : Object.FindObjectOfType<GunManager>();
+                if (gm0 != null) { try { gm0.EquipId("SR"); } catch (System.Exception e) { Progress("[TRIG] EquipId 失败 " + e.Message); } }
+                SessionState.SetFloat("h_trig_w", Time.time);
+                return;
+            }
+            if (Time.time - SessionState.GetFloat("h_trig_w", Time.time) < 3f) return;
+            Progress("[TRIG] 3s 内没装上枪 rt=" + (rt == null) + " def=" + (rt == null || rt.def == null));
+            Finish(false);
+            return;
+        }
+
+        trigIv = CombatUtil.FireInterval(rt.def.fireInterval, CombatUtil.IsFusion(rt.def));
+        if (SessionState.GetInt("h_trig", 0) == 0)
+        {
+            SessionState.SetInt("h_trig", 1);
+            Progress("[TRIG] 枪=" + rt.def.id + " 间隔=" + trigIv.ToString("0.00") + "s（下面用同一把枪做 A/B）");
+
+            fi.SetValue(rt, 0f);              // 复刻「旧 Configure」
+            trigT0 = Time.time;
+            return;
+        }
+
+        if (SessionState.GetInt("h_trig", 0) == 1)
+        {
+            if ((float)fi.GetValue(rt) >= trigIv)
+            {
+                Progress("[TRIG] 旧行为(time=0) 首发等待 = " + (Time.time - trigT0).ToString("0.000") + "s  ← 空枪感来源");
+                fi.SetValue(rt, 999f);        // 复刻「新 Configure」
+                trigT0 = Time.time;
+                SessionState.SetInt("h_trig", 2);
+            }
+            else if (Time.time - trigT0 > 3f)
+            {
+                Progress("[TRIG] 旧行为 3s 未就绪（异常）");
+                SessionState.SetInt("h_trig", 2);
+                trigT0 = Time.time;
+            }
+            return;
+        }
+
+        if (SessionState.GetInt("h_trig", 0) == 2)
+        {
+            Progress("[TRIG] 新行为(time=999) 首发等待 = " + (Time.time - trigT0).ToString("0.000") + "s  -> "
+                     + ((Time.time - trigT0) < 0.05f ? "PASS" : "FAIL"));
+            Finish(false);
+        }
+    }
+
     static void Tick()
     {
         if (SessionState.GetInt(K_ARM, 0) != 1) return;
@@ -365,6 +467,7 @@ public static class P2_5_PlayHarness
             }
             if (botOn == 1 && pl != null && SessionState.GetInt(K_AB, 0) == 0) Bot(pl, shotIv, wpIv);
             if (EnvI("GB_H_R11", 0) == 1) R11Tick();   // 【R11】白圈透屏 + 时停抖动 验收
+            if (EnvI("GB_H_TRIG", 0) == 1) TrigTick();   // 【R14】首发就绪延迟
             if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
             if (SessionState.GetInt(K_AIM2, 0) == 1 && pl != null && Time.time > 1.2f) MeasureAim2(pl);
             if (SessionState.GetInt(K_WALL, 0) == 1 && pl != null && Time.time > 2.6f && SessionState.GetInt("h_wallc", 0) == 0)

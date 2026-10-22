@@ -338,20 +338,25 @@ public class CoverUI : MonoBehaviour
         // 【R13 2026-10-23】鼎文：操作说明里各项要用颜色分开，不然一坨字看不清。
         //   淡蓝 = 移动 / 淡绿 = 瞄准 / 淡橙 = 射击 / 金 = 合成 / 灰 = 暂停退出。
         //   （调色板与 HUD 的金色合成提示保持同一族，认一次就够）
-        CreateHelpBlock(card.transform, new Vector2(-330f, 70f), "操作",
+        // 【R15 2026-10-23】鼎文：合成那行要排成一行（缩字号 / 加宽），
+        //   并且「材料」「成长」照「操作」的模板走 —— 每项一行、每行各自配色、同字号行距。
+        CreateHelpBlock(card.transform, new Vector2(-366f, 70f), "操作",
             "<color=#86C9FF>WASD 移动</color>\n"
             + "<color=#8FE39A>鼠标瞄准（准星指哪打哪）</color>\n"
             + "<color=#FFC178>左键射击</color>\n"
             + "<color=#FFD166>按E 合成第二把枪（材料≥50）</color>\n"
             + "<color=#A8A49C>P 暂停 / Esc 退出</color>");
         CreateHelpBlock(card.transform, new Vector2(0f, 70f), "材料",
-            "开局 <color=#FFD166>60</color> 材料，开枪会消耗\n击杀掉落材料\n每关结束三选一：\n"
+            "<color=#FFD166>开局 60 材料，开枪会消耗</color>\n"
+            + "<color=#8FE39A>击杀掉落材料</color>\n"
+            + "<color=#86C9FF>每关结束三选一</color>\n"
             + "<color=#FF8A7A>强化</color> / <color=#8FE39A>补给</color> / <color=#86C9FF>修补</color>\n"
-            + "<color=#FF8A7A>强化</color>会同时强化敌人");
-        CreateHelpBlock(card.transform, new Vector2(330f, 70f), "成长",
-            "材料到 <color=#FFD166>50</color> = 合成一次\n（每把枪能配 3 种结果）\n"
-            + "红心：残血回 <color=#8FE39A>5</color>，满血回 <color=#8FE39A>10</color>\n"
-            + "（满血可超血，会缓慢衰减）");
+            + "<color=#FF8A7A>强化会同时强化敌人</color>");
+        CreateHelpBlock(card.transform, new Vector2(366f, 70f), "成长",
+            "<color=#FFD166>材料到 50 = 合成一次</color>\n"
+            + "<color=#A8A49C>（每把枪能配 3 种结果）</color>\n"
+            + "<color=#8FE39A>红心：残血回 5，满血回 10</color>\n"
+            + "<color=#A8A49C>满血可超血，会缓慢衰减</color>");
 
         CreateMenuButton(card.transform, "开始游戏", new Vector2(-200f, 48f),
             new Color(0.72f, 0.28f, 0.08f, 0.95f), StartGameSkipTutorial);
@@ -363,7 +368,7 @@ public class CoverUI : MonoBehaviour
 
     void CreateHelpBlock(Transform parent, Vector2 pos, string title, string body)
     {
-        var box = CreateUI(title, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(300f, 360f));
+        var box = CreateUI(title, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(340f, 372f));
         var img = box.AddComponent<Image>();
         img.sprite = whiteSprite;
         img.color = new Color(0.1f, 0.1f, 0.12f, 1f);
@@ -373,9 +378,11 @@ public class CoverUI : MonoBehaviour
             new Color(0.95f, 0.72f, 0.35f), TextAnchor.MiddleCenter);
         SetRect(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(260f, 36f));
 
-        var d = CreateLabel(box.transform, "B", body, 20, FontStyle.Normal,
+        // 【R15】字号 20 -> 17、正文宽 260 -> 318：让「按E 合成第二把枪（材料≥50）」占一行
+        //   （实测 20px 时该行约 282px > 260 可用宽，必然折行）
+        var d = CreateLabel(box.transform, "B", body, 17, FontStyle.Normal,
             new Color(0.88f, 0.86f, 0.8f), TextAnchor.UpperCenter);
-        SetRect(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -24f), new Vector2(260f, 250f));
+        SetRect(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -26f), new Vector2(318f, 262f));
         d.horizontalOverflow = HorizontalWrapMode.Wrap;
         d.verticalOverflow = VerticalWrapMode.Overflow;
         d.lineSpacing = 1.15f;
