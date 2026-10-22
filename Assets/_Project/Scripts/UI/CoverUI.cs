@@ -28,6 +28,7 @@ public class CoverUI : MonoBehaviour
     Canvas parentCanvas;   // 【P2-C2e】诊断用：封面到底挂到了哪个画布上
     GameObject settingsPanel;
     GameObject tutorialPanel;
+    GameObject[] hiddenForTutorial;
     GameObject oldStartPanel;
     Text volumeValueText;
     Font uiFont;
@@ -313,13 +314,14 @@ public class CoverUI : MonoBehaviour
         tutorialPanel = CreateUI("TutorialPanel", parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         var dim = tutorialPanel.AddComponent<Image>();
         dim.sprite = whiteSprite;
-        dim.color = new Color(0.05f, 0.05f, 0.06f, 0.92f);
+        // 【R18】0.92 -> 0.985：底下主菜单的按钮/描边会透出来，和说明面板的边框撞在一起看着很乱
+        dim.color = new Color(0.05f, 0.05f, 0.06f, 0.985f);
         dim.raycastTarget = true;
 
         // 【R17 2026-10-23】700 -> 560：原来底部空了 268px，三个块悬在上半部分、
         //   下沿还压住按钮（实测块 y[-116,256] vs 按钮 y[14,82]），看着很散。
         var card = CreateUI("TutorialCard", tutorialPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(1080f, 560f));
+            Vector2.zero, new Vector2(1080f, 500f));
         var cardImg = card.AddComponent<Image>();
         cardImg.sprite = whiteSprite;
         cardImg.color = new Color(0.13f, 0.13f, 0.15f, 0.98f);
@@ -328,7 +330,7 @@ public class CoverUI : MonoBehaviour
         outline.effectDistance = new Vector2(2f, -2f);
 
         var head = CreateLabel(card.transform, "TTitle", "操作说明", 40, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-        SetRect(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -42f), new Vector2(900f, 48f));
+        SetRect(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(900f, 48f));
 
         var bar = CreateUI("Bar", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -72f), new Vector2(220f, 4f));
@@ -342,27 +344,27 @@ public class CoverUI : MonoBehaviour
         //   （调色板与 HUD 的金色合成提示保持同一族，认一次就够）
         // 【R15 2026-10-23】鼎文：合成那行要排成一行（缩字号 / 加宽），
         //   并且「材料」「成长」照「操作」的模板走 —— 每项一行、每行各自配色、同字号行距。
-        CreateHelpBlock(card.transform, new Vector2(-330f, 20f), "操作",
+        CreateHelpBlock(card.transform, new Vector2(-330f, 24f), "操作",
             "<color=#86C9FF>WASD 移动</color>\n"
             + "<color=#8FE39A>鼠标瞄准（准星指哪打哪）</color>\n"
             + "<color=#FFC178>左键射击</color>\n"
             + "<color=#FFD166>按E 合成第二把枪（材料≥50）</color>\n"
             + "<color=#A8A49C>P 暂停 / Esc 退出</color>");
-        CreateHelpBlock(card.transform, new Vector2(0f, 20f), "材料",
+        CreateHelpBlock(card.transform, new Vector2(0f, 24f), "材料",
             "<color=#FFD166>开局 60 材料，开枪会消耗</color>\n"
             + "<color=#8FE39A>击杀掉落材料</color>\n"
             + "<color=#86C9FF>每关结束三选一</color>\n"
             + "<color=#FF8A7A>强化</color> / <color=#8FE39A>补给</color> / <color=#86C9FF>修补</color>\n"
             + "<color=#FF8A7A>强化会同时强化敌人</color>");
-        CreateHelpBlock(card.transform, new Vector2(330f, 20f), "成长",
+        CreateHelpBlock(card.transform, new Vector2(330f, 24f), "成长",
             "<color=#FFD166>材料到 50 = 合成一次</color>\n"
             + "<color=#A8A49C>（每把枪能配 3 种结果）</color>\n"
             + "<color=#8FE39A>红心：残血回 5，满血回 10</color>\n"
             + "<color=#A8A49C>满血可超血，会缓慢衰减</color>");
 
-        CreateMenuButton(card.transform, "开始游戏", new Vector2(-200f, -200f),
+        CreateMenuButton(card.transform, "开始游戏", new Vector2(-330f, 60f),
             new Color(0.72f, 0.28f, 0.08f, 0.95f), StartGameSkipTutorial);
-        CreateMenuButton(card.transform, "返回封面", new Vector2(200f, -200f),
+        CreateMenuButton(card.transform, "返回封面", new Vector2(330f, 60f),
             new Color(0.28f, 0.28f, 0.3f, 0.95f), CloseTutorial);
 
         tutorialPanel.SetActive(false);
@@ -376,16 +378,18 @@ public class CoverUI : MonoBehaviour
         img.color = new Color(0.1f, 0.1f, 0.12f, 1f);
         img.raycastTarget = false;
 
+        // 【R18 2026-10-23】上一版标题与正文叠在一起了 —— 根因是 SetRect 强制 pivot=(0.5,0.5)，
+        //   而这里锚点是「顶部」→ anchoredPosition.y 指的是**中心**：
+        //   正文 y=-58、高 150 → 上边缘跑到 +17px，盖住标题并溢出块外。
+        //   改用 SetRectTop：y 就是上边缘，元素往下长，物理上不可能再叠。
         var t = CreateLabel(box.transform, "H", title, 26, FontStyle.Bold,
             new Color(0.95f, 0.72f, 0.35f), TextAnchor.MiddleCenter);
-        SetRect(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -32f), new Vector2(260f, 34f));
+        SetRectTop(t.rectTransform, 0f, -18f, 260f, 36f);
 
-        // 【R15】字号 20 -> 17、正文宽 260 -> 318：让「按E 合成第二把枪（材料≥50）」占一行
-        //   （实测 20px 时该行约 282px > 260 可用宽，必然折行）
+        // 正文：标题下沿往下 62px 起，宽 276（300 - 12×2），17px 最长行 236px 仍是一行
         var d = CreateLabel(box.transform, "B", body, 17, FontStyle.Normal,
             new Color(0.88f, 0.86f, 0.8f), TextAnchor.UpperCenter);
-        // 【R17】从标题下沿开始往下排；宽 276 = 300 - 12×2，17px 最长行 236px 仍在一行内
-        SetRect(d.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -58f), new Vector2(276f, 150f));
+        SetRectTop(d.rectTransform, 0f, -62f, 276f, 158f);
         d.horizontalOverflow = HorizontalWrapMode.Wrap;
         d.verticalOverflow = VerticalWrapMode.Overflow;
         d.lineSpacing = 1.15f;
@@ -481,13 +485,47 @@ public class CoverUI : MonoBehaviour
         HideOldStart();
         Time.timeScale = 0f;
         if (tutorialPanel != null)
+        {
+            // 【R18】之前"设置/退出游戏"透在说明面板底下，光靠遮罩和 z 序压不干净 ——
+            //   直接把封面主菜单这一批兄弟节点收起来，关面板时再还原。
+            var hidden = new System.Collections.Generic.List<GameObject>();
+            // ① panel 的兄弟（封面上还有一层同名容器，主菜单按钮挂在那一层）
+            var pn = panel.transform.parent;
+            if (pn != null)
+            {
+                for (int i = 0; i < pn.childCount; i++)
+                {
+                    var c = pn.GetChild(i).gameObject;
+                    if (c == panel || !c.activeSelf) continue;
+                    c.SetActive(false);
+                    hidden.Add(c);
+                }
+            }
+            // ② panel 自己的孩子，除说明面板外全收
+            for (int i = 0; i < panel.transform.childCount; i++)
+            {
+                var c = panel.transform.GetChild(i).gameObject;
+                if (c == tutorialPanel || !c.activeSelf) continue;
+                c.SetActive(false);
+                hidden.Add(c);
+            }
+            hiddenForTutorial = hidden.ToArray();
+
+            tutorialPanel.transform.SetAsLastSibling();
             tutorialPanel.SetActive(true);
+        }
     }
 
     void CloseTutorial()
     {
         if (tutorialPanel != null)
             tutorialPanel.SetActive(false);
+        if (hiddenForTutorial != null)
+        {
+            for (int i = 0; i < hiddenForTutorial.Length; i++)
+                if (hiddenForTutorial[i] != null) hiddenForTutorial[i].SetActive(true);
+            hiddenForTutorial = null;
+        }
         Time.timeScale = 0f;
     }
 
@@ -582,6 +620,15 @@ public class CoverUI : MonoBehaviour
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.offsetMin = new Vector2(left, bottom);
         rt.offsetMax = new Vector2(-right, -top);
+    }
+
+    /// <summary>顶部对齐：y = 上边缘，元素从该点往下长（居中 pivot 会让文字往上溢出，别再用错）。</summary>
+    void SetRectTop(RectTransform rt, float x, float yTop, float w, float h)
+    {
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0.5f, 1f);
+        rt.anchoredPosition = new Vector2(x, yTop);
+        rt.sizeDelta = new Vector2(w, h);
     }
 
     void SetRect(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchored, Vector2 size)

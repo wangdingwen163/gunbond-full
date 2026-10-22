@@ -170,6 +170,7 @@ public class CrosshairUI : MonoBehaviour
 
     void Update()
     {
+        UiSnapshot.Tick();   // 【R18】GUNBOND_UICAP=1 时的 UI 自检截图（正常游戏里是空操作）
         if (root == null) return;
 
         bool show = IsActuallyPlaying();
