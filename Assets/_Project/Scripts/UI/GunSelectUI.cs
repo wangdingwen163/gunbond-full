@@ -228,7 +228,7 @@ public class GunSelectUI : MonoBehaviour
                     continue;
                 int idx = i;
                 CreateGunCard(firstPanel.transform, new Vector2(left + step * idx, 20f),
-                    d.displayName, d.description, d.cardColor, cardW, () => PickFirst(idx));
+                    d.displayName, d.description, d.cardColor, cardW, () => PickFirst(idx), d.id);
             }
             Debug.Log("[GunSelectUI] 开局卡片 " + n + " 张（数据表已就绪）· 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0"));
         }
@@ -435,7 +435,7 @@ public class GunSelectUI : MonoBehaviour
             cardW = Mathf.Max(150f, step - GAP);
     }
 
-    void CreateGunCard(Transform parent, Vector2 pos, string title, string desc, Color color, float cardW, UnityEngine.Events.UnityAction onClick)
+    void CreateGunCard(Transform parent, Vector2 pos, string title, string desc, Color color, float cardW, UnityEngine.Events.UnityAction onClick, string iconId = null)
     {
         var card = CreateUI(title, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(cardW, 340f));
         var img = card.AddComponent<Image>();
@@ -465,11 +465,26 @@ public class GunSelectUI : MonoBehaviour
         // 窄卡时字号同步降一档，避免文字挤出卡面
         int titleSize = cardW >= 250f ? 28 : 24;
         int descSize = cardW >= 250f ? 20 : 18;
+        // 【R5】枪械外形图（3/4 俯视渲染，512×256 → 卡内比例拉伸）
+        if (!string.IsNullOrEmpty(iconId))
+        {
+            var sp = Resources.Load<Sprite>("GUNBOND/GunIcons/" + iconId);
+            if (sp != null)
+            {
+                var iconGO = CreateUI("Icon", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                    new Vector2(0f, -106f), new Vector2(Mathf.Max(90f, cardW - 40f), 60f));
+                var iconImg = iconGO.AddComponent<Image>();
+                iconImg.sprite = sp;
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+            }
+        }
+
         var t = CreateLabel(card.transform, "T", title, titleSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-        SetRect(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(cardW, 50f));
+        SetRect(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(cardW, 40f));
 
         var d = CreateLabel(card.transform, "D", desc, descSize, FontStyle.Normal, new Color(0.88f, 0.86f, 0.8f), TextAnchor.UpperCenter);
-        SetRect(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(Mathf.Max(120f, cardW - 10f), 180f));
+        SetRect(d.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -176f), new Vector2(Mathf.Max(120f, cardW - 16f), 130f));
         d.horizontalOverflow = HorizontalWrapMode.Wrap;
         d.verticalOverflow = VerticalWrapMode.Overflow;
     }

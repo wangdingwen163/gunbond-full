@@ -61,10 +61,27 @@ public static class ArtSwap
         art.transform.SetParent(player.transform, false);
         var body = Attach(art.transform, MeshOf("GUNBOND_Hero_Body"), MatOf("M_Hero"), "Body");
         var gun = Attach(art.transform, MeshOf("GUNBOND_Hero_Gun"), MatOf("M_Hero"), "Gun");
+        GunFilter = gun != null ? gun.GetComponent<MeshFilter>() : null;
+        ApplyGunMesh(PlayerPrefs.GetString("gb_last_gun", "AR"));
 
         var bob = art.AddComponent<ProceduralBob>();
         bob.Init(body.transform, gun.transform, 0.075f, 7.5f, 0.09f);
         Debug.Log("[ArtSwap] 玩家换装完成  Body=" + (body != null) + " Gun=" + (gun != null));
+    }
+
+    /// <summary>【R5 2026-10-22】换枪时把枪的网格换成对应的外形（融合枪沿用基础枪外形）。</summary>
+    public static MeshFilter GunFilter;
+
+    public static void ApplyGunMesh(string weaponId)
+    {
+        if (GunFilter == null || string.IsNullOrEmpty(weaponId)) return;
+        PlayerPrefs.SetString("gb_last_gun", weaponId);
+        string baseId = weaponId;
+        int plus = baseId.IndexOf('+');
+        if (plus > 0) baseId = baseId.Substring(0, plus);
+        var m = Resources.Load<Mesh>("GUNBOND/GUNBOND_Gun_" + baseId);
+        if (m == null) return;
+        GunFilter.sharedMesh = m;
     }
 
     /// <summary>敌人：按预制体名字识别三种骨架，各换一种外观</summary>

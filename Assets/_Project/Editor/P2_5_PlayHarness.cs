@@ -226,6 +226,24 @@ public static class P2_5_PlayHarness
                 Finish(false);
                 return;
             }
+            // ?R5?GB_H_SHOT=1??????????????t>4s ????
+            if (EnvI("GB_H_SHOT", 0) == 1)
+            {
+                if (Time.time > 2.0f && SessionState.GetInt("h_shc", 0) == 0)
+                {
+                    SessionState.SetInt("h_shc", 1);
+                    var cov2 = GameObject.Find("GunbondCover");
+                    if (cov2 != null) cov2.SetActive(false);
+                    CoverUI.isOpen = false;
+                }
+                if (Time.time > 4.0f && SessionState.GetInt("h_shd", 0) == 0)
+                {
+                    SessionState.SetInt("h_shd", 1);
+                    string png = OutDir + "/shot_gunselect.png";
+                    ScreenCapture.CaptureScreenshot(png);
+                    Progress("[SHOTCAP] " + png + " showing=" + GunSelectUI.IsShowing);
+                }
+            }
             if (botOn == 1 && pl != null && SessionState.GetInt(K_AB, 0) == 0) Bot(pl, shotIv, wpIv);
             if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
             if (SessionState.GetInt(K_AIM2, 0) == 1 && pl != null && Time.time > 1.2f) MeasureAim2(pl);

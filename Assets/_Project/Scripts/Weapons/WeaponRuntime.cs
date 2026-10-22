@@ -76,6 +76,7 @@ public class WeaponRuntime : MonoBehaviour
         def = d;
         time = 0f;
         nextShotSound = 0f;
+        if (d != null) ArtSwap.ApplyGunMesh(d.id);   // 【R5】换枪 → 枪的外形也跟着换
     }
 
     void Awake()
