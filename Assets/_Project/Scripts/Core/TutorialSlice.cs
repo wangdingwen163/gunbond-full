@@ -232,7 +232,7 @@ public class TutorialSlice : MonoBehaviour
                 subText.text = "转够一个直角就行";
                 break;
             case St.Shoot:
-                mainText.text = "按住鼠标左键 射击";
+                mainText.text = "按鼠标左键 射击";
                 subText.text = "打 5 发就好";
                 break;
             case St.Kill:

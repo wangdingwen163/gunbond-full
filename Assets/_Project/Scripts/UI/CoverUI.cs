@@ -336,11 +336,11 @@ public class CoverUI : MonoBehaviour
         barImg.raycastTarget = false;
 
         CreateHelpBlock(card.transform, new Vector2(-330f, 70f), "操作",
-            "WASD 移动\n鼠标瞄准方向\n左键射击（喷火需按住）\nEsc 暂停");
+            "WASD 移动\n鼠标瞄准（准星指哪打哪）\n左键射击\nE 融合（材料 ≥ 50）\nP 暂停 / Esc 退出");
         CreateHelpBlock(card.transform, new Vector2(0f, 70f), "材料",
             "开局 60 材料，开枪会消耗\n击杀掉落材料\n每关结束三选一：\n强化 / 补给 / 修补\n强化会同时强化敌人");
         CreateHelpBlock(card.transform, new Vector2(330f, 70f), "成长",
-            "材料 50 花 35 合成第二把枪\n红心：残血回 5，满血回 10\n（满血可超血，会缓慢衰减）");
+            "材料到 50 → 按 E 合成第二把枪\n（每把枪能配 3 种结果）\n红心：残血回 5，满血回 10\n（满血可超血，会缓慢衰减）");
 
         CreateMenuButton(card.transform, "开始游戏", new Vector2(-200f, 48f),
             new Color(0.72f, 0.28f, 0.08f, 0.95f), StartGameSkipTutorial);

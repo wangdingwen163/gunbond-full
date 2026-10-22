@@ -252,6 +252,17 @@ public class GunSelectUI : MonoBehaviour
         fusionRow = CreateUI("FusionRow", fusionPanel.transform, new Vector2(0.5f, 0.48f), new Vector2(0.5f, 0.48f),
             Vector2.zero, new Vector2(1200f, 420f)).transform;
 
+        // 【R6 2026-10-22】第一次自动弹出时必须给出口，否则玩家被锁在面板里
+        var cancel = CreateUI("FCancel", fusionPanel.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 70f), new Vector2(320f, 64f));
+        var cancelImg = cancel.AddComponent<Image>();
+        cancelImg.sprite = whiteSprite;
+        cancelImg.color = new Color(0.26f, 0.26f, 0.30f, 0.95f);
+        var cancelBtn = cancel.AddComponent<Button>();
+        cancelBtn.onClick.AddListener(CancelFusion);
+        var cancelTxt = CreateLabel(cancel.transform, "T", "暂不合成", 24, FontStyle.Normal, Color.white, TextAnchor.MiddleCenter);
+        SetRect(cancelTxt.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
         // 【P2-C1 修复 v2】整体缩放（标题/卡片一起），保证任何画布宽度下都不出界
         Vector3 rs = Vector3.one * rowScale;
         firstPanel.transform.localScale = rs;
@@ -315,10 +326,19 @@ public class GunSelectUI : MonoBehaviour
         }
 
         root.SetActive(true);
+        wantFirst = false;          // 【R6】别让「补弹开局面板」把融合面板顶掉
         firstPanel.SetActive(false);
         fusionPanel.SetActive(true);
         Time.timeScale = 0f;
         ArmPanel();
+    }
+
+    /// <summary>【R6】取消合成：关面板 + 恢复时间（第一次自动弹出时必须有出口）。</summary>
+    public void CancelFusion()
+    {
+        Debug.Log("[FUSE] cancel");
+        Hide();
+        Time.timeScale = 1f;
     }
 
     public void Hide()

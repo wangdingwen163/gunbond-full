@@ -67,10 +67,11 @@ public class MaterialWallet : MonoBehaviour
             bool flashing = Time.unscaledTime < lossFlashUntil;
             bool low = mat <= LowMatWarning;   // 【P3-7】材料 = 子弹：见底报警
             string text = "material:" + (long)decimal.Truncate(mat);
+            bool fuseReady = UpgradeManager.instance != null && UpgradeManager.instance.FusionUnlocked;
             if (flashing)
                 text += "  -" + lossAmount;
-            else if (UpgradeManager.instance != null && UpgradeManager.instance.FusionUnlocked)
-                text += "   [E 合成]";   // 【P2-A4】合成入口还给玩家（材料够了才提示）
+            else if (fuseReady)
+                text += "   [E 融合]  ◀";   // 【R2】材料够了就明确喊一声（以前是角落里一行小字，7 局 0 次融合）
             if (low)
                 text += "   无弹药!";    // 【P3-7】让玩家知道枪打不响是没子弹
             mattext.text = text;
@@ -78,7 +79,8 @@ public class MaterialWallet : MonoBehaviour
             mattext.color = flashing
                 ? Color.Lerp(Color.white, new Color(1f, 0.3f, 0.25f, 1f),
                              0.5f + 0.5f * Mathf.PingPong(Time.unscaledTime * 10f, 1f))
-                : (low ? new Color(1f, 0.55f, 0.2f, 1f) : baseColor);
+                : (low ? new Color(1f, 0.55f, 0.2f, 1f)
+                       : (fuseReady ? new Color(1f, 0.85f, 0.35f, 1f) : baseColor));
         }
 
         // 同步给 UpgradeManager

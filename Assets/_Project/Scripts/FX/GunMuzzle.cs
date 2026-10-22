@@ -145,6 +145,9 @@ public class GunMuzzle : MonoBehaviour
             var go = new GameObject("GunHitSpark");
             if (Application.isPlaying) Object.DontDestroyOnLoad(go);
             spark = go.AddComponent<ParticleSystem>();
+            // 【R3a】AddComponent 会立刻开播，之后再改 duration 就会刷
+            //   "Setting the duration while system is still playing"（每次命中一条警告）
+            spark.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = spark.main;
             main.loop = false;
             main.playOnAwake = false;

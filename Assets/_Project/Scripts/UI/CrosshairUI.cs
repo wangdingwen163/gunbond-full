@@ -35,9 +35,13 @@ public class CrosshairUI : MonoBehaviour
     }
 
     // ---- 尺寸（屏幕像素，1:1 贴鼠标，不受 Canvas 缩放影响）----
-    const float TickLen = 9f, TickThick = 2f, Gap = 7f, Dot = 3f, Outline = 1.5f;
+    // 【R4 2026-10-22】降级：测认员说「不需要准星，只有狙击才用」。
+    //   保留（命中真值就在这），但把它压成「背景信息」：更细、更短、更淡。
+    const float TickLen = 7f, TickThick = 1.5f, Gap = 6f, Dot = 2.5f, Outline = 1f;
+    const float RingPx = 46f;   // 地面落点圈直径
 
     RectTransform root;
+    RectTransform ring;
     CanvasGroup group;
     Canvas canvas;
     int lastShots;
@@ -93,16 +97,47 @@ public class CrosshairUI : MonoBehaviour
         AddTick(new Vector2(-(Gap + TickLen * 0.5f), 0f), new Vector2(TickLen, TickThick));  // 左
         AddTick(new Vector2(Gap + TickLen * 0.5f, 0f), new Vector2(TickLen, TickThick));     // 右
         AddTick(Vector2.zero, new Vector2(Dot, Dot));                                        // 中心点
+
+        // 【R4】地面落点圈：俯视射击里「我在打哪」最自然的表达是地上的圈，不是屏幕上的十字
+        var rgo2 = new GameObject("GroundRing", typeof(RectTransform), typeof(Image));
+        rgo2.transform.SetParent(canvasGO.transform, false);
+        ring = rgo2.GetComponent<RectTransform>();
+        ring.anchorMin = ring.anchorMax = new Vector2(0.5f, 0.5f);
+        ring.pivot = new Vector2(0.5f, 0.5f);
+        ring.sizeDelta = new Vector2(RingPx, RingPx);
+        var rimg = rgo2.GetComponent<Image>();
+        rimg.sprite = MakeRingSprite(64, 5f);
+        rimg.raycastTarget = false;
+        rimg.color = new Color(1f, 1f, 1f, 0.5f);
+        rgo2.SetActive(false);
+    }
+
+    /// <summary>程序化生成一个环图（避免额外资源 / IL2CPP 剥离）。</summary>
+    static Sprite MakeRingSprite(int size, float thick)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        float c = size * 0.5f;
+        float rad = c - thick * 0.6f;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float d = Mathf.Sqrt((x + 0.5f - c) * (x + 0.5f - c) + (y + 0.5f - c) * (y + 0.5f - c));
+                float a = Mathf.Clamp01(1f - Mathf.Abs(d - rad) / thick);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
     }
 
     void AddTick(Vector2 pos, Vector2 size)
     {
         // 描边（放大 Outline 像素，近黑半透明）
-        var back = NewImage("o", new Color(0f, 0f, 0f, 0.75f));
+        var back = NewImage("o", new Color(0f, 0f, 0f, 0.45f));   // 【R4】0.75 -> 0.45
         back.rectTransform.anchoredPosition = pos;
         back.rectTransform.sizeDelta = size + new Vector2(Outline * 2f, Outline * 2f);
         // 前景白
-        var front = NewImage("f", new Color(1f, 1f, 1f, 0.95f));
+        var front = NewImage("f", new Color(1f, 1f, 1f, 0.60f));   // 【R4】0.95 -> 0.60，不再抢眼
         front.rectTransform.anchoredPosition = pos;
         front.rectTransform.sizeDelta = size;
     }
@@ -152,6 +187,20 @@ public class CrosshairUI : MonoBehaviour
         if (shots != lastShots && shots > lastShots) pop = 1f;
         lastShots = shots;
         pop = Mathf.MoveTowards(pop, 0f, Time.unscaledDeltaTime * 6f);
-        root.localScale = Vector3.one * (1f + 0.35f * pop);
+        root.localScale = Vector3.one * (1f + 0.20f * pop);
+
+        // 【R4】地面落点圈：只有射线打到地面时才画（打到敌人就交给命中火花）
+        if (ring != null)
+        {
+            Vector3 hp = AimSolver.HitPoint;
+            bool onGround = AimSolver.HasSolution && hp.y < 0.2f && Camera.main != null;
+            ring.gameObject.SetActive(onGround);
+            if (onGround)
+            {
+                Vector3 sp3 = Camera.main.WorldToScreenPoint(hp);
+                Vector2 sp2 = new Vector2(sp3.x, sp3.y);
+                ring.anchoredPosition = sp2 - new Vector2(w * 0.5f, h * 0.5f);
+            }
+        }
     }
 }

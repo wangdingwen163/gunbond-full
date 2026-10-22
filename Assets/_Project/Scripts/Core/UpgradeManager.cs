@@ -31,6 +31,8 @@ public class UpgradeManager : MonoBehaviour
     // 材料够就能再来一次，合成次数不再受限制。
 
     public int material = 25;
+    static float dbgT;
+    static float teachTry;
 
     [Header("Fusion / 合成（P2-A4 · 2026-10-02）")]
     [Tooltip("材料达到此值才解锁合成入口")]
@@ -52,6 +54,27 @@ public class UpgradeManager : MonoBehaviour
         }
     }
 
+    /// <summary>【R6 2026-10-22】是否已经「教过」融合（本机一次）。
+    ///   背景：第 7 位测试员 7 局 0 次融合，材料 61/130 早过线 —— 入口一直在，只是没人告诉他按 E。
+    ///   做法：第一次材料到线自动弹一次面板（带「暂不合成」出口），之后只亮图标 + 按 E 自行打开。</summary>
+    const string PrefTaught = "gb_fuse_taught_v1";
+    static bool fuseTaught, fuseTaughtLoaded;
+
+    public static bool FuseTaught
+    {
+        get
+        {
+            if (!fuseTaughtLoaded) { fuseTaughtLoaded = true; fuseTaught = PlayerPrefs.GetInt(PrefTaught, 0) == 1; }
+            return fuseTaught;
+        }
+        set
+        {
+            fuseTaught = value; fuseTaughtLoaded = true;
+            PlayerPrefs.SetInt(PrefTaught, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
     void Start()
     {
         if (chooseGunPanel != null)
@@ -66,6 +89,13 @@ public class UpgradeManager : MonoBehaviour
 
     void Update()
     {
+        if (System.Environment.GetEnvironmentVariable("GB_H_FUSEDBG") == "1"
+            && Time.unscaledTime - dbgT > 2f)
+        {
+            dbgT = Time.unscaledTime;
+            Debug.Log("[FUSE-CHK] mat=" + material + " unlocked=" + FusionUnlocked + " taught=" + FuseTaught
+                + " showing=" + GunSelectUI.IsShowing + " buff=" + BuffRuntime.uiOpen + " pause=" + PauseMenu.isOpen);
+        }
         if (BuffRuntime.uiOpen || PauseMenu.isOpen || GunSelectUI.IsShowing)
             return;
 
@@ -73,6 +103,20 @@ public class UpgradeManager : MonoBehaviour
         // 材料够了就解锁入口，由玩家按 fusionKey 自己开 —— 把时机还给玩家。
         if (FusionUnlocked && Input.GetKeyDown(fusionKey))
             OpenFusion();
+
+        // 【R6】第一次材料到线：自动弹一次面板，教会玩家 E 是干什么的（本机只弹一次）
+        //   只有「面板真的弹出来了」才记已教过；否则下一帧继续试（升级在无头环境/画布未就绪时也能重试）
+        if (FusionUnlocked && !FuseTaught && Time.time > 12f && Time.unscaledTime - teachTry > 0.5f)
+        {
+            teachTry = Time.unscaledTime;
+            OpenFusion();
+            if (GunSelectUI.IsShowing)
+            {
+                FuseTaught = true;
+                Debug.Log("[FUSE] first-popup mat=" + material);
+            }
+            else Debug.Log("[FUSE] popup-failed（画布未就绪，下帧重试）mat=" + material);
+        }
     }
 
     /// <summary>
