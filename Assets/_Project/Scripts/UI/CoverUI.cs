@@ -335,12 +335,23 @@ public class CoverUI : MonoBehaviour
         barImg.color = new Color(0.85f, 0.42f, 0.12f, 1f);
         barImg.raycastTarget = false;
 
+        // 【R13 2026-10-23】鼎文：操作说明里各项要用颜色分开，不然一坨字看不清。
+        //   淡蓝 = 移动 / 淡绿 = 瞄准 / 淡橙 = 射击 / 金 = 合成 / 灰 = 暂停退出。
+        //   （调色板与 HUD 的金色合成提示保持同一族，认一次就够）
         CreateHelpBlock(card.transform, new Vector2(-330f, 70f), "操作",
-            "WASD 移动\n鼠标瞄准（准星指哪打哪）\n左键射击\nE 融合（材料 ≥ 50）\nP 暂停 / Esc 退出");
+            "<color=#86C9FF>WASD 移动</color>\n"
+            + "<color=#8FE39A>鼠标瞄准（准星指哪打哪）</color>\n"
+            + "<color=#FFC178>左键射击</color>\n"
+            + "<color=#FFD166>按E 合成第二把枪（材料≥50）</color>\n"
+            + "<color=#A8A49C>P 暂停 / Esc 退出</color>");
         CreateHelpBlock(card.transform, new Vector2(0f, 70f), "材料",
-            "开局 60 材料，开枪会消耗\n击杀掉落材料\n每关结束三选一：\n强化 / 补给 / 修补\n强化会同时强化敌人");
+            "开局 <color=#FFD166>60</color> 材料，开枪会消耗\n击杀掉落材料\n每关结束三选一：\n"
+            + "<color=#FF8A7A>强化</color> / <color=#8FE39A>补给</color> / <color=#86C9FF>修补</color>\n"
+            + "<color=#FF8A7A>强化</color>会同时强化敌人");
         CreateHelpBlock(card.transform, new Vector2(330f, 70f), "成长",
-            "材料到 50 → 按 E 合成第二把枪\n（每把枪能配 3 种结果）\n红心：残血回 5，满血回 10\n（满血可超血，会缓慢衰减）");
+            "材料到 <color=#FFD166>50</color> = 合成一次\n（每把枪能配 3 种结果）\n"
+            + "红心：残血回 <color=#8FE39A>5</color>，满血回 <color=#8FE39A>10</color>\n"
+            + "（满血可超血，会缓慢衰减）");
 
         CreateMenuButton(card.transform, "开始游戏", new Vector2(-200f, 48f),
             new Color(0.72f, 0.28f, 0.08f, 0.95f), StartGameSkipTutorial);
@@ -587,6 +598,7 @@ public class CoverUI : MonoBehaviour
         text.horizontalOverflow = HorizontalWrapMode.Overflow;
         text.verticalOverflow = VerticalWrapMode.Overflow;
         text.raycastTarget = false;
+        text.supportRichText = true;   // 【R13】操作说明用 <color> 给各项上色，必须开
         return text;
     }
 

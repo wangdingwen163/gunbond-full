@@ -53,6 +53,19 @@ public class EntranceShake : MonoBehaviour
 
         if (trauma <= 0f) return;
 
+        // 【R12 2026-10-23】选增益时画面抖 —— 根因就在这里：
+        //   trauma 用 Time.deltaTime 衰减，而噪点用 Time.unscaledTime 采样。
+        //   面板一开 timeScale=0 → deltaTime=0 → trauma 永远衰减不完，
+        //   但 Perlin 噪声仍在按 unscaledTime 疯狂换点 → 静止画面上相机持续抖。
+        //   （只在「刚才有怪刷出来触发过震动 / 震还没走完」时才复现 = 偶尔）
+        //   修法：时停期间先撤掉偏移并直接不做震动，恢复后再继续衰减。
+        if (Time.timeScale <= 0f)
+        {
+            // 时停（选增益 / 暂停）：撤掉偏移后彻底收工，别留半截等到恢复时再抖一下
+            trauma = 0f;
+            return;
+        }
+
         trauma = Mathf.Max(0f, trauma - Time.deltaTime / dur);
         float k = trauma * trauma;                 // trauma² → 收尾更自然
         float tt = Time.unscaledTime * 37f;

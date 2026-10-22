@@ -37,8 +37,9 @@ public class CrosshairUI : MonoBehaviour
     // ---- 尺寸（屏幕像素，1:1 贴鼠标，不受 Canvas 缩放影响）----
     // 【R4 2026-10-22】降级：测认员说「不需要准星，只有狙击才用」。
     //   保留（命中真值就在这），但把它压成「背景信息」：更细、更短、更淡。
-    const float TickLen = 7f, TickThick = 1.5f, Gap = 6f, Dot = 2.5f, Outline = 1f;
-    const float RingPx = 46f;   // 地面落点圈直径
+    // 【R11 2026-10-23】鼎文：「准星还是太大」→ 再降一档（十字外径 19px / 线宽 1px / 点 1.8px）
+    const float TickLen = 5f, TickThick = 1f, Gap = 4.5f, Dot = 1.8f, Outline = 0.7f;
+    const float RingPx = 34f;   // 地面落点圈直径
 
     RectTransform root;
     RectTransform ring;
@@ -62,6 +63,8 @@ public class CrosshairUI : MonoBehaviour
         }
     }
     public static int ChildCount { get { return instance == null || instance.root == null ? 0 : instance.root.childCount; } }
+    /// <summary>【R11】地面落点圈是否在画（验收「白圈不该透到面板上」用）。</summary>
+    public static bool RingVisible { get { return instance != null && instance.ring != null && instance.ring.gameObject.activeSelf; } }
 
     void Awake()
     {
@@ -108,7 +111,7 @@ public class CrosshairUI : MonoBehaviour
         var rimg = rgo2.GetComponent<Image>();
         rimg.sprite = MakeRingSprite(64, 5f);
         rimg.raycastTarget = false;
-        rimg.color = new Color(1f, 1f, 1f, 0.5f);
+        rimg.color = new Color(1f, 1f, 1f, 0.30f);
         rgo2.SetActive(false);
     }
 
@@ -133,11 +136,11 @@ public class CrosshairUI : MonoBehaviour
     void AddTick(Vector2 pos, Vector2 size)
     {
         // 描边（放大 Outline 像素，近黑半透明）
-        var back = NewImage("o", new Color(0f, 0f, 0f, 0.45f));   // 【R4】0.75 -> 0.45
+        var back = NewImage("o", new Color(0f, 0f, 0f, 0.40f));   // 【R4】0.75 -> 0.45
         back.rectTransform.anchoredPosition = pos;
         back.rectTransform.sizeDelta = size + new Vector2(Outline * 2f, Outline * 2f);
         // 前景白
-        var front = NewImage("f", new Color(1f, 1f, 1f, 0.60f));   // 【R4】0.95 -> 0.60，不再抢眼
+        var front = NewImage("f", new Color(1f, 1f, 1f, 0.55f));   // 【R4】0.95 -> 0.60，不再抢眼
         front.rectTransform.anchoredPosition = pos;
         front.rectTransform.sizeDelta = size;
     }
@@ -171,7 +174,14 @@ public class CrosshairUI : MonoBehaviour
 
         bool show = IsActuallyPlaying();
         if (group != null) group.alpha = show ? 1f : 0f;
-        if (!show) return;
+        // 【R11 2026-10-23】白圈透屏：ring 是独立 GameObject，不在 group 里，
+        //   这里原来直接 return，落点圈就冻结在「上一帧亮着」→
+        //   选枪卡 / 关卡完成面板上都能看到一个白圈。必须在 return 之前显式关掉。
+        if (!show)
+        {
+            if (ring != null) ring.gameObject.SetActive(false);
+            return;
+        }
 
         AimSolver.EnsureSolved();
 
@@ -187,7 +197,7 @@ public class CrosshairUI : MonoBehaviour
         if (shots != lastShots && shots > lastShots) pop = 1f;
         lastShots = shots;
         pop = Mathf.MoveTowards(pop, 0f, Time.unscaledDeltaTime * 6f);
-        root.localScale = Vector3.one * (1f + 0.20f * pop);
+        root.localScale = Vector3.one * (1f + 0.12f * pop);
 
         // 【R4】地面落点圈：只有射线打到地面时才画（打到敌人就交给命中火花）
         if (ring != null)

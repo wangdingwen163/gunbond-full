@@ -71,7 +71,7 @@ public class MaterialWallet : MonoBehaviour
             if (flashing)
                 text += "  -" + lossAmount;
             else if (fuseReady)
-                text += "   [E 融合]  ◀";   // 【R2】材料够了就明确喊一声（以前是角落里一行小字，7 局 0 次融合）
+                text += "   [E 合成] ◀";   // 【R2】材料够了就明确喊一声（以前是角落里一行小字，7 局 0 次融合）
             if (low)
                 text += "   无弹药!";    // 【P3-7】让玩家知道枪打不响是没子弹
             mattext.text = text;

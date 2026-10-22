@@ -202,13 +202,150 @@ public static class P2_5_PlayHarness
         EditorApplication.isPlaying = true;
     }
 
+    // ===== 【R11 2026-10-23】验收两件：
+    //   ① 白圈透屏：面板挡住时地面落点圈必须关掉（以前 return 在关圈之前 → 冻结亮着）
+    //   ② 时停抖动：timeScale=0 时相机必须完全静止（EntranceShake 曾按 unscaledTime 采样噪点）
+    static Vector3 r11P0 = Vector3.zero;
+    static float r11Max = 0f;
+    static int r11N = 0;
+
+    static void R11Tick()
+    {
+        int st = SessionState.GetInt("h_r11", 0);
+        float now = Time.realtimeSinceStartup;
+        float el = now - SessionState.GetFloat("h_r11_t", now);
+
+        // 探针期间把准星钉在画面下方 —— 射线一定打到地面，落点圈才有的可测
+        if (st <= 3) AimSolver.ScreenOverride = new Vector2(Screen.width * 0.5f, Screen.height * 0.10f);
+
+        if (st == 0)
+        {
+            if (Time.time < 2.5f) return;
+            var covi = CoverUI.instance;
+            if (covi != null) { try { covi.EnterTutorial(); } catch { } }
+            ScreenCapture.CaptureScreenshot(OutDir + "/r11_tutorial.png");
+            // 收掉封面/选枪，把状态推到真 Playing（否则 IsActuallyPlaying 恒 false，测不到准星）
+            var cov = GameObject.Find("GunbondCover");
+            if (cov != null) cov.SetActive(false);
+            CoverUI.isOpen = false;
+            var gsu = Object.FindObjectOfType<GunSelectUI>();
+            if (gsu != null) { try { gsu.Hide(); } catch { } }
+            var um = UpgradeManager.instance;
+            if (um != null) { try { um.selectedGun = 0; } catch { } }
+            SessionState.SetInt("h_r11", 1);
+            SessionState.SetFloat("h_r11_t", now);
+            return;
+        }
+
+        if (st == 1 && el > 0.35f)
+        {
+            bool a = CrosshairUI.RingVisible;
+            Progress("[R11] 在玩 十字=" + CrosshairUI.IsVisible + " 落点圈=" + a + " (期望 True)");
+            SessionState.SetBool("h_r11_ringA", a);
+            ScreenCapture.CaptureScreenshot(OutDir + "/r11_play.png");
+            ResultScreenUI.isOpen = true;          // 模拟「关卡完成」面板
+            SessionState.SetInt("h_r11", 2);
+            SessionState.SetFloat("h_r11_t", now);
+            return;
+        }
+
+        if (st == 2 && el > 0.25f)
+        {
+            bool b = CrosshairUI.RingVisible;
+            Progress("[R11] 关卡完成面板上 十字=" + CrosshairUI.IsVisible + " 落点圈=" + b + " (期望 False)");
+            SessionState.SetBool("h_r11_ringB", b);
+            ResultScreenUI.isOpen = false;
+            SessionState.SetInt("h_r11", 3);
+            SessionState.SetFloat("h_r11_t", now);
+            return;
+        }
+
+        if (st == 3 && el > 0.25f)
+        {
+            bool c = CrosshairUI.RingVisible;
+            Progress("[R11] 面板关掉后 落点圈=" + c + " (期望 True)");
+            SessionState.SetBool("h_r11_ringC", c);
+            EntranceShake.Shake(1f, 2.0f, 0.09f, 0.45f);
+            SessionState.SetInt("h_r11", 4);
+            SessionState.SetFloat("h_r11_t", now);
+            return;
+        }
+
+        if (st == 4 && el > 0.25f)
+        {
+            SessionState.SetInt("h_r11_hold", 1);     // 别让 Tick 把时间拨回去
+            Time.timeScale = 0f;                      // 模拟「选增益面板打开」
+            SessionState.SetInt("h_r11", 5);
+            return;
+        }
+
+        if (st == 5)
+        {
+            // 头两帧是「撤掉上一帧震动偏移」的一次性归位，不算抖动，先让它落定
+            r11N++;
+            if (r11N < 3) return;
+            r11P0 = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
+            r11Max = 0f; r11N = 0;
+            SessionState.SetInt("h_r11", 6);
+            return;
+        }
+
+        if (st == 6)
+        {
+            if (Camera.main != null)
+            {
+                float d = (Camera.main.transform.position - r11P0).magnitude;
+                if (d > r11Max) r11Max = d;
+            }
+            r11N++;
+            if (r11N < 25) return;
+            SessionState.SetInt("h_r11_hold", 0);
+            Time.timeScale = 1f;
+            SessionState.SetInt("h_r11", 7);
+            SessionState.SetFloat("h_r11_t", now);
+            return;
+        }
+
+        if (st == 7)
+        {
+            var heroGun = Resources.Load<Mesh>("GUNBOND/GUNBOND_Hero_Gun");
+            var variant  = Resources.Load<Mesh>("GUNBOND/GUNBOND_Gun_AR");
+            var icon     = Resources.Load<Sprite>("GUNBOND/GunIcons/AR");
+
+            bool ringA = SessionState.GetBool("h_r11_ringA", false);
+            bool ringB = SessionState.GetBool("h_r11_ringB", true);
+            bool ringC = SessionState.GetBool("h_r11_ringC", false);
+
+            bool okRing = ringA && !ringB && ringC;
+            bool okShake = r11Max < 0.002f;
+            bool okRevert = heroGun != null && variant == null && icon == null;
+
+            Progress("[R11] 结果：白圈 玩时=" + ringA + " 面板上=" + ringB + " 关面板=" + ringC
+                     + " -> " + (okRing ? "PASS" : "FAIL"));
+            Progress("[R11] 结果：时停 " + r11N + " 帧相机最大位移=" + r11Max.ToString("0.0000")
+                     + " m -> " + (okShake ? "PASS" : "FAIL"));
+            Progress("[R11] 结果：R5 回退 Hero_Gun=" + (heroGun != null)
+                     + " Gun_AR=" + (variant != null) + " 图标=" + (icon != null)
+                     + " -> " + (okRevert ? "PASS" : "FAIL"));
+
+            SessionState.SetInt("h_r11", 8);
+            SessionState.SetFloat("h_r11_t", now);
+            return;
+        }
+
+        if (st == 8)
+        {
+            Finish(false);
+        }
+    }
+
     static void Tick()
     {
         if (SessionState.GetInt(K_ARM, 0) != 1) return;
         float t0 = SessionState.GetFloat(K_T0, 0f);
         if (EditorApplication.timeSinceStartup - t0 > 1800f) { Progress("TIMEOUT"); Finish(true); return; }
         if (!EditorApplication.isPlaying) return;
-        if (Time.timeScale <= 0f) Time.timeScale = 1f;     // 探针专用：开局 UI 会把时间冻住
+        if (Time.timeScale <= 0f && SessionState.GetInt("h_r11_hold", 0) == 0) Time.timeScale = 1f;     // 探针专用：开局 UI 会把时间冻住
 
         float dur = SessionState.GetFloat(K_DUR, 45f), shotIv = SessionState.GetFloat(K_SHOT, 0.22f);
         float wpIv = SessionState.GetFloat(K_WPI, 3.5f);
@@ -226,25 +363,8 @@ public static class P2_5_PlayHarness
                 Finish(false);
                 return;
             }
-            // ?R5?GB_H_SHOT=1??????????????t>4s ????
-            if (EnvI("GB_H_SHOT", 0) == 1)
-            {
-                if (Time.time > 2.0f && SessionState.GetInt("h_shc", 0) == 0)
-                {
-                    SessionState.SetInt("h_shc", 1);
-                    var cov2 = GameObject.Find("GunbondCover");
-                    if (cov2 != null) cov2.SetActive(false);
-                    CoverUI.isOpen = false;
-                }
-                if (Time.time > 4.0f && SessionState.GetInt("h_shd", 0) == 0)
-                {
-                    SessionState.SetInt("h_shd", 1);
-                    string png = OutDir + "/shot_gunselect.png";
-                    ScreenCapture.CaptureScreenshot(png);
-                    Progress("[SHOTCAP] " + png + " showing=" + GunSelectUI.IsShowing);
-                }
-            }
             if (botOn == 1 && pl != null && SessionState.GetInt(K_AB, 0) == 0) Bot(pl, shotIv, wpIv);
+            if (EnvI("GB_H_R11", 0) == 1) R11Tick();   // 【R11】白圈透屏 + 时停抖动 验收
             if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
             if (SessionState.GetInt(K_AIM2, 0) == 1 && pl != null && Time.time > 1.2f) MeasureAim2(pl);
             if (SessionState.GetInt(K_WALL, 0) == 1 && pl != null && Time.time > 2.6f && SessionState.GetInt("h_wallc", 0) == 0)
