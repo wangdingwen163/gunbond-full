@@ -441,6 +441,49 @@ public static class P2_5_PlayHarness
         }
     }
 
+    // ===== 【R17 2026-10-23】操作说明面板排版实测：把 TutorialCard 每个子块的坐标/尺寸打出来
+    //   判定：块之间不重叠、不压按钮、不出卡片边界
+    static void TutDump()
+    {
+        int st = SessionState.GetInt("h_td", 0);
+        float now = Time.realtimeSinceStartup;
+
+        if (st == 0)
+        {
+            if (Time.time < 2.0f) return;
+            var c = CoverUI.instance;
+            if (c != null) { try { c.EnterTutorial(); } catch (System.Exception e) { Progress("[TD] EnterTutorial 失败 " + e.Message); } }
+            SessionState.SetInt("h_td", 1);
+            SessionState.SetFloat("h_td_t", now);
+            return;
+        }
+        if (st == 1 && now - SessionState.GetFloat("h_td_t", now) > 0.4f)
+        {
+            SessionState.SetInt("h_td", 2);
+            var card = GameObject.Find("TutorialCard");
+            if (card == null) { Progress("[TD] 找不到 TutorialCard"); Finish(false); return; }
+
+            var cr = card.GetComponent<RectTransform>();
+            Progress("[TD] 卡片 " + cr.rect.width.ToString("0") + "x" + cr.rect.height.ToString("0"));
+
+            var lines = new System.Text.StringBuilder();
+            var rs = card.GetComponentsInChildren<RectTransform>(false);
+            for (int i = 0; i < rs.Length; i++)
+            {
+                var r = rs[i];
+                if (r == cr) continue;
+                Vector2 p = r.anchoredPosition;
+                lines.AppendLine("[TD] " + r.name.PadRight(12)
+                    + " pos=(" + p.x.ToString("0") + "," + p.y.ToString("0") + ")"
+                    + " size=(" + r.rect.width.ToString("0") + "x" + r.rect.height.ToString("0") + ")"
+                    + " 范围 x[" + (p.x - r.rect.width * 0.5f).ToString("0") + "," + (p.x + r.rect.width * 0.5f).ToString("0") + "]"
+                    + " y[" + (p.y - r.rect.height * 0.5f).ToString("0") + "," + (p.y + r.rect.height * 0.5f).ToString("0") + "]");
+            }
+            Progress(lines.ToString());
+            Finish(false);
+        }
+    }
+
     static void Tick()
     {
         if (SessionState.GetInt(K_ARM, 0) != 1) return;
@@ -468,6 +511,7 @@ public static class P2_5_PlayHarness
             if (botOn == 1 && pl != null && SessionState.GetInt(K_AB, 0) == 0) Bot(pl, shotIv, wpIv);
             if (EnvI("GB_H_R11", 0) == 1) R11Tick();   // 【R11】白圈透屏 + 时停抖动 验收
             if (EnvI("GB_H_TRIG", 0) == 1) TrigTick();   // 【R14】首发就绪延迟
+            if (EnvI("GB_H_TUTDUMP", 0) == 1) TutDump();   // 【R17】操作说明排版 dump
             if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
             if (SessionState.GetInt(K_AIM2, 0) == 1 && pl != null && Time.time > 1.2f) MeasureAim2(pl);
             if (SessionState.GetInt(K_WALL, 0) == 1 && pl != null && Time.time > 2.6f && SessionState.GetInt("h_wallc", 0) == 0)

@@ -37,7 +37,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2i";
+    public const string RunVersion = "0.2j";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;

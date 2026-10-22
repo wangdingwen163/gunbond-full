@@ -37,7 +37,7 @@ public static class P3_6f_TextFit
         if (font == null) { Debug.Log("[FIT] 拿不到字体"); return; }
 
         const int SIZE = 17;
-        const float BODY_W = 318f;
+        const float BODY_W = 276f;
         var lines = new[]
         {
             "<color=#86C9FF>WASD 移动</color>",
