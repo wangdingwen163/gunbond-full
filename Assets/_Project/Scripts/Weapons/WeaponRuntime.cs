@@ -601,12 +601,24 @@ public class WeaponRuntime : MonoBehaviour
         AimSolver.EnsureSolved();
         visualOrigin = transform.position;
 
-        if (def.aimMode == WeaponAimMode.Mouse && Camera.main != null)
+        // 【HIT-GEO 2026-10-22】命中射线一律 = 准星那条线（相机射线），不再看 aimMode。
+        //   起因：5 把基础枪全是 aimMode=Forward ? 走的是「枪口 + 纯水平 yaw」，
+        //   于是 ① 枪口右偏 0.5m → 5m 内横偏 ② 固定 1.06m 高 → 矮目标/分裂小怪打不中
+        //   ③ 方向不含目标点 → 移动目标掉一半 ④ 贴墙时枪口可能在墙里。
+        //   视觉起点（visualOrigin）也放到同一条射线的「玩家深度」处 → 弹道不再斜着飞。
+        if (Camera.main != null)
         {
             Ray r = AimSolver.HasSolution ? AimSolver.CameraRay : Camera.main.ScreenPointToRay(Input.mousePosition);
             hitOrigin = r.origin;
             dir = r.direction;
             dist = MaxRayDistance;
+            Vector3 pv = transform.position + Vector3.up * 1.0f;
+            float tv = Mathf.Max(0f, Vector3.Dot(pv - r.origin, r.direction));
+            if (System.Environment.GetEnvironmentVariable("GB_H_GEO") == "1")
+                Debug.Log("[GEO] hitOrigin=" + hitOrigin.ToString("F2") + " dir=" + dir.ToString("F3")
+                    + " vis=" + visualOrigin.ToString("F2") + " player=" + transform.position.ToString("F2")
+                    + " hitpt=" + (AimSolver.HasSolution ? AimSolver.HitPoint.ToString("F2") : "none"));
+            visualOrigin = r.origin + r.direction * tv;
             return;
         }
 

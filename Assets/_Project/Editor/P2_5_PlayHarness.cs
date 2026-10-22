@@ -44,9 +44,16 @@ public static class P2_5_PlayHarness
     static int errCount;
     static EnemyHealth splEnemy;   // 持引用（敌人死亡会从 EnemyHealth.All 摘掉，靠 All 会读成没掉血）
 
+    // ===== 【P3-6f A/B】枪械对比：GB_H_AB=1 + GB_H_GUNID=<id> =====
+    //   机器人真开火（走 WeaponRuntime.Shoot，射速/弹药由武器自己管）+ 自动瞄准最近敌人
+    //   跑到死 / 通关 / dur 为止；结果写一行 [AB] ...
+    const string K_AB = "h_ab", K_GUNID = "h_gunid", K_ABC = "h_abc", K_ABF = "h_abf";
+    static string abResult = "";
+
     static P2_5_PlayHarness() { Application.logMessageReceived += OnLog; EditorApplication.update += Tick; }
     static void OnLog(string msg, string stack, LogType type)
     {
+        if (msg != null && msg.StartsWith("[RUN] result")) abResult = msg;
         if (type != LogType.Exception && type != LogType.Error) return;
         errCount++;
         if (emsg.Count < 12)
@@ -104,7 +111,20 @@ public static class P2_5_PlayHarness
         SessionState.SetFloat(K_WPSPD, EnvF("GB_H_SPD", 4.5f));
         SessionState.SetInt(K_SEED, EnvI("GB_H_SEED", 12345));
         SessionState.SetString(K_TAG, Env("GB_H_TAG", "run"));
-        SessionState.SetInt(K_FIRE, EnvI("GB_H_FIRE", 0));   // 【P2.5-69c】GB_H_FIRE=1 -> 真的走 WeaponRuntime.Shoot（验弹道/枪口/火花）
+        SessionState.SetInt(K_FIRE, EnvI("GB_H_FIRE", 0));
+        SessionState.SetInt(K_AB, EnvI("GB_H_AB", 0));
+        SessionState.SetString(K_GUNID, Env("GB_H_GUNID", ""));
+        SessionState.SetInt(K_ABC, 0);
+        SessionState.SetInt("h_hr", EnvI("GB_H_HR", 0));
+        SessionState.SetInt("h_hr2", EnvI("GB_H_HR2", 0));
+        SessionState.SetFloat("h_hrv", EnvF("GB_H_HRV", 4.5f));
+        SessionState.SetFloat("h_hrt0", 0f);
+        SessionState.SetInt("h_hrp", 0);
+        SessionState.SetInt("h_hrdi", 0);
+        SessionState.SetString("h_hrs", "");
+        hrE = null;
+        SessionState.SetFloat(K_ABF, -999f);
+        abResult = "";   // 【P2.5-69c】GB_H_FIRE=1 -> 真的走 WeaponRuntime.Shoot（验弹道/枪口/火花）
         SessionState.SetFloat(K_TGF, -999f);
         SessionState.SetInt(K_PLAY, EnvI("GB_H_PLAY", 0));
         SessionState.SetInt(K_AIM2, EnvI("GB_H_AIM2", 0));
@@ -199,7 +219,14 @@ public static class P2_5_PlayHarness
 
         try
         {
-            if (botOn == 1 && pl != null) Bot(pl, shotIv, wpIv);
+            if (SessionState.GetInt(K_AB, 0) == 1 && pl != null) AbTick(pl);
+            if (SessionState.GetInt(K_AB, 0) == 1 && abResult != "")
+            {
+                Progress("[AB] 结束 " + abResult);
+                Finish(false);
+                return;
+            }
+            if (botOn == 1 && pl != null && SessionState.GetInt(K_AB, 0) == 0) Bot(pl, shotIv, wpIv);
             if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
             if (SessionState.GetInt(K_AIM2, 0) == 1 && pl != null && Time.time > 1.2f) MeasureAim2(pl);
             if (SessionState.GetInt(K_WALL, 0) == 1 && pl != null && Time.time > 2.6f && SessionState.GetInt("h_wallc", 0) == 0)
@@ -1173,6 +1200,199 @@ public static class P2_5_PlayHarness
         }
     }
 
+    // ==================== 【P3-6f B】单发命中率 ====================
+    static EnemyHealth hrE;
+    static readonly float[] HrDist = { 5f, 10f, 20f };
+
+    static void HrTick(GameObject pl)
+    {
+        int ph = SessionState.GetInt("h_hrp", 0);
+        bool mv = SessionState.GetInt("h_hr2", 0) == 1;
+        float spd = SessionState.GetFloat("h_hrv", 4.5f);
+
+        if (ph == 0 && Time.time > 1.5f)
+        {
+            var cov = GameObject.Find("GunbondCover");
+            if (cov != null) cov.SetActive(false);
+            CoverUI.isOpen = false;
+            var gsu = Object.FindObjectOfType<GunSelectUI>();
+            if (gsu != null) { try { gsu.Hide(); } catch { } }
+            var um = UpgradeManager.instance;
+            if (um != null) { try { um.selectedGun = 0; } catch { } }
+            string gid = SessionState.GetString(K_GUNID, "AR");
+            var gm = GunManager.instance;
+            if (gm != null) { try { gm.EquipId(gid); } catch (System.Exception e) { Progress("[HR] EquipId 失败 " + e.Message); } }
+            DebugPanel.GodMode = true;
+            SessionState.SetInt("h_hrp", 1);
+            Progress("[HR] 开局 gun=" + gid + " 模式=" + (mv ? ("移动 " + spd.ToString("F1") + "m/s") : "静止"));
+            return;
+        }
+        if (ph == 1)
+        {
+            EnemyHealth cand = null;
+            foreach (var e in EnemyHealth.All) { if (e != null && !e.isdead) { cand = e; break; } }
+            if (cand == null) return;
+            hrE = cand;
+            hrE.maxHp = 100000; hrE.starth = 100000;
+            var ag = hrE.GetComponent<UnityEngine.AI.NavMeshAgent>(); if (ag != null) ag.enabled = false;
+            var emv = hrE.GetComponent<EnemyMovement>(); if (emv != null) emv.enabled = false;
+            SessionState.SetInt("h_hrp", 2);
+            SessionState.SetInt("h_hrn", 0);
+            SessionState.SetFloat("h_hrw", -999f);
+            SessionState.SetFloat("h_hrt0", Time.time);
+            SessionState.SetFloat("h_hrd0", Time.time);
+            Progress("[HR] 目标已就位");
+            return;
+        }
+        if (hrE == null) return;
+
+        foreach (var e in EnemyHealth.All)
+            if (e != null && e != hrE && e.gameObject.activeSelf) e.gameObject.SetActive(false);
+
+        int di = SessionState.GetInt("h_hrdi", 0);
+        float r = HrDist[di];
+        Vector3 c = new Vector3(pl.transform.position.x, hrE.transform.position.y, pl.transform.position.z);
+        float ang = mv ? (Time.time - SessionState.GetFloat("h_hrt0", Time.time)) * (spd / Mathf.Max(0.5f, r)) : 0f;
+        hrE.transform.position = c + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * r;
+        Physics.SyncTransforms();
+
+        var cam = Camera.main;
+        if (cam != null)
+        {
+            Vector3 sp = cam.WorldToScreenPoint(hrE.transform.position + Vector3.up * 0.4f);
+            if (sp.z > 0f) AimSolver.ScreenOverride = new Vector2(sp.x, sp.y);
+        }
+        var wr = pl.GetComponentInChildren<WeaponRuntime>(true);
+        if (wr == null || wr.def == null) return;
+        int n0 = SessionState.GetInt("h_hrn", 0);
+        if (n0 == 0 && Time.time - SessionState.GetFloat("h_hrd0", 0f) < 1.5f) return;
+        float iv = CombatUtil.FireInterval(wr.def.fireInterval, CombatUtil.IsFusion(wr.def));
+        if (Time.time - SessionState.GetFloat("h_hrw", -999f) < iv * 1.02f) return;
+        SessionState.SetFloat("h_hrw", Time.time);
+
+        if (n0 == 0) SessionState.SetInt("h_hrhp0", hrE.starth);
+        int hpBefore = hrE.starth;
+        AimSolver.Solve();
+        var mi = typeof(WeaponRuntime).GetMethod("Shoot", BindingFlags.NonPublic | BindingFlags.Instance);
+        if (mi != null) { try { mi.Invoke(wr, null); } catch { } }
+        int n = n0 + 1;
+        SessionState.SetInt("h_hrn", n);
+        if (System.Environment.GetEnvironmentVariable("GB_H_GEO") == "1")
+            Progress("[SHOT] d=" + r.ToString("F0") + " #" + n + " dmg=" + (hpBefore - hrE.starth)
+                + " hitpt=" + (AimSolver.HasSolution ? AimSolver.HitPoint.ToString("F2") : "none"));
+
+        if (n >= 15)
+        {
+            int dmg = SessionState.GetInt("h_hrhp0", 100000) - hrE.starth;
+            float exp = wr.def.damage > 0f ? wr.def.damage : wr.def.explosionDamage;
+            int hits = exp > 0f ? Mathf.Clamp(Mathf.RoundToInt(dmg / exp), 0, n) : 0;
+            string line = "[HR] " + wr.def.id + "  d=" + r.ToString("F0") + "m  "
+                + (mv ? ("移动 " + spd.ToString("F1") + "m/s") : "静止")
+                + "  发=" + n + "  伤害=" + dmg + "  命中≈" + hits + "  (" + (100 * hits / n) + "%)";
+            Progress(line);
+            SessionState.SetString("h_hrs", SessionState.GetString("h_hrs", "") + line + "\n");
+            di++;
+            SessionState.SetInt("h_hrn", 0);
+            SessionState.SetFloat("h_hrt0", Time.time);
+            SessionState.SetFloat("h_hrd0", Time.time);
+            if (di >= HrDist.Length)
+            {
+                SessionState.SetInt("h_hrp", 4);
+                Progress("[HR] 全部完成");
+                Finish(false);
+                return;
+            }
+            SessionState.SetInt("h_hrdi", di);
+        }
+    }
+    // ==================== 【P3-6f A/B】枪械对比 ====================
+    static void AbTick(GameObject pl)
+    {
+        if (SessionState.GetInt("h_hr", 0) == 1) { HrTick(pl); return; }
+        // 1) 开局：收封面/选枪面板，装上指定枪
+        if (SessionState.GetInt(K_ABC, 0) == 0 && Time.time > 1.5f)
+        {
+            SessionState.SetInt(K_ABC, 1);
+            var cov = GameObject.Find("GunbondCover");
+            if (cov != null) cov.SetActive(false);
+            CoverUI.isOpen = false;
+            var gsu = Object.FindObjectOfType<GunSelectUI>();
+            if (gsu != null) { try { gsu.Hide(); } catch { } }
+            var um = UpgradeManager.instance;
+            if (um != null) { try { um.selectedGun = 0; } catch { } }
+            string gid = SessionState.GetString(K_GUNID, "");
+            var gm = GunManager.instance;
+            if (gm != null && !string.IsNullOrEmpty(gid))
+            {
+                try { gm.EquipId(gid); }
+                catch (System.Exception e) { Progress("[AB] EquipId 失败 " + gid + " : " + e.Message); }
+            }
+            var wr0 = pl.GetComponentInChildren<WeaponRuntime>(true);
+            Progress("[AB] 开局 gun=" + gid
+                + "  def=" + (wr0 != null && wr0.def != null ? wr0.def.id : "null")
+                + "  dmg=" + (wr0 != null && wr0.def != null ? wr0.def.damage.ToString("F1") : "?")
+                + "  iv=" + (wr0 != null && wr0.def != null ? wr0.def.fireInterval.ToString("F2") : "?")
+                + "  mat=" + (long)MaterialWallet.mat
+                + "  tier=" + (LevelDirector.instance != null ? LevelDirector.instance.difficultyTier : -1));
+        }
+
+        var wr = pl.GetComponentInChildren<WeaponRuntime>(true);
+        if (wr == null || wr.def == null) return;
+
+        // 2) 自动瞄准：把准星屏幕点设到最近敌人
+        EnemyHealth best = null; float bd = 80f;
+        foreach (var e in EnemyHealth.All)
+        {
+            if (e == null) continue;
+            float d = Vector3.Distance(e.transform.position, pl.transform.position);
+            if (d < bd) { bd = d; best = e; }
+        }
+        var cam = Camera.main;
+        if (best != null && cam != null)
+        {
+            Vector3 sp = cam.WorldToScreenPoint(best.transform.position + Vector3.up * 0.5f);
+            if (sp.z > 0f) AimSolver.ScreenOverride = new Vector2(sp.x, sp.y);
+        }
+
+        // 3) 走位：追到 9m 就停（所有枪同一套，保证 A/B 公平）
+        var rb = pl.GetComponent<Rigidbody>();
+        Vector3 pp = rb != null ? rb.position : pl.transform.position;
+        if (best != null)
+        {
+            Vector3 ep = new Vector3(best.transform.position.x, pp.y, best.transform.position.z);
+            Vector3 dirv = (ep - pp);
+            if (dirv.sqrMagnitude > 1e-4f) dirv.Normalize();
+            // ??????????<7m ?????????????
+            Vector3 want = bd > 12f ? dirv : (bd < 7f ? -dirv : Vector3.zero);
+            if (want.sqrMagnitude > 1e-4f)
+            {
+                Vector3 step = pp + want * 4.8f * Time.deltaTime;
+                if (rb != null) rb.MovePosition(step); else pl.transform.position = step;
+            }
+        }
+
+        // 4) 真实开火：按武器真实射速（融合件吃 CombatUtil.fusionFireRateMul）
+        float ivEff = CombatUtil.FireInterval(wr.def.fireInterval, CombatUtil.IsFusion(wr.def));
+        int dn = SessionState.GetInt("h_abdn", 0);
+        if (dn < 4 && best != null && cam != null)
+        {
+            SessionState.SetInt("h_abdn", dn + 1);
+            Progress("[ABDIAG] Screen=" + Screen.width + "x" + Screen.height
+                + " cam.px=" + cam.pixelWidth + "x" + cam.pixelHeight
+                + " ov=" + (AimSolver.ScreenOverride.HasValue ? AimSolver.ScreenOverride.Value.ToString("F0") : "null")
+                + " yaw=" + AimSolver.Yaw.ToString("F1")
+                + " hit=" + AimSolver.HitPoint.ToString("F2")
+                + " enemy=" + best.transform.position.ToString("F2")
+                + " dist=" + bd.ToString("F2"));
+        }
+        if (Time.time - SessionState.GetFloat(K_ABF, -999f) < ivEff * 1.02f) return;
+        SessionState.SetFloat(K_ABF, Time.time);
+        var mi = typeof(WeaponRuntime).GetMethod("Shoot", BindingFlags.NonPublic | BindingFlags.Instance);
+        if (mi == null) return;
+        SessionState.SetInt(K_RF, SessionState.GetInt(K_RF, 0) + 1);
+        try { mi.Invoke(wr, null); } catch { }
+    }
+
     // ==================== 机器人 ====================
     static void Bot(GameObject pl, float shotIv, float wpIv)
     {
@@ -1237,6 +1457,19 @@ public static class P2_5_PlayHarness
         sb.AppendLine("[边界] 最大 |coord| = " + SessionState.GetFloat(K_MAXC, 0f).ToString("F2") + " m（墙在 40.0）");
         sb.AppendLine("[寻路] Agent 离网采样(出生3s后) = " + SessionState.GetInt(K_OFFNAV, 0) + "   卡死>2.5s 累计 = " + SessionState.GetInt(K_STUCK, 0));
         sb.AppendLine("[健全] NaN/Inf 位置采样 = " + SessionState.GetInt(K_NAH, 0) + "   Console Error/Exception = " + errCount);
+        if (SessionState.GetInt("h_hr", 0) == 1)
+            sb.AppendLine("---- 单发命中率 ----\n" + SessionState.GetString("h_hrs", "(无结果)"));
+        if (SessionState.GetInt(K_AB, 0) == 1)
+        {
+            var wrf = (GameObject.FindGameObjectWithTag("Player") != null)
+                ? GameObject.FindGameObjectWithTag("Player").GetComponentInChildren<WeaponRuntime>(true) : null;
+            sb.AppendLine("[AB] gun=" + SessionState.GetString(K_GUNID, "")
+                + "  def=" + (wrf != null && wrf.def != null ? wrf.def.id : "null")
+                + "  result=" + (abResult == "" ? "(超时未结束)" : abResult)
+                + "  ShotsFired=" + WeaponRuntime.ShotsFired
+                + "  mat=" + (long)MaterialWallet.mat
+                + "  帧=" + frames);
+        }
         if (SessionState.GetInt(K_AIM2, 0) == 1)
             sb.AppendLine("[AIM2] 样本=" + aim2Samples
                 + "  准星-鼠标 max=" + maxRetErr.ToString("F2") + "px"
