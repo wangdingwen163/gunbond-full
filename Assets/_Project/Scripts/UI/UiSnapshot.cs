@@ -13,7 +13,14 @@ public static class UiSnapshot
 
     public static bool Enabled
     {
-        get { return System.Environment.GetEnvironmentVariable("GUNBOND_UICAP") == "1"; }
+        get { return System.Environment.GetEnvironmentVariable("GUNBOND_UICAP") == "1"
+                  || System.Environment.GetEnvironmentVariable("GUNBOND_SCENE") == "1"; }
+    }
+
+    /// <summary>【P4-9】GUNBOND_SCENE=1：跳过封面直接进战斗，5.5s 截一张场景图（美术评审用）</summary>
+    static bool SceneMode
+    {
+        get { return System.Environment.GetEnvironmentVariable("GUNBOND_SCENE") == "1"; }
     }
 
     static string DumpCanvases()
@@ -63,6 +70,42 @@ public static class UiSnapshot
 
         float el = Time.realtimeSinceStartup - t0;
 
+        if (SceneMode)
+        {
+            if (step == 0 && el > 1.2f)
+            {
+                var um = UpgradeManager.instance;
+                if (um == null) return;          // 等 Boot 建好再推状态
+                CoverUI.isOpen = false;
+                var gsu = Object.FindObjectOfType<GunSelectUI>();
+                if (gsu != null) { try { gsu.Hide(); } catch { } }
+                try { um.selectedGun = 2; } catch { }
+                // 场景评审：把所有 Overlay 画布关掉，只留 3D 画面（HUD/封面/准星都不挡）
+                var cans = Object.FindObjectsOfType<Canvas>(true);
+                for (int i = 0; i < cans.Length; i++)
+                    if (cans[i] != null && cans[i].renderMode == RenderMode.ScreenSpaceOverlay)
+                        cans[i].gameObject.SetActive(false);
+                ApplyLook();
+                step = 1;
+                Debug.Log("[SCENE] 已进战斗，等待 5.5s 截图");
+            }
+            else if (step == 1 && el > 5.5f)
+            {
+                step = 2;
+                string look = System.Environment.GetEnvironmentVariable("GUNBOND_LOOK");
+                if (string.IsNullOrEmpty(look)) look = "current";
+                string p = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "scene_" + look + ".png");
+                ScreenCapture.CaptureScreenshot(p);
+                Debug.Log("[SCENE] 截图 -> " + p);
+            }
+            else if (step == 2 && el > 6.5f)
+            {
+                step = 3;
+                Application.Quit();
+            }
+            return;
+        }
+
         if (step == 0 && el > 1.2f)
         {
             step = 1;
@@ -82,5 +125,49 @@ public static class UiSnapshot
             step = 3;
             Application.Quit();
         }
+    }
+
+    /// <summary>【P4-9】GUNBOND_LOOK=warm|cool|neutral：只改光照/雾/环境色，便于同机位对比</summary>
+    static void ApplyLook()
+    {
+        string look = System.Environment.GetEnvironmentVariable("GUNBOND_LOOK");
+        if (string.IsNullOrEmpty(look) || look == "current") return;
+
+        var keyGo = GameObject.Find("GUNBOND_KeyLight");
+        var fillGo = GameObject.Find("GUNBOND_FillLight");
+        Light key = keyGo != null ? keyGo.GetComponent<Light>() : null;
+        Light fill = fillGo != null ? fillGo.GetComponent<Light>() : null;
+
+        if (look == "warm")
+        {
+            if (key != null) { key.color = new Color(1f, 0.86f, 0.68f); key.intensity = 1.35f; }
+            if (fill != null) { fill.color = new Color(0.45f, 0.55f, 0.75f); fill.intensity = 0.50f; }
+            RenderSettings.ambientSkyColor = new Color(0.34f, 0.29f, 0.26f);
+            RenderSettings.ambientEquatorColor = new Color(0.24f, 0.21f, 0.19f);
+            RenderSettings.ambientGroundColor = new Color(0.12f, 0.10f, 0.08f);
+            RenderSettings.fogColor = new Color(0.16f, 0.13f, 0.12f);
+            RenderSettings.fogDensity = 0.012f;
+        }
+        else if (look == "cool")
+        {
+            if (key != null) { key.color = new Color(0.72f, 0.82f, 1f); key.intensity = 1.30f; }
+            if (fill != null) { fill.color = new Color(0.40f, 0.55f, 0.85f); fill.intensity = 0.45f; }
+            RenderSettings.ambientSkyColor = new Color(0.20f, 0.24f, 0.32f);
+            RenderSettings.ambientEquatorColor = new Color(0.16f, 0.18f, 0.24f);
+            RenderSettings.ambientGroundColor = new Color(0.08f, 0.09f, 0.12f);
+            RenderSettings.fogColor = new Color(0.09f, 0.11f, 0.15f);
+            RenderSettings.fogDensity = 0.012f;
+        }
+        else if (look == "neutral")
+        {
+            if (key != null) { key.color = new Color(1f, 0.97f, 0.92f); key.intensity = 1.40f; }
+            if (fill != null) { fill.color = new Color(0.60f, 0.62f, 0.70f); fill.intensity = 0.55f; }
+            RenderSettings.ambientSkyColor = new Color(0.28f, 0.28f, 0.30f);
+            RenderSettings.ambientEquatorColor = new Color(0.22f, 0.22f, 0.24f);
+            RenderSettings.ambientGroundColor = new Color(0.10f, 0.10f, 0.11f);
+            RenderSettings.fogColor = new Color(0.12f, 0.12f, 0.13f);
+            RenderSettings.fogDensity = 0.011f;
+        }
+        Debug.Log("[SCENE] look=" + look);
     }
 }
