@@ -39,8 +39,6 @@ public static class P2_5_BlackRimDiag
         if (fb != null) foreach (var r in fb.GetComponentsInChildren<Renderer>(true)) fbRends.Add(r);
         sb.AppendLine("FloorBase 渲染器 = " + fbRends.Count);
 
-        int W = 1200, H = 760;
-
         // A 现状
         Render(Views(), "A_现状");
 

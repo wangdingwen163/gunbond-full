@@ -344,27 +344,32 @@ public class CoverUI : MonoBehaviour
         //   （调色板与 HUD 的金色合成提示保持同一族，认一次就够）
         // 【R15 2026-10-23】鼎文：合成那行要排成一行（缩字号 / 加宽），
         //   并且「材料」「成长」照「操作」的模板走 —— 每项一行、每行各自配色、同字号行距。
+        // 【R20 2026-10-23】按鼎文确认的方案 A 重构三列：一个事实只出现一次，
+        //   操作列只放按键，材料列只讲资源循环，第三列只讲关间与生存。
+        //   数值全部对齐代码真值：50 开局 / 50 解锁 / 35 消耗 / 6 结果 / 20 补料 / 25 修补 / 15 折算 / 150 超血。
         CreateHelpBlock(card.transform, new Vector2(-330f, 24f), "操作",
             "<color=#86C9FF>WASD 移动</color>\n"
-            + "<color=#8FE39A>鼠标瞄准（准星指哪打哪）</color>\n"
-            + "<color=#FFC178>左键射击</color>\n"
-            + "<color=#FFD166>按E 合成第二把枪（材料≥50）</color>\n"
-            + "<color=#A8A49C>P 暂停 / Esc 退出</color>");
-        CreateHelpBlock(card.transform, new Vector2(0f, 24f), "材料",
-            "<color=#FFD166>开局 60 材料，开枪会消耗</color>\n"
-            + "<color=#8FE39A>击杀掉落材料</color>\n"
-            + "<color=#86C9FF>每关结束三选一</color>\n"
-            + "<color=#FF8A7A>强化</color> / <color=#8FE39A>补给</color> / <color=#86C9FF>修补</color>\n"
-            + "<color=#FF8A7A>强化会同时强化敌人</color>");
-        CreateHelpBlock(card.transform, new Vector2(330f, 24f), "成长",
-            "<color=#FFD166>材料到 50 = 合成一次</color>\n"
-            + "<color=#A8A49C>（每把枪能配 3 种结果）</color>\n"
-            + "<color=#8FE39A>红心：残血回 5，满血回 10</color>\n"
-            + "<color=#A8A49C>满血可超血，会缓慢衰减</color>");
+            + "<color=#8FE39A>鼠标瞄准</color>\n"
+            + "<color=#FFC178>左键射击（耗料）</color>\n"
+            + "<color=#FFD166>E 键 合成第二类枪（50 料解锁）</color>\n"
+            + "<color=#A8A49C>Esc 暂停 / 继续</color>");
+        CreateHelpBlock(card.transform, new Vector2(0f, 24f), "材料=子弹",
+            "<color=#FFD166>材料 = 子弹，开枪就耗</color>\n"
+            + "<color=#FFD166>开局 50，击杀掉落</color>\n"
+            + "<color=#86C9FF>每波开局自动补料</color>\n"
+            + "<color=#FF8A7A>见底：4 杀 / Q 20 血换 15 料</color>\n"
+            + "<color=#FFD166>合成一次扣 35 料，6 种结果</color>");
+        CreateHelpBlock(card.transform, new Vector2(330f, 24f), "关间与生存",
+            "<color=#FFD166>每关结束：强化/补给/修补</color>\n"
+            + "<color=#FF8A7A>强化：10 种增益 + 敌人变强</color>\n"
+            + "<color=#8FE39A>补给 +20 料 / 修补 +25 血</color>\n"
+            + "<color=#A8A49C>满血修补折 15 料</color>\n"
+            + "<color=#8FE39A>红心 +5，满血 +10</color>\n"
+            + "<color=#86C9FF>超血 150，8 秒后衰减</color>");
 
-        CreateMenuButton(card.transform, "开始游戏", new Vector2(-330f, 60f),
+        CreateMenuButton(card.transform, "开始游戏", new Vector2(-240f, 60f),
             new Color(0.72f, 0.28f, 0.08f, 0.95f), StartGameSkipTutorial);
-        CreateMenuButton(card.transform, "返回封面", new Vector2(330f, 60f),
+        CreateMenuButton(card.transform, "返回封面", new Vector2(240f, 60f),
             new Color(0.28f, 0.28f, 0.3f, 0.95f), CloseTutorial);
 
         tutorialPanel.SetActive(false);

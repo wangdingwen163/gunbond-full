@@ -39,7 +39,22 @@ public class GameManager : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoBoot()
     {
+        ApplyPerfSettings();
         EnsureExists();
+    }
+
+    /// <summary>【R3 2026-10-23】P3 收尾：帧率上限 60 + Release 不写栈。
+    ///   Release 下 Log/Warning 只留内容不留堆栈（试玩日志回收体积小一半）；
+    ///   Error/Exception 保留 ScriptOnly 堆栈，定位问题够用。</summary>
+    static void ApplyPerfSettings()
+    {
+        Application.targetFrameRate = 60;
+        if (Application.isEditor) return;
+        Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+        Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
+        Application.SetStackTraceLogType(LogType.Assert, StackTraceLogType.None);
+        Application.SetStackTraceLogType(LogType.Error, StackTraceLogType.ScriptOnly);
+        Application.SetStackTraceLogType(LogType.Exception, StackTraceLogType.ScriptOnly);
     }
 
     public static void EnsureExists()

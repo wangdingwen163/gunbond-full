@@ -26,6 +26,12 @@ public static class P2_5_PlayHarness
     const string K_AIM="h_aim";
     const string K_AIM2="h_aim2";   // 【v0.2f】准星/相机射线/枪口射线/转身误差 四合一探针
     const string K_WALL="h_wall";   // 【v0.2f】贴墙：枪口射线 vs 相机射线 的落点差（像素）
+    const string K_PERF="h_perf";   // 【R3】GB_H_PERF=1 帧时间 / GC / 内存采样
+
+    // 【R3 2026-10-23】性能采样（只在一次 Play 会话内累计，domain reload 会清空）
+    static readonly List<float> perfDt = new List<float>();
+    static long perfGc0, perfPeak;
+    static int perfFrame = -1;   // 去重：EditorApplication.update 可能一帧跑多次
     const string K_FIRE="h_fire", K_TGF="h_tgf";
     const string K_PLAY="h_play";   // GB_H_PLAY=1 -> 强行进入 Playing（验 BGM 切战斗曲）
     const string K_SPL="h_spl", K_SPLS="h_spls", K_SPLID="h_splid", K_SPLHP0="h_splhp0", K_SPLMAX="h_splmx", K_SPLHP="h_splhp";   // GB_H_SPLIT=1 分裂命中验证
@@ -129,6 +135,7 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_PLAY, EnvI("GB_H_PLAY", 0));
         SessionState.SetInt(K_AIM2, EnvI("GB_H_AIM2", 0));
         SessionState.SetInt(K_WALL, EnvI("GB_H_WALL", 0));
+        SessionState.SetInt(K_PERF, EnvI("GB_H_PERF", 0));
         aim2Samples = 0; maxRetErr = maxCamErr = maxMuzzleErr = maxYawErr = maxGunErr = 0f;
         aim2MinYaw = 9999f; aim2MaxYaw = -9999f;
         SessionState.SetInt("h_ohm", EnvI("GB_H_OVERHEAL", 0));   // 【P3-13】超血验证
@@ -498,6 +505,16 @@ public static class P2_5_PlayHarness
 
         int frames = SessionState.GetInt(K_FR, 0) + 1; SessionState.SetInt(K_FR, frames);
         var pl = GameObject.FindGameObjectWithTag("Player");
+
+        // 【R3】帧时间 / GC / 内存采样（只读，不影响游戏）
+        if (SessionState.GetInt(K_PERF, 0) == 1 && Time.timeScale > 0f && Time.frameCount != perfFrame)
+        {
+            perfFrame = Time.frameCount;
+            if (perfDt.Count == 0) perfGc0 = System.GC.GetTotalMemory(false);
+            perfDt.Add(Time.unscaledDeltaTime);
+            long gm = System.GC.GetTotalMemory(false);
+            if (gm > perfPeak) perfPeak = gm;
+        }
 
         try
         {
@@ -1284,6 +1301,25 @@ public static class P2_5_PlayHarness
     // ==================== 【v0.2f】贴墙测试 ====================
     /// <summary>把玩家挪到北墙前 3m，全屏找「相机射线打到 Wall」的点，
     /// 再量同一目标点用枪口起算会偏多少像素。旧做法（枪口起算）的误差就是它。</summary>
+    /// <summary>
+    /// 【P4-6a 2026-10-23】贴墙探针重写：旧版 0 样本（只认准星射线首击是 TMP_Wall，
+    /// 一旦先打到地面/掩体就 continue，最后输出「没有射到」）。
+    /// 现在三件事一起量：
+    ///   ① 新命中射线（相机射线）落点 vs 准星点 —— 应为 0px
+    ///   ② 旧实现（枪口朝准星点）落点 vs 准星点 —— 贴墙时的真实误差，>=0
+    ///   ③ 反射调用 ComputeShot，核对它返回的就是相机射线（而不是枪口）
+    /// 另外记录首击命中的 collider 名字，探针再坏也能看出打到什么。
+    /// </summary>
+    /// <summary>
+    /// 【P4-6a 2026-10-23】贴墙探针重写。旧版 0 样本：只要准星射线第一下不是 TMP_Wall 就 continue，
+    /// 最后输出「没有射到」，既不报打到了什么，也永远给不出误差。
+    ///
+    /// 现在一次量三件事（全用 Raycast，不做平面解析）：
+    ///   ① 新实现：ScreenOverride=准星像素 → AimSolver.Solve() → 反射调用 ComputeShot，
+    ///      拿真实 origin/dir 再打一次，落点应回到同一个像素（偏差 ~0）
+    ///   ② 旧实现：枪口 + 水平 yaw 方向（HIT-GEO 之前的真实做法）打同一点，落点偏多少像素
+    ///   ③ 自诊断：每个样本的相机射线首击是谁（TMP_Wall / 地面 / 掩体 / miss）
+    /// </summary>
     static void WallTest(GameObject pl)
     {
         var rb = pl.GetComponent<Rigidbody>();
@@ -1294,59 +1330,98 @@ public static class P2_5_PlayHarness
         Camera cam = Camera.main;
         if (cam == null) { Progress("[WALLTEST] no camera"); return; }
 
-        // 在玩家正前方（沿相机水平前向）临时立一面 4m x 1.2m 的墙。
-        // 这样不依赖场景里墙的位置，也能保证它在相机视野内。
+        // 收掉封面，确保相机/玩家处在真实 Playing 状态
+        var cov = GameObject.Find("GunbondCover");
+        if (cov != null) cov.SetActive(false);
+        CoverUI.isOpen = false;
+        var um = UpgradeManager.instance;
+        if (um != null) { try { um.selectedGun = 2; } catch { } }
+        Physics.SyncTransforms();
+
         Vector3 fwd = cam.transform.forward; fwd.y = 0f;
         if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.forward;
         fwd.Normalize();
+
+        Vector3 C = spot + fwd * 3.2f + Vector3.up * 1.0f;
         var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
         wall.name = "TMP_Wall";
-        wall.transform.position = spot + fwd * 3.5f + Vector3.up * 0.6f;
+        wall.transform.position = C;
         wall.transform.rotation = Quaternion.LookRotation(fwd);
         wall.transform.localScale = new Vector3(4f, 1.2f, 0.3f);
-        // 新建的碰撞体必须同步一次才进物理场景，否则同帧 Raycast 看不见它
         Physics.SyncTransforms();
 
         var wr = pl.GetComponentInChildren<WeaponRuntime>(true);
-        Vector3 muzzle = wr != null ? wr.transform.position : spot;
+        Vector3 muzzle = wr != null ? wr.transform.position : spot + Vector3.up * 1.0f;
+        var mi = wr != null ? typeof(WeaponRuntime).GetMethod("ComputeShot",
+            BindingFlags.Instance | BindingFlags.NonPublic) : null;
 
-        // 直接取墙面上几个世界点：中心 / 左右各 1m / 上沿，投影到屏幕再反算射线。
-        //   不靠网格扫描，避免墙太小被漏掉。
         Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
-        Vector3[] pts = new Vector3[]
+        float[] dxs = { -1.3f, 0f, 1.3f };
+        float[] dys = { -0.4f, 0f, 0.4f };
+
+        int n = 0, camWall = 0, other = 0, legacyMiss = 0;
+        float maxNew = 0f, maxAng = 0f, maxLegacy = 0f;
+        string firstOther = "-";
+
+        for (int ix = 0; ix < dxs.Length; ix++)
         {
-            wall.transform.position,
-            wall.transform.position + right * 1.0f,
-            wall.transform.position - right * 1.0f,
-            wall.transform.position + Vector3.up * 0.45f,
-        };
-
-        float best = 0f; int miss = 0; string info = "(没有射到 TMP_Wall 的点)";
-        for (int i = 0; i < pts.Length; i++)
-        {
-            Vector2 p = cam.WorldToScreenPoint(pts[i]);
-            Ray cr = cam.ScreenPointToRay(p);
-            RaycastHit ch;
-            if (!Physics.Raycast(cr, out ch, 60f, AimSolver.Mask, QueryTriggerInteraction.Ignore)) continue;
-            if (ch.collider == null || ch.collider.name != "TMP_Wall") continue;
-
-            Vector3 md = ch.point - muzzle;
-            if (md.sqrMagnitude < 1e-6f) continue;
-            RaycastHit mh;
-            bool got = Physics.Raycast(muzzle, md.normalized, out mh, 60f, AimSolver.Mask, QueryTriggerInteraction.Ignore);
-            if (!got || mh.collider == null || mh.collider.name != "TMP_Wall") { miss++; continue; }
-
-            float d = Vector2.Distance(cam.WorldToScreenPoint(ch.point), cam.WorldToScreenPoint(mh.point));
-            if (d > best)
+            for (int iy = 0; iy < dys.Length; iy++)
             {
-                best = d;
-                info = "sp=(" + p.x.ToString("F0") + "," + p.y.ToString("F0") + ")"
-                     + " 相机命中=(" + ch.point.x.ToString("F2") + "," + ch.point.y.ToString("F2") + "," + ch.point.z.ToString("F2") + ")"
-                     + " 枪口命中=(" + mh.point.x.ToString("F2") + "," + mh.point.y.ToString("F2") + "," + mh.point.z.ToString("F2") + ")";
+                Vector3 P = C + right * dxs[ix] + Vector3.up * dys[iy];
+                Vector2 sp = cam.WorldToScreenPoint(P);
+                Ray cr = cam.ScreenPointToRay(sp);
+                n++;
+
+                RaycastHit ch;
+                if (Physics.Raycast(cr, out ch, 60f, AimSolver.Mask, QueryTriggerInteraction.Ignore)
+                    && ch.collider != null && ch.collider.name == "TMP_Wall") camWall++;
+                else
+                {
+                    other++;
+                    if (firstOther == "-")
+                        firstOther = ch.collider != null ? ch.collider.name : "miss";
+                }
+
+                // ① 新实现：准星像素 -> Solve -> ComputeShot（反射）
+                if (mi != null)
+                {
+                    AimSolver.ScreenOverride = sp;
+                    AimSolver.Solve();
+                    object[] a = new object[] { Vector3.zero, Vector3.zero, 0f, Vector3.zero };
+                    mi.Invoke(wr, a);
+                    Vector3 o = (Vector3)a[0];
+                    Vector3 d = (Vector3)a[1];
+                    float shotAng = Vector3.Angle(d, cr.direction);
+                    RaycastHit nh;
+                    if (Physics.Raycast(o, d, out nh, 60f, AimSolver.Mask, QueryTriggerInteraction.Ignore))
+                        maxNew = Mathf.Max(maxNew,
+                            Vector2.Distance(cam.WorldToScreenPoint(nh.point), sp));
+                    maxAng = Mathf.Max(maxAng, shotAng);
+                }
+
+                // ② 旧实现：枪口 + 水平 yaw
+                Vector3 dirOld = AimSolver.HorizontalDir;
+                RaycastHit mh;
+                if (!Physics.Raycast(muzzle, dirOld, out mh, 60f, AimSolver.Mask, QueryTriggerInteraction.Ignore)
+                    || mh.collider == null || mh.collider.name != "TMP_Wall")
+                {
+                    legacyMiss++;
+                }
+                else
+                {
+                    maxLegacy = Mathf.Max(maxLegacy,
+                        Vector2.Distance(cam.WorldToScreenPoint(mh.point), sp));
+                }
             }
         }
+
+        AimSolver.ScreenOverride = null;
         Object.DestroyImmediate(wall);
-        Progress("[WALLTEST] 枪口射线 vs 相机射线 最大落点差=" + best.ToString("F1") + "px  脱靶=" + miss + "/" + pts.Length + "  " + info);
+        Progress("[WALLTEST] 样本=" + n + "/9 相机射线命中墙=" + camWall + " 其他=" + other + "(" + firstOther + ")"
+            + " | 新射线偏差max=" + maxNew.ToString("F1") + "px 方向差=" + maxAng.ToString("F2") + "deg"
+            + " | 旧式(枪口+水平yaw)最大偏差=" + maxLegacy.ToString("F0") + "px 脱靶=" + legacyMiss + "/" + n
+            + " | cam=" + cam.transform.position.ToString("F1")
+            + " muzzle=" + muzzle.ToString("F2"));
     }
 
     // ==================== 【v0.2f】AIM2 探针 ====================
@@ -1742,6 +1817,25 @@ public static class P2_5_PlayHarness
         sb.AppendLine("[边界] 最大 |coord| = " + SessionState.GetFloat(K_MAXC, 0f).ToString("F2") + " m（墙在 40.0）");
         sb.AppendLine("[寻路] Agent 离网采样(出生3s后) = " + SessionState.GetInt(K_OFFNAV, 0) + "   卡死>2.5s 累计 = " + SessionState.GetInt(K_STUCK, 0));
         sb.AppendLine("[健全] NaN/Inf 位置采样 = " + SessionState.GetInt(K_NAH, 0) + "   Console Error/Exception = " + errCount);
+
+        // 【R3】性能汇总：平均 / p95 / 最大帧时间 + GC 峰值
+        if (SessionState.GetInt(K_PERF, 0) == 1 && perfDt.Count > 0)
+        {
+            var arr = new List<float>(perfDt); arr.Sort();
+            // 载入/切场景会有一次 >0.5s 的 hitch，平均会被它拉低，单独统计
+            var clean = new List<float>();
+            int hitch = 0;
+            for (int i = 0; i < arr.Count; i++) { if (arr[i] > 0.5f) hitch++; else clean.Add(arr[i]); }
+            float sum = 0f;
+            for (int i = 0; i < clean.Count; i++) sum += clean[i];
+            float avg = clean.Count > 0 ? sum / clean.Count : 0f;
+            int pi = Mathf.Clamp(Mathf.RoundToInt(clean.Count * 0.95f) - 1, 0, Mathf.Max(0, clean.Count - 1));
+            float p95 = clean.Count > 0 ? clean[pi] : 0f;
+            sb.AppendLine("[PERF] 采样=" + arr.Count + " 帧（hitch>0.5s=" + hitch + "）  平均="
+                + (avg * 1000f).ToString("F2") + "ms（" + (avg > 0f ? (1f / avg).ToString("F1") : "?")
+                + " fps）  p95=" + (p95 * 1000f).ToString("F2") + "ms  max=" + (arr[arr.Count - 1] * 1000f).ToString("F2")
+                + "ms  GC 起始=" + (perfGc0 / 1048576f).ToString("F1") + "MB 峰值=" + (perfPeak / 1048576f).ToString("F1") + "MB");
+        }
         if (SessionState.GetInt("h_hr", 0) == 1)
             sb.AppendLine("---- 单发命中率 ----\n" + SessionState.GetString("h_hrs", "(无结果)"));
         if (SessionState.GetInt(K_AB, 0) == 1)

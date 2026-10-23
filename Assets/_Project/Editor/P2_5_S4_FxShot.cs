@@ -101,8 +101,7 @@ public static class P2_5_S4_FxShot
                 + " 材质渲染队列=" + (m != null ? m.renderQueue.ToString() : "-")
                 + " bounds=" + r.bounds.size.ToString("F2"));
         }
-        bool hasLight = false;
-        foreach (var l in go.GetComponentsInChildren<Light>(true)) { l.enabled = false; hasLight = true; }
+        foreach (var l in go.GetComponentsInChildren<Light>(true)) { l.enabled = false; }
 
         var camGo = new GameObject("IsoCam");
         var c = camGo.AddComponent<Camera>();

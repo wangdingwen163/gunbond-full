@@ -25158,8 +25158,8 @@ MonoBehaviour:
   waveClearDelay: 1.2
   waveTimeout: 55
   bossTimeout: 120
-  waveSupply: 12
-  supplyPerEnemy: 1.3
+  waveSupply: 10
+  supplyPerEnemy: 1
   spawnRateMul: 1
   difficultyTier: 1
   levelSpeedStep: 0.08

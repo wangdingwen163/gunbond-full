@@ -37,7 +37,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2j";
+    public const string RunVersion = "0.2l";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -51,8 +51,8 @@ public class LevelDirector : MonoBehaviour
     public float bossTimeout = 120f;    // 【P3-7】首领阶段上限（原来写死 240s）
 
     [Header("弹药节奏（P3-7 / ISS-23）")]
-    public int waveSupply = 20;         // 每波开始补的「料」（材料 = 子弹）—— 【P3-12】现在当「每波最少补给」
-    public float supplyPerEnemy = 1.3f; // 【P3-12】每波补给 = max(waveSupply, 怪数 × 本值)：怪多了弹药跟着涨
+    public int waveSupply = 10;         // 每波开始补的「料」（材料 = 子弹）—— 【P3-12】现在当「每波最少补给」
+    public float supplyPerEnemy = 1.0f; // 【P3-12】每波补给 = max(waveSupply, 怪数 × 本值)：怪多了弹药跟着涨
     // 【P3-7 治根】波内枯竭交给 FamineGuard 的「危机窗口」（A）；
     //   原先的「饥荒救援 +5/10s」与 A 语义打架，已删除 —— 波间补给是节奏，波内枯竭是张力。
     [Tooltip("枯竭期刷怪提速倍数，由 FamineGuard 运行时改写")]

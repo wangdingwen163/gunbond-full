@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEditor;
+#pragma warning disable 0618   // NavigationStatic 已废弃，但本项目仍需按旧 flag 清理
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;

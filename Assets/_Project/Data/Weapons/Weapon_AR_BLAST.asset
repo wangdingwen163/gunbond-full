@@ -29,7 +29,7 @@ MonoBehaviour:
   explosionFx: {fileID: 0}
   explosionSound: {fileID: 0}
   explosionFxLifetime: 0
-  hitExplosionCooldown: 0
+  hitExplosionCooldown: 0.4
   jetRange: 8
   jetRadius: 0.7
   burnDps: 0

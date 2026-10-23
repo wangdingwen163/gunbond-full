@@ -45,7 +45,7 @@ public static class P3_6f_TextFit
             "<color=#FFC178>左键射击</color>",
             "<color=#FFD166>按E 合成第二把枪（材料≥50）</color>",
             "<color=#A8A49C>P 暂停 / Esc 退出</color>",
-            "<color=#FFD166>开局 60 材料，开枪会消耗</color>",
+            "<color=#FFD166>开局 50 材料，开枪会消耗</color>",
             "<color=#8FE39A>击杀掉落材料</color>",
             "<color=#86C9FF>每关结束三选一</color>",
             "<color=#FF8A7A>强化</color> / <color=#8FE39A>补给</color> / <color=#86C9FF>修补</color>",
