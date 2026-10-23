@@ -11,6 +11,9 @@ public static class GunbondQuitGuard
 
     static GunbondQuitGuard()
     {
+        // 【2026-10-24】批处理/无头跑跳过：本守卫会在日志 15s 不增长时 taskkill /T /F 整棵进程树，
+        //   会把 AB/DPS 这类“跑到结束才写日志”的长跑验直接截断。
+        if (System.Environment.GetEnvironmentVariable("GUNBOND_NO_QUITGUARD") == "1") return;
         EditorApplication.wantsToQuit += OnWantsQuit;
     }
 
@@ -44,11 +47,19 @@ public static class GunbondQuitGuard
             {
                 try
                 {
+                    string dbg = Path.Combine(Path.GetDirectoryName(log), "quitguard.log");
+                    File.AppendAllText(dbg, System.DateTime.Now.ToString("HH:mm:ss") + " force-kill pid=" + System.Diagnostics.Process.GetCurrentProcess().Id + " logLen=" + len + System.Environment.NewLine);
+                }
+                catch { }
+                try
+                {
                     var me = System.Diagnostics.Process.GetCurrentProcess();
+                    // 正确做法：延时在本线程里做，不要用 cmd + timeout（重定向会让 timeout 直接失败）
+                    Thread.Sleep(1000);
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
                     {
-                        FileName = "cmd.exe",
-                        Arguments = "/c timeout /t 1 >nul & taskkill /PID " + me.Id + " /T /F",
+                        FileName = "taskkill.exe",
+                        Arguments = "/PID " + me.Id + " /T /F",
                         CreateNoWindow = true,
                         UseShellExecute = false
                     });

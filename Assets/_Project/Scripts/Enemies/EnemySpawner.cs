@@ -59,9 +59,10 @@ public class EnemySpawner : MonoBehaviour
         // ArtSwap.ApplyEnemy(go);
         if (go == null) return;
 
-        // 【P4-9 第四刀】接触阴影已随第二刀一起撤掉；敌人基色暂缓：
-        //   KayKit 骨架用的是 FBX 内嵌材质（顶点色/图集），实测 set _Color / _BaseColor 无效果，
-        //   要上色必须换成本工程的 GunbondToon 材质（v.color × _Color），待定后只改这一行。
+        // 【P4-9 第四刀】接触阴影已随第二刀一起撤掉。
+        //   敌人基色实验（GUNBOND_ENEMYTINT=1 才生效）：把 KayKit 内嵌材质换成本工程 GUNBOND/ToonLit，
+        //   这个 shader 的着色 = v.color × _Color，所以 _Color 能真正控色；换掉则敌人变成描边色块风格。
+        if (System.Environment.GetEnvironmentVariable("GUNBOND_ENEMYTINT") == "1") ApplyRoleTint(go);
 
         // 【P2.5-42】登场：破土 / 跳落 / 雾现（登场期间不可被打、不会乱走）
         if (entrance != EntranceStyle.None)
@@ -70,5 +71,41 @@ public class EnemySpawner : MonoBehaviour
             if (en == null) en = go.AddComponent<EnemyEntrance>();
             en.Begin(entrance);
         }
+    }
+
+    // 【P4-9 第四刀】按怪种换 toon 材质上基色（兔=米白 / 熊=深棕 / 象=灰蓝）
+    static Material[] roleMats;
+    static readonly Color[] RoleColors =
+    {
+        new Color(1.00f, 0.93f, 0.80f),   // 0 = Fast 兔：米白
+        new Color(0.42f, 0.30f, 0.22f),   // 1 = Tank 熊：深棕
+        new Color(0.50f, 0.56f, 0.66f)    // 2 = Big 象：灰蓝
+    };
+
+    static void ApplyRoleTint(GameObject go)
+    {
+        string n = go.name ?? "";
+        int role = n.Contains("Fast") ? 0 : n.Contains("Tank") ? 1 : n.Contains("Big") ? 2 : -1;
+        if (role < 0) return;
+
+        if (roleMats == null) roleMats = new Material[3];
+        if (roleMats[role] == null)
+        {
+            var sh = Shader.Find("GUNBOND/ToonLit");
+            if (sh == null) return;
+            var m = new Material(sh);
+            m.name = "M_EnemyRole_" + role;
+            m.SetColor("_Color", RoleColors[role]);
+            m.SetFloat("_EmissionStrength", 0.2f);
+            m.SetFloat("_RampSteps", 3f);
+            m.SetFloat("_RampLow", 0.45f);
+            m.SetFloat("_RimStrength", 0.25f);
+            m.SetFloat("_OutlineWidth", 0.02f);
+            roleMats[role] = m;
+        }
+
+        var rs = go.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < rs.Length; i++)
+            if (rs[i] != null) rs[i].sharedMaterial = roleMats[role];
     }
 }
