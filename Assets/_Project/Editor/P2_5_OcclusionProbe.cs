@@ -41,6 +41,8 @@ public static class P2_5_OcclusionProbe
         int totB = 0, totI = 0;
         int[] covB = new int[3], covI = new int[3];
         var worst = new List<string>();
+        var blameB = new Dictionary<string, int>();
+        var blameI = new Dictionary<string, int>();
 
         for (float x = -39f; x <= 39.01f; x += 1f)
             for (float z = -39f; z <= 39.01f; z += 1f)
@@ -73,6 +75,9 @@ public static class P2_5_OcclusionProbe
                     if (hit != null)
                     {
                         if (band) covB[yi]++; else covI[yi]++;
+                        var blame = band ? blameB : blameI;
+                        string bn = hit.transform.parent != null ? hit.transform.parent.name : hit.gameObject.name;
+                        if (yi >= 2) blame[bn] = (blame.ContainsKey(bn) ? blame[bn] : 0) + 1;
                         if (!band && yi >= 2 && worst.Count < 15)
                             worst.Add(string.Format("  ({0:F0},{1:F0}) head <- {2} (gap {3:F2})", x, z, hit.transform.parent != null ? hit.transform.parent.name : hit.gameObject.name, pd - hd));
                     }
@@ -93,6 +98,14 @@ public static class P2_5_OcclusionProbe
             sb.AppendLine("---- 场内头被挡样本（前 15）----");
             foreach (var w in worst) sb.AppendLine(w);
         }
+
+        sb.AppendLine("");
+        sb.AppendLine("---- 边界带 头被挡：按遮挡物聚合 ----");
+        if (blameB.Count == 0) sb.AppendLine("  (无)");
+        else foreach (var kv in blameB) sb.AppendLine(string.Format("  {0,-28} {1}", kv.Key, kv.Value));
+        sb.AppendLine("---- 场内 头被挡：按遮挡物聚合（前 8）----");
+        var bl = new List<KeyValuePair<string, int>>(blameI); bl.Sort((a, b) => b.Value.CompareTo(a.Value));
+        foreach (var kv in bl.GetRange(0, Mathf.Min(8, bl.Count))) sb.AppendLine(string.Format("  {0,-28} {1}", kv.Key, kv.Value));
 
         bool pass = covB[2] == 0 && covB[1] * 100f / Mathf.Max(1, totB) <= 2f;
         sb.AppendLine("");

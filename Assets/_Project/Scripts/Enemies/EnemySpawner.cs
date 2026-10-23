@@ -59,6 +59,9 @@ public class EnemySpawner : MonoBehaviour
         // ArtSwap.ApplyEnemy(go);
         if (go == null) return;
 
+        // 【P4-9】脚下接触阴影：方向光是斜的，脚下没有暗部 → 角色会显得「浮」
+        ContactShadow.Attach(go);
+
         // 【P2.5-42】登场：破土 / 跳落 / 雾现（登场期间不可被打、不会乱走）
         if (entrance != EntranceStyle.None)
         {
