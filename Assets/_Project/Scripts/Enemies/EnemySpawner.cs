@@ -59,8 +59,9 @@ public class EnemySpawner : MonoBehaviour
         // ArtSwap.ApplyEnemy(go);
         if (go == null) return;
 
-        // 【P4-9】脚下接触阴影：方向光是斜的，脚下没有暗部 → 角色会显得「浮」
-        ContactShadow.Attach(go);
+        // 【P4-9 第四刀】接触阴影已随第二刀一起撤掉；敌人基色暂缓：
+        //   KayKit 骨架用的是 FBX 内嵌材质（顶点色/图集），实测 set _Color / _BaseColor 无效果，
+        //   要上色必须换成本工程的 GunbondToon 材质（v.color × _Color），待定后只改这一行。
 
         // 【P2.5-42】登场：破土 / 跳落 / 雾现（登场期间不可被打、不会乱走）
         if (entrance != EntranceStyle.None)
