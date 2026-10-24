@@ -64,6 +64,22 @@ public class EnemyHealth : MonoBehaviour
     private MaterialPropertyBlock markerMpb;
     private Color markerColor = new Color(0f, 0f, 0f, 0f);
 
+    /// <summary>
+    /// 【P4-9 第五刀】敌人本体基色。RefreshTint 的「无状态」分支原来写死 Color.white，
+    /// 而它走 MaterialPropertyBlock —— MPB 会完全盖掉材质的 _Color，
+    /// 所以之前把颜色调到材质上一点效果都没有（敌人永远纯白）。
+    /// </summary>
+    public Color baseTint = Color.white;
+
+    /// <summary>设置基色并立刻刷新一次（基色变化要能马上看见）。</summary>
+    public void SetBaseTint(Color c)
+    {
+        c.a = 1f;
+        baseTint = c;
+        markerColor = new Color(-1f, -1f, -1f, -1f);   // 强制下次 RefreshTint 不早退
+        RefreshTint();
+    }
+
     [Header("Health Bar / 头顶血条（P2-A2 2026-10-02）")]
     [Tooltip("最大生命（被人为强化后会跟着涨）。starth 是当前生命。")]
     public int maxHp;
@@ -293,9 +309,9 @@ public class EnemyHealth : MonoBehaviour
             c = Color.Lerp(new Color(1f, 0.28f, 0.04f), new Color(1f, 0.78f, 0.22f), k);
         }
         else if (layers > 0)
-            c = Color.Lerp(Color.white, new Color(1f, 0.25f, 0.15f), Mathf.Clamp01(layers * buffMarkStrength));
+            c = Color.Lerp(baseTint, new Color(1f, 0.25f, 0.15f), Mathf.Clamp01(layers * buffMarkStrength));
         else
-            c = Color.white;
+            c = baseTint;
 
         if (c == markerColor)
             return;

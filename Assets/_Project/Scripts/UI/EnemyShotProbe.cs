@@ -101,11 +101,41 @@ public class EnemyShotProbe : MonoBehaviour
         for (int i = 0; i < ehs.Length; i++)
         {
             if (ehs[i] == null) continue;
-            Vector3 wp = ehs[i].transform.position + Vector3.up * 0.6f;
-            Vector3 sp = cam != null ? cam.WorldToScreenPoint(wp) : Vector3.zero;
-            bool ok = cam != null && sp.z > 0 && sp.x > 0 && sp.x < Screen.width && sp.y > 0 && sp.y < Screen.height;
+            var go = ehs[i].gameObject;
+            var rs = go.GetComponentsInChildren<Renderer>(true);
+            var body = new System.Collections.Generic.List<Renderer>();
+            for (int k = 0; k < rs.Length; k++)
+                if (rs[k] != null && !(rs[k] is ParticleSystemRenderer)) body.Add(rs[k]);
+            if (body.Count == 0) continue;
+
+            // 用「非粒子」渲染器的包围盒投影出屏幕矩形，比用脚底点靠谱
+            Bounds b = body[0].bounds;
+            for (int k = 1; k < body.Count; k++) b.Encapsulate(body[k].bounds);
+            Vector3 c0 = b.center, e0 = b.extents;
+            float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+            bool anyFront = false;
+            for (int s = 0; s < 8; s++)
+            {
+                Vector3 corner = c0 + new Vector3((s & 1) == 0 ? -e0.x : e0.x,
+                                                  (s & 2) == 0 ? -e0.y : e0.y,
+                                                  (s & 4) == 0 ? -e0.z : e0.z);
+                Vector3 sp = cam != null ? cam.WorldToScreenPoint(corner) : Vector3.zero;
+                if (sp.z > 0) anyFront = true;
+                if (sp.x < minX) minX = sp.x;
+                if (sp.y < minY) minY = sp.y;
+                if (sp.x > maxX) maxX = sp.x;
+                if (sp.y > maxY) maxY = sp.y;
+            }
+            bool ok = anyFront && maxX > 0 && minX < Screen.width && maxY > 0 && minY < Screen.height;
             if (ok) inView++;
-            sb.Append(" [" + i + "]" + ehs[i].gameObject.name + " sp=(" + sp.x.ToString("F0") + "," + sp.y.ToString("F0") + ")" + (ok ? " IN" : " OUT"));
+
+            var m = body[0].sharedMaterial;
+            string matName = m != null ? m.name : "-";
+            string matCol = (m != null && m.HasProperty("_Color")) ? m.GetColor("_Color").ToString("F2") : "-";
+
+            sb.Append(" [" + i + "]" + go.name.Replace("(Clone)", "") + " mat=" + matName + " col=" + matCol
+                + " rect=(" + minX.ToString("F0") + "," + minY.ToString("F0") + ")" + "-" + "("
+                + maxX.ToString("F0") + "," + maxY.ToString("F0") + ")" + (ok ? " IN" : " OUT"));
         }
         Debug.Log("[ESHOT] enemies=" + ehs.Length + " inView=" + inView + sb.ToString());
     }

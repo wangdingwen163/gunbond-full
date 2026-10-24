@@ -88,6 +88,34 @@ Shader "GUNBOND/ToonLit"
             float  _RimPower;
             float  _RimStrength;
 
+            // ---- P4-9: procedural surface detail (breaks the flat "plastic" look) ----
+            float Hash31(float3 p)
+            {
+                p = frac(p * 0.3183099 + float3(0.1, 0.2, 0.3));
+                p *= 17.0;
+                return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+            }
+
+            float VNoise(float3 x)
+            {
+                float3 i = floor(x);
+                float3 f = frac(x);
+                f = f * f * (3.0 - 2.0 * f);
+                float n000 = Hash31(i);
+                float n100 = Hash31(i + float3(1, 0, 0));
+                float n010 = Hash31(i + float3(0, 1, 0));
+                float n110 = Hash31(i + float3(1, 1, 0));
+                float n001 = Hash31(i + float3(0, 0, 1));
+                float n101 = Hash31(i + float3(1, 0, 1));
+                float n011 = Hash31(i + float3(0, 1, 1));
+                float n111 = Hash31(i + float3(1, 1, 1));
+                float nx00 = lerp(n000, n100, f.x);
+                float nx10 = lerp(n010, n110, f.x);
+                float nx01 = lerp(n001, n101, f.x);
+                float nx11 = lerp(n011, n111, f.x);
+                return lerp(lerp(nx00, nx10, f.y), lerp(nx01, nx11, f.y), f.z);
+            }
+
             struct appdata
             {
                 float4 vertex : POSITION;
@@ -130,10 +158,17 @@ Shader "GUNBOND/ToonLit"
                 ramp = lerp(_RampLow, _RampHigh, ramp * atten);
 
                 // —— 假环境光：朝上的面更亮，给一点体积感 ——
-                float amb = 0.34 + 0.20 * saturate(n.y);
+                float amb = 0.18 + 0.28 * saturate(n.y);
                 float lum = saturate(ramp * 0.86 + amb);
 
                 fixed3 base = i.color.rgb * _Color.rgb * lum;
+
+                // ---- P4-9: two-octave world-space mottling, +-10% albedo ----
+                float3 np = i.worldPos * 0.35;
+                float nA = VNoise(np);
+                float nB = VNoise(np * 3.7 + 11.0);
+                float detail = (nA * 0.6 + nB * 0.4) * 2.0 - 1.0;
+                base *= (1.0 + detail * 0.10);
 
                 // —— 自发光：顶点色 alpha 当发光遮罩 ——
                 base += i.color.rgb * _EmissionColor.rgb * (i.color.a * _EmissionStrength);

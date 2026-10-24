@@ -25772,7 +25772,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   threshold: 0.7
   bloomStrength: 0.95
-  exposure: 1.8
+  exposure: 1.1
   saturation: 1.15
   vignette: 0.42
   shadowStart: 0.14
