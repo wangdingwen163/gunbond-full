@@ -64,6 +64,37 @@ public class EnemyHealth : MonoBehaviour
     private MaterialPropertyBlock markerMpb;
     private Color markerColor = new Color(0f, 0f, 0f, 0f);
 
+    // 【P4-9 第六刀】按 EnemyKind 给本体基色 —— 乘在 KayKit 骨纹贴图上，保留纹理细节。
+    static readonly Color[] KindTint =
+    {
+        new Color(0.55f, 0.51f, 0.45f),   // Bunny    兔：暖灰
+        new Color(0.34f, 0.28f, 0.22f),   // Bear     熊：深褐
+        new Color(0.40f, 0.44f, 0.52f),   // Elephant 象：灰蓝
+    };
+
+    /// <summary>全局统一缩放（调档只改这个数；GUNBOND_TINTSCALE 可覆盖，取证用）。</summary>
+    public static float TintScale = 1f;
+    static bool tintScaleInit;
+
+    /// <summary>按 kind 定基色。必须在 RefreshTint() 之前调用 —— 那是 MPB 第一次被写的地方。</summary>
+    void ApplyBaseTintFromKind()
+    {
+        if (!tintScaleInit)
+        {
+            tintScaleInit = true;
+            string s = System.Environment.GetEnvironmentVariable("GUNBOND_TINTSCALE");
+            float v = 1f;
+            if (!string.IsNullOrEmpty(s))
+            {
+                if (float.TryParse(s, out v) && v > 0f) TintScale = v;
+            }
+        }
+        int i = kind == EnemyKind.Bunny ? 0 : (kind == EnemyKind.Bear ? 1 : 2);
+        Color c = KindTint[i] * TintScale;
+        c.a = 1f;
+        baseTint = c;
+    }
+
     /// <summary>
     /// 【P4-9 第五刀】敌人本体基色。RefreshTint 的「无状态」分支原来写死 Color.white，
     /// 而它走 MaterialPropertyBlock —— MPB 会完全盖掉材质的 _Color，
@@ -181,7 +212,10 @@ public class EnemyHealth : MonoBehaviour
         else
             firstHitDone = false;
 
-        RefreshTint();   // 【P2-A2】新刷出来的敌人也要带上"被强化"标记
+        ApplyBaseTintFromKind();   // 【P4-9 第六刀】基色必须在 RefreshTint 之前定好
+        RefreshTint();   // 【P2-A2】新刷出来的敌人也要带上"被强化"标记（MPB 第一次被写的地方）
+        Debug.Log("[TINT] " + name + " kind=" + kind + " scale=" + TintScale.ToString("F2")
+            + " color=" + baseTint.ToString("F2"));
     }
 
     void ApplyKindStats()

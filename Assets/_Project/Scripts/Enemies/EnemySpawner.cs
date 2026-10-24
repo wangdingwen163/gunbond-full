@@ -62,7 +62,6 @@ public class EnemySpawner : MonoBehaviour
         // 【P4-9 第四刀】接触阴影已随第二刀一起撤掉。
         //   敌人基色实验（GUNBOND_ENEMYTINT=1 才生效）：把 KayKit 内嵌材质换成本工程 GUNBOND/ToonLit，
         //   这个 shader 的着色 = v.color × _Color，所以 _Color 能真正控色；换掉则敌人变成描边色块风格。
-        ApplyBaseTint(go);
 
         // 【P2.5-42】登场：破土 / 跳落 / 雾现（登场期间不可被打、不会乱走）
         if (entrance != EntranceStyle.None)
@@ -74,31 +73,6 @@ public class EnemySpawner : MonoBehaviour
     }
 
     // 【P4-9 第四刀】按怪种换 toon 材质上基色（兔=米白 / 熊=深棕 / 象=灰蓝）
-    // 【P4-9 第五刀】按怪种给角色上基色 —— 必须走 EnemyHealth.RefreshTint 的 MPB 通道，
-    //   因为 RefreshTint 每次都会把 MPB 的 _Color 写一遍，改材质上的 _Color 会被完全盖掉（这就是"敌人永远纯白"的真因）。
-    static readonly Color[] BaseTints =
-    {
-        new Color(0.45f, 0.42f, 0.37f),   // Fast 兔：暖灰
-        new Color(0.26f, 0.22f, 0.17f),   // Tank 熊：深褐
-        new Color(0.32f, 0.35f, 0.41f)    // Big  象：灰蓝
-    };
-
-    static void ApplyBaseTint(GameObject go)
-    {
-        string n = go.name ?? "";
-        int role = n.Contains("Fast") ? 0 : n.Contains("Tank") ? 1 : n.Contains("Big") ? 2 : -1;
-        if (role < 0) return;
-        var eh = go.GetComponent<EnemyHealth>();
-        if (eh == null) return;
-        float scale = 1f;
-        string s = System.Environment.GetEnvironmentVariable("GUNBOND_TINTSCALE");
-        if (!string.IsNullOrEmpty(s)) float.TryParse(s, out scale);
-        if (scale <= 0f) scale = 1f;
-        Color c = BaseTints[role] * scale;
-        c.a = 1f;
-        eh.SetBaseTint(c);
-    }
-
     static Material[] roleMats;
     static readonly Color[] RoleColors =
     {
