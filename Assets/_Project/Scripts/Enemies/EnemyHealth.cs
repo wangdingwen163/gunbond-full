@@ -67,14 +67,44 @@ public class EnemyHealth : MonoBehaviour
     // 【P4-9 第六刀】按 EnemyKind 给本体基色 —— 乘在 KayKit 骨纹贴图上，保留纹理细节。
     static readonly Color[] KindTint =
     {
-        new Color(0.55f, 0.51f, 0.45f),   // Bunny    兔：暖灰
-        new Color(0.34f, 0.28f, 0.22f),   // Bear     熊：深褐
-        new Color(0.40f, 0.44f, 0.52f),   // Elephant 象：灰蓝
+        new Color(0.88f, 0.84f, 0.76f),   // Bunny    兔：暖灰
+        new Color(0.82f, 0.73f, 0.62f),   // Bear     熊：深褐
+        new Color(0.85f, 0.87f, 0.90f),   // Elephant 象：灰蓝
     };
 
     /// <summary>全局统一缩放（调档只改这个数；GUNBOND_TINTSCALE 可覆盖，取证用）。</summary>
     public static float TintScale = 1f;
     static bool tintScaleInit;
+
+    // ---- 【P4-9 第七刀】敌人转亚光 ----
+    //   "炫白"的主因不是本体反照率高，而是 Standard 材质的 _Glossiness=0.50 在白骨头上打出的镜面高光点。
+    //   材质是 FBX 内嵌的（不能改资产），所以运行时把参数压掉；sharedMaterial 生效，全局只做一次。
+    static readonly System.Collections.Generic.HashSet<Material> matteDone =
+        new System.Collections.Generic.HashSet<Material>();
+
+    void ApplyMatte()
+    {
+        var rs = GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < rs.Length; i++)
+        {
+            var r = rs[i];
+            if (r == null || r is ParticleSystemRenderer) continue;
+            var m = r.sharedMaterial;
+            if (m == null || matteDone.Contains(m)) continue;
+            string n = m.name == null ? "" : m.name.ToLowerInvariant();
+            if (!n.Contains("skeleton")) continue;
+            matteDone.Add(m);
+            float g0 = m.HasProperty("_Glossiness") ? m.GetFloat("_Glossiness") : -1f;
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.06f);
+            if (m.HasProperty("_GlossMapScale")) m.SetFloat("_GlossMapScale", 0f);
+            if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 0f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            Debug.Log("[MATTE] " + m.name + " gloss " + g0.ToString("F2") + " -> 0.06, specular off");
+        }
+    }
+
+    /// <summary>【P4-9 第七刀】那个"大头骷髅"（Minion 变体）是同批里唯一还发亮的，单独再降一档。</summary>
+    const float MinionDim = 0.75f;
 
     /// <summary>按 kind 定基色。必须在 RefreshTint() 之前调用 —— 那是 MPB 第一次被写的地方。</summary>
     void ApplyBaseTintFromKind()
@@ -90,7 +120,8 @@ public class EnemyHealth : MonoBehaviour
             }
         }
         int i = kind == EnemyKind.Bunny ? 0 : (kind == EnemyKind.Bear ? 1 : 2);
-        Color c = KindTint[i] * TintScale;
+        float dim = (name != null && name.Contains("Minion")) ? MinionDim : 1f;
+        Color c = KindTint[i] * (TintScale * dim);
         c.a = 1f;
         baseTint = c;
     }
@@ -212,10 +243,11 @@ public class EnemyHealth : MonoBehaviour
         else
             firstHitDone = false;
 
+        ApplyMatte();              // 【P4-9 第七刀】先转亚光（去掉镜面高光点，这才是"炫白"的主因）
         ApplyBaseTintFromKind();   // 【P4-9 第六刀】基色必须在 RefreshTint 之前定好
         RefreshTint();   // 【P2-A2】新刷出来的敌人也要带上"被强化"标记（MPB 第一次被写的地方）
         Debug.Log("[TINT] " + name + " kind=" + kind + " scale=" + TintScale.ToString("F2")
-            + " color=" + baseTint.ToString("F2"));
+            + " color=" + baseTint.ToString("F3"));
     }
 
     void ApplyKindStats()
