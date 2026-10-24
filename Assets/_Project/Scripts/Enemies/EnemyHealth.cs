@@ -95,11 +95,11 @@ public class EnemyHealth : MonoBehaviour
             if (!n.Contains("skeleton")) continue;
             matteDone.Add(m);
             float g0 = m.HasProperty("_Glossiness") ? m.GetFloat("_Glossiness") : -1f;
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.20f);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.35f);
             if (m.HasProperty("_GlossMapScale")) m.SetFloat("_GlossMapScale", 1f);
             if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 1f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-            Debug.Log("[MATTE] " + m.name + " gloss " + g0.ToString("F2") + " -> 0.20, specular on");
+            Debug.Log("[MATTE] " + m.name + " gloss " + g0.ToString("F2") + " -> 0.35, specular on");
         }
     }
 
