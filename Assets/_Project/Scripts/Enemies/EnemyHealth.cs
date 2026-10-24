@@ -67,9 +67,9 @@ public class EnemyHealth : MonoBehaviour
     // 【P4-9 第六刀】按 EnemyKind 给本体基色 —— 乘在 KayKit 骨纹贴图上，保留纹理细节。
     static readonly Color[] KindTint =
     {
-        new Color(0.88f, 0.84f, 0.76f),   // Bunny    兔：暖灰
-        new Color(0.82f, 0.73f, 0.62f),   // Bear     熊：深褐
-        new Color(0.85f, 0.87f, 0.90f),   // Elephant 象：灰蓝
+        new Color(0.95f, 0.91f, 0.82f),   // Bunny    兔：暖灰
+        new Color(0.90f, 0.80f, 0.68f),   // Bear     熊：深褐
+        new Color(0.92f, 0.94f, 0.97f),   // Elephant 象：灰蓝
     };
 
     /// <summary>全局统一缩放（调档只改这个数；GUNBOND_TINTSCALE 可覆盖，取证用）。</summary>
@@ -95,16 +95,19 @@ public class EnemyHealth : MonoBehaviour
             if (!n.Contains("skeleton")) continue;
             matteDone.Add(m);
             float g0 = m.HasProperty("_Glossiness") ? m.GetFloat("_Glossiness") : -1f;
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.06f);
-            if (m.HasProperty("_GlossMapScale")) m.SetFloat("_GlossMapScale", 0f);
-            if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 0f);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.20f);
+            if (m.HasProperty("_GlossMapScale")) m.SetFloat("_GlossMapScale", 1f);
+            if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 1f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-            Debug.Log("[MATTE] " + m.name + " gloss " + g0.ToString("F2") + " -> 0.06, specular off");
+            Debug.Log("[MATTE] " + m.name + " gloss " + g0.ToString("F2") + " -> 0.20, specular on");
         }
     }
 
-    /// <summary>【P4-9 第七刀】那个"大头骷髅"（Minion 变体）是同批里唯一还发亮的，单独再降一档。</summary>
-    const float MinionDim = 0.75f;
+    // 【P4-9 第八刀】这两个变体的基色锁死成绝对值，不跟随整体提亮：
+    //   4 号 Minion（光骷髅头）—— 之前就是它把整组拉白
+    //   3 号 Necromancer（右边带头发）—— 用户指定颜色不变
+    static readonly Color PinMinion = new Color(0.66f, 0.63f, 0.57f);
+    static readonly Color PinNecromancer = new Color(0.82f, 0.73f, 0.62f);
 
     /// <summary>按 kind 定基色。必须在 RefreshTint() 之前调用 —— 那是 MPB 第一次被写的地方。</summary>
     void ApplyBaseTintFromKind()
@@ -119,9 +122,16 @@ public class EnemyHealth : MonoBehaviour
                 if (float.TryParse(s, out v) && v > 0f) TintScale = v;
             }
         }
-        int i = kind == EnemyKind.Bunny ? 0 : (kind == EnemyKind.Bear ? 1 : 2);
-        float dim = (name != null && name.Contains("Minion")) ? MinionDim : 1f;
-        Color c = KindTint[i] * (TintScale * dim);
+        string nm = name == null ? "" : name;
+        Color c;
+        if (nm.Contains("Minion")) c = PinMinion;
+        else if (nm.Contains("Necromancer")) c = PinNecromancer;
+        else
+        {
+            int i = kind == EnemyKind.Bunny ? 0 : (kind == EnemyKind.Bear ? 1 : 2);
+            c = KindTint[i];
+        }
+        c *= TintScale;
         c.a = 1f;
         baseTint = c;
     }
