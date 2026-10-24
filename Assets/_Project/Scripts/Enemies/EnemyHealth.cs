@@ -95,11 +95,11 @@ public class EnemyHealth : MonoBehaviour
             if (!n.Contains("skeleton")) continue;
             matteDone.Add(m);
             float g0 = m.HasProperty("_Glossiness") ? m.GetFloat("_Glossiness") : -1f;
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.35f);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.42f);
             if (m.HasProperty("_GlossMapScale")) m.SetFloat("_GlossMapScale", 1f);
             if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 1f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-            Debug.Log("[MATTE] " + m.name + " gloss " + g0.ToString("F2") + " -> 0.35, specular on");
+            Debug.Log("[MATTE] " + m.name + " gloss " + g0.ToString("F2") + " -> 0.42, specular on");
         }
     }
 
@@ -107,7 +107,7 @@ public class EnemyHealth : MonoBehaviour
     //   4 号 Minion（光骷髅头）—— 之前就是它把整组拉白
     //   3 号 Necromancer（右边带头发）—— 用户指定颜色不变
     static readonly Color PinMinion = new Color(0.66f, 0.63f, 0.57f);
-    static readonly Color PinNecromancer = new Color(0.82f, 0.73f, 0.62f);
+    static readonly Color PinNecromancer = new Color(0.72f, 0.64f, 0.55f);
 
     /// <summary>按 kind 定基色。必须在 RefreshTint() 之前调用 —— 那是 MPB 第一次被写的地方。</summary>
     void ApplyBaseTintFromKind()
