@@ -50,3 +50,9 @@ crashlytics-build.properties
 /Build/
 /Logs/
 *.log
+
+# ===== 备份残留（别攒进 Assets：Unity 会把它们当资产导入，git 里也会膨胀）=====
+# 覆盖 X.cs.bak-v02b(.meta) 与 Weapon_X.asset.bak_20261025_092826(.meta) 两类
+*.bak
+*.bak_*
+*.bak-*
