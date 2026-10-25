@@ -24,7 +24,7 @@ MonoBehaviour:
   pierceLimit: 0
   explosionAnchor: 0
   explosionRadius: 3
-  explosionDamage: 18
+  explosionDamage: 16
   explosionYOffset: 5
   explosionFx: {fileID: 0}
   explosionSound: {fileID: 0}
