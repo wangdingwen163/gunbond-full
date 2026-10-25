@@ -258,6 +258,10 @@ public class EnemyHealth : MonoBehaviour
         RefreshTint();   // 【P2-A2】新刷出来的敌人也要带上"被强化"标记（MPB 第一次被写的地方）
         Debug.Log("[TINT] " + name + " kind=" + kind + " scale=" + TintScale.ToString("F2")
             + " color=" + baseTint.ToString("F3"));
+
+        // 【P4-2 · B2】按 EnemyRoleTag 挂行为组件（术士=保持距离+抛弹）。
+        //   ★ 放在 Start() 而不是 Spawn()：Spawn 是死代码，任何刷怪路径都绕不过生命周期。
+        EnemyRoleBehavior.Install(gameObject);
     }
 
     void ApplyKindStats()

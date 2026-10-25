@@ -1,0 +1,138 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// <summary>【P4-2 · B2】术士的抛射弹：**慢、直、可躲**。
+///
+/// 设计约束（写死在这里，别改成追踪）：
+///   · 玩家**没有闪避/无敌帧**（全工程搜 dash/roll/iframe = 0 处）→ 远程伤害必须纯靠走位能躲
+///   · 飞行 0.9s：玩家 4.8 m/s 能横移 4.3m，站着不动才会吃到
+///   · **不追踪**：发射瞬间锁死落点，玩家动就落空
+///   · 落点判定用**水平距离**（弹在 ~0.5m 高飞，不按 3D 距离算，避免擦头皮）
+///
+/// 自证：Shots / Hits / Misses 三个静态计数，无头验收直接 grep 日志。
+/// </summary>
+public class EnemyBolt : MonoBehaviour
+{
+    public static int Shots;
+    public static int Hits;
+    public static int Misses;
+
+    Vector3 from, to;
+    float dur, t, arc, radius;
+    int damage;
+    bool done;
+
+    public static void Launch(Vector3 from, Vector3 to, int damage, float radius, float flight)
+    {
+        GameObject go = new GameObject("EnemyBolt");
+        EnemyBolt b = go.AddComponent<EnemyBolt>();
+        b.from = from;
+        b.to = to;
+        b.damage = damage;
+        b.radius = Mathf.Max(0.2f, radius);
+        b.dur = Mathf.Clamp(flight, 0.25f, 2f);
+        b.arc = Mathf.Min(0.5f, Vector3.Distance(from, to) * 0.05f);
+        b.BuildVisual();
+        Shots++;
+        Destroy(go, b.dur + 2f);
+    }
+
+    static Material sharedMat;
+
+    static Material Mat()
+    {
+        if (sharedMat != null) return sharedMat;
+        Material baseMat = Resources.Load<Material>("M_Tracer");
+        if (baseMat != null) sharedMat = new Material(baseMat);
+        else
+        {
+            Shader sh = Shader.Find("Sprites/Default");
+            if (sh == null) sh = Shader.Find("Unlit/Color");
+            if (sh == null) sh = Shader.Find("Legacy Shaders/Particles/Additive");
+            if (sh != null) sharedMat = new Material(sh);
+        }
+        if (sharedMat != null)
+        {
+            Color c = new Color(0.72f, 0.46f, 1f, 1f);        // 紫：和玩家的橙色榴弹/火花区分开
+            if (sharedMat.HasProperty("_Color")) sharedMat.color = c;
+            if (sharedMat.HasProperty("_TintColor")) sharedMat.SetColor("_TintColor", c);
+        }
+        return sharedMat;
+    }
+
+    void BuildVisual()
+    {
+        GameObject ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        ball.name = "Ball";
+        ball.transform.SetParent(transform, false);
+        ball.transform.localScale = Vector3.one * 0.30f;
+
+        Collider col = ball.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+
+        Renderer rend = ball.GetComponent<Renderer>();
+        Material m = Mat();
+        if (rend != null)
+        {
+            if (m != null) rend.sharedMaterial = m;
+            rend.shadowCastingMode = ShadowCastingMode.Off;
+            rend.receiveShadows = false;
+        }
+
+        TrailRenderer trail = gameObject.AddComponent<TrailRenderer>();
+        trail.time = 0.12f;
+        trail.minVertexDistance = 0.04f;
+        trail.startWidth = 0.16f;
+        trail.endWidth = 0f;
+        trail.numCapVertices = 2;
+        trail.startColor = new Color(0.80f, 0.60f, 1f, 1f);
+        trail.endColor = new Color(0.45f, 0.20f, 0.85f, 0f);
+        trail.shadowCastingMode = ShadowCastingMode.Off;
+        trail.receiveShadows = false;
+        if (m != null) trail.sharedMaterial = m;
+    }
+
+    void Update()
+    {
+        if (done) return;
+        t += Time.deltaTime;
+        float k = dur <= 0f ? 1f : Mathf.Clamp01(t / dur);
+
+        Vector3 p = Vector3.Lerp(from, to, k);
+        p.y += arc * Mathf.Sin(Mathf.PI * k);
+        transform.position = p;
+
+        if (k >= 1f) Arrive();
+    }
+
+    void Arrive()
+    {
+        done = true;
+
+        PlayerHealth ph = null;
+        GameObject pl = GameObject.FindGameObjectWithTag("Player");
+        if (pl != null) ph = pl.GetComponent<PlayerHealth>();
+
+        bool hit = false;
+        if (ph != null && !ph.ispd)
+        {
+            Vector3 a = new Vector3(transform.position.x, 0f, transform.position.z);
+            Vector3 b = new Vector3(pl.transform.position.x, 0f, pl.transform.position.z);
+            hit = Vector3.Distance(a, b) <= radius;
+        }
+
+        if (hit)
+        {
+            Hits++;
+            ph.takedamage(damage);
+            SoundLibrary.PlayAt("SFX_Explosion", transform.position, 0.45f);
+            Debug.Log("[BOLT] hit dmg=" + damage + "  Shots=" + Shots + " Hits=" + Hits + " Misses=" + Misses);
+        }
+        else
+        {
+            Misses++;
+            Debug.Log("[BOLT] miss  Shots=" + Shots + " Hits=" + Hits + " Misses=" + Misses);
+        }
+        Destroy(gameObject);
+    }
+}

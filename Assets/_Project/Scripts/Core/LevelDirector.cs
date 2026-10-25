@@ -38,6 +38,10 @@ public class LevelDirector : MonoBehaviour
         public EnemyRole[] rosterFast;
         public EnemyRole[] rosterTank;
         public EnemyRole[] rosterBig;
+
+        // 【P4-2 · B2】本波额外塞几只术士（从 tank 桶里拆，不额外加只数）。
+        //   试水用：先只在第 3 波上 1 只，看会不会把战斗节奏打崩。
+        public int caster;
     }
 
     public static LevelDirector instance;
@@ -329,8 +333,11 @@ public class LevelDirector : MonoBehaviour
 
         var list = new List<SpawnReq>();
         // 【P4-2 · B1】按 roster 摊到行为原型上；roster 为空则退回原逻辑（只数/血量都不变）
+        // 【P4-2 · B2】caster 从 tank 只数里拆出来（只数/血量都不变，只是"这一只换成术士"）
+        int nCaster = Mathf.Clamp(w.caster, 0, w.tank);
         AddBucket(list, EnemyKind.Bunny, w.fast, w.rosterFast);
-        AddBucket(list, EnemyKind.Bear, w.tank, w.rosterTank);
+        AddBucket(list, EnemyKind.Bear, Mathf.Max(0, w.tank - nCaster), w.rosterTank);
+        for (int i = 0; i < nCaster; i++) list.Add(ReqRole(EnemyKind.Bear, EnemyRole.Caster, false));
         AddBucket(list, EnemyKind.Elephant, w.big, w.rosterBig);
 
         // 【P3-14】象卡预排的额外敌人
@@ -482,8 +489,27 @@ public class LevelDirector : MonoBehaviour
             if (w.rosterFast == null || w.rosterFast.Length == 0) w.rosterFast = DefaultFastRoles();
             if (w.rosterTank == null || w.rosterTank.Length == 0) w.rosterTank = DefaultTankRoles(w.level);
             if (w.rosterBig == null || w.rosterBig.Length == 0) w.rosterBig = DefaultBigRoles();
+            // 【P4-2 · B2】术士只数（从 tank 桶里拆，**不加只数、不加血量**）。
+            //   实测：一只 20 血术士 0.8s 内就被打死，死前只来得及打 1 发（8 点）。
+            //   所以压力只能靠"数量"，不能靠"更肉" —— 加血会破 3340 的总血量预算。
+            if (w.caster <= 0) w.caster = CasterCountForWave(i);
         }
         Trace("role 构成表：兔=Grunt+Runner ｜ 熊=L1 Bulwark / L2 +Caster / L3 +Summoner ｜ 象=Behemoth");
+    }
+
+    /// <summary>【P4-2 · B2】每波术士只数：前两波教学不上，第 3 波 1 只认识威胁，之后逐关递增。</summary>
+    static int CasterCountForWave(int waveIndex)
+    {
+        switch (waveIndex)
+        {
+            case 2: return 1;    // 第 2 关 · 波 1
+            case 3: return 2;    // 第 2 关 · 波 2
+            case 4: return 2;    // 第 2 关 · 波 3
+            case 5: return 3;    // 第 3 关 · 波 1
+            case 6: return 3;    // 第 3 关 · 波 2
+            case 7: return 3;    // 第 3 关 · 波 3
+            default: return 0;
+        }
     }
 
     static EnemyRole[] DefaultFastRoles()
@@ -493,8 +519,8 @@ public class LevelDirector : MonoBehaviour
 
     static EnemyRole[] DefaultTankRoles(int level)
     {
-        if (level >= 3) return new EnemyRole[] { EnemyRole.Bulwark, EnemyRole.Caster, EnemyRole.Summoner };
-        if (level == 2) return new EnemyRole[] { EnemyRole.Bulwark, EnemyRole.Caster };
+        // B2 起：Caster 不再走"随机池"，改由 WaveDef.caster 精确指定只数（便于试水与回滚）
+        if (level >= 3) return new EnemyRole[] { EnemyRole.Bulwark, EnemyRole.Summoner };
         return new EnemyRole[] { EnemyRole.Bulwark };
     }
 
