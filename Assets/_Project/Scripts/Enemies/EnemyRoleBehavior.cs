@@ -36,8 +36,25 @@ public static class EnemyRoleBehavior
                 }
                 break;
 
+            case EnemyRole.Summoner:
+                // 召唤者同样不贴脸：关掉追人 + 咬人，换成"保持距离 + 从波次预算里拉人"
+                EnemyMovement mv2 = go.GetComponent<EnemyMovement>();
+                if (mv2 != null) mv2.enabled = false;
+                EnemyAttack at2 = go.GetComponent<EnemyAttack>();
+                if (at2 != null) at2.enabled = false;
+                if (go.GetComponent<EnemySummonerAI>() == null)
+                {
+                    go.AddComponent<EnemySummonerAI>();
+                    if (!installed[(int)EnemyRole.Summoner])
+                    {
+                        installed[(int)EnemyRole.Summoner] = true;
+                        Debug.Log("[ROLE-BEHAVIOR] " + go.name + " role=Summoner（已关 EnemyMovement/EnemyAttack，挂 EnemySummonerAI）");
+                    }
+                }
+                break;
+
             default:
-                break;   // 其余原型暂时完全保持原行为（B3~B5 逐个接）
+                break;   // 其余原型暂时完全保持原行为（B4~B5 逐个接）
         }
 
     }

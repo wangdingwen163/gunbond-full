@@ -42,6 +42,9 @@ public class LevelDirector : MonoBehaviour
         // 【P4-2 · B2】本波额外塞几只术士（从 tank 桶里拆，不额外加只数）。
         //   试水用：先只在第 3 波上 1 只，看会不会把战斗节奏打崩。
         public int caster;
+
+        // 【P4-2 · B3】本波额外塞几只召唤者（同样从 tank 桶拆，不加只数/血量）。
+        public int summoner;
     }
 
     public static LevelDirector instance;
@@ -141,6 +144,8 @@ public class LevelDirector : MonoBehaviour
         // 【P4-2 · B1】按行为原型指定的出场（hasRole=false 时走老的"随机换皮"逻辑）
         public EnemyRole role = EnemyRole.Grunt;
         public bool hasRole;
+        // 【P4-2 · B3】这一只属于哪个数值桶（召唤只允许拉 Bunny 桶，否则总血量会变）
+        public EnemyKind kind;
     }
 
     Phase phase = Phase.Idle;
@@ -333,11 +338,13 @@ public class LevelDirector : MonoBehaviour
 
         var list = new List<SpawnReq>();
         // 【P4-2 · B1】按 roster 摊到行为原型上；roster 为空则退回原逻辑（只数/血量都不变）
-        // 【P4-2 · B2】caster 从 tank 只数里拆出来（只数/血量都不变，只是"这一只换成术士"）
+        // 【P4-2 · B2/B3】caster / summoner 都从 tank 只数里拆（只数/血量都不变，只是"这几只换个身份"）
         int nCaster = Mathf.Clamp(w.caster, 0, w.tank);
+        int nSummon = Mathf.Clamp(w.summoner, 0, w.tank - nCaster);
         AddBucket(list, EnemyKind.Bunny, w.fast, w.rosterFast);
-        AddBucket(list, EnemyKind.Bear, Mathf.Max(0, w.tank - nCaster), w.rosterTank);
+        AddBucket(list, EnemyKind.Bear, Mathf.Max(0, w.tank - nCaster - nSummon), w.rosterTank);
         for (int i = 0; i < nCaster; i++) list.Add(ReqRole(EnemyKind.Bear, EnemyRole.Caster, false));
+        for (int i = 0; i < nSummon; i++) list.Add(ReqRole(EnemyKind.Bear, EnemyRole.Summoner, false));
         AddBucket(list, EnemyKind.Elephant, w.big, w.rosterBig);
 
         // 【P3-14】象卡预排的额外敌人
@@ -347,6 +354,9 @@ public class LevelDirector : MonoBehaviour
         if (extraN > 0) { Trace("（并入象卡预排 " + extraN + " 只）"); pendingExtra.Clear(); }
 
         Shuffle(list);
+        // 【P4-2 · B3】★ 教训：曾试过"把远程/召唤型排到队首先出场"，
+        //   实测反效果 —— 它们带头冲锋、20m 外就被点掉，0 开火 0 召唤。
+        //   正确解法是「就位冲刺」（见 EnemyKeeperBase.Speed），不改出场顺序。
         for (int i = 0; i < list.Count; i++) queue.Enqueue(list[i]);
 
         waveTotal = list.Count;
@@ -471,6 +481,7 @@ public class LevelDirector : MonoBehaviour
             r.point = s.point != null ? s.point.transform : null;
             r.entrance = s.entrance;
         }
+        r.kind = kind;
         if (r.point == null) r.point = transform;
         return r;
     }
@@ -493,8 +504,21 @@ public class LevelDirector : MonoBehaviour
             //   实测：一只 20 血术士 0.8s 内就被打死，死前只来得及打 1 发（8 点）。
             //   所以压力只能靠"数量"，不能靠"更肉" —— 加血会破 3340 的总血量预算。
             if (w.caster <= 0) w.caster = CasterCountForWave(i);
+            if (w.summoner <= 0) w.summoner = SummonerCountForWave(i);
         }
         Trace("role 构成表：兔=Grunt+Runner ｜ 熊=L1 Bulwark / L2 +Caster / L3 +Summoner ｜ 象=Behemoth");
+    }
+
+    /// <summary>【P4-2 · B3】每波召唤者只数：第 3 关才上（前两关先让玩家熟悉术士）。</summary>
+    static int SummonerCountForWave(int waveIndex)
+    {
+        switch (waveIndex)
+        {
+            case 5: return 1;    // 第 3 关 · 波 1
+            case 6: return 2;    // 第 3 关 · 波 2
+            case 7: return 2;    // 第 3 关 · 波 3
+            default: return 0;
+        }
     }
 
     /// <summary>【P4-2 · B2】每波术士只数：前两波教学不上，第 3 波 1 只认识威胁，之后逐关递增。</summary>
@@ -519,8 +543,7 @@ public class LevelDirector : MonoBehaviour
 
     static EnemyRole[] DefaultTankRoles(int level)
     {
-        // B2 起：Caster 不再走"随机池"，改由 WaveDef.caster 精确指定只数（便于试水与回滚）
-        if (level >= 3) return new EnemyRole[] { EnemyRole.Bulwark, EnemyRole.Summoner };
+        // B2/B3 起：Caster / Summoner 不再走"随机池"，改由 WaveDef.caster / summoner 精确指定只数
         return new EnemyRole[] { EnemyRole.Bulwark };
     }
 
@@ -705,6 +728,12 @@ public class LevelDirector : MonoBehaviour
 
     void SpawnOne(SpawnReq r)
     {
+        SpawnOne(r, null);
+    }
+
+    /// <summary>【P4-2 · B3】带位置覆盖的生成（召唤要在召唤者脚边出人，不是从传送口）。</summary>
+    void SpawnOne(SpawnReq r, Vector3? posOverride)
+    {
         if (r == null || r.prefab == null) return;
 
         GameObject pick = r.prefab;
@@ -714,7 +743,9 @@ public class LevelDirector : MonoBehaviour
             if (idx > 0) pick = r.variants[idx - 1];
         }
 
-        Vector3 pos = r.point != null ? r.point.position : transform.position;
+        Vector3 pos = posOverride.HasValue
+            ? posOverride.Value
+            : (r.point != null ? r.point.position : transform.position);
         Quaternion rot = r.point != null ? r.point.rotation : Quaternion.identity;
         GameObject go = Instantiate(pick, pos, rot);
         if (go == null) return;
@@ -757,6 +788,43 @@ public class LevelDirector : MonoBehaviour
             if (en == null) en = go.AddComponent<EnemyEntrance>();
             en.Begin(r.entrance);
         }
+    }
+
+    /// <summary>【P4-2 · B3】还没出场的只数（召唤者日志用）。</summary>
+    public int QueuedEnemies { get { return queue.Count; } }
+
+    /// <summary>【P4-2 · B3】召唤：从**本波还没出场的队列**里"提前拉"几只小兵到指定位置。
+    ///
+    /// ★ 这是 B3 的核心约束：**召唤不新增血量**。
+    ///   只从队列里取 **Bunny 桶**（10 血，正好等于 Minion），
+    ///   取走就等于"这几只提前出场、而且出现在召唤者脚下"——
+    ///   总只数不变、总血量不变（3340 的供给曲线不受影响），
+    ///   但**出场时序与位置被改写**：放着召唤者不管，它就把后面的怪提前倒在你脸上。
+    ///
+    /// 为什么只能拉 Bunny 桶：别的桶血量不同（20/40），换桶会改变总血量预算。
+    /// </summary>
+    public int SummonMinions(int want, Vector3 pos)
+    {
+        if (want <= 0 || queue.Count == 0) return 0;
+
+        List<SpawnReq> keep = new List<SpawnReq>();
+        int taken = 0;
+        while (queue.Count > 0)
+        {
+            SpawnReq r = queue.Dequeue();
+            if (taken < want && r != null && r.kind == EnemyKind.Bunny)
+            {
+                r.entrance = EntranceStyle.Mist;   // 雾现：和传送口的 Burst/Drop 区分开
+                SpawnOne(r, pos);
+                taken++;
+            }
+            else
+            {
+                keep.Add(r);
+            }
+        }
+        for (int i = 0; i < keep.Count; i++) queue.Enqueue(keep[i]);
+        return taken;
     }
 
     /// <summary>【P3-7 A】场上活着的敌人数（给 FamineGuard 判断「有没有东西可杀」）。</summary>
