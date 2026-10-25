@@ -167,6 +167,11 @@ public class LevelDirector : MonoBehaviour
     readonly Dictionary<GameObject, EnemyRole> roleCache = new Dictionary<GameObject, EnemyRole>();
 
     readonly Queue<SpawnReq> queue = new Queue<SpawnReq>();
+    /// <summary>【P4-2 · B3 修】召唤预备池：开波时先从队列里扣住的几只兔（10 血 = Minion 血量）。
+    ///   为什么必须有：整波按 window 铺开刷完（3-1 的 35 只 24s 就出完），而召唤者从传送口走到
+    ///   12~15m 要 8~10s —— 等它就位队列已经空了，实测一轮 3 次召唤有 2 次"拉到 0 只"。
+    ///   扣住后总只数/总血量不变：它们只是换了个出场时机（在召唤者脚边出来）。</summary>
+    readonly List<SpawnReq> summonReserve = new List<SpawnReq>();
     readonly List<EnemySpawner> spawners = new List<EnemySpawner>();
     /// <summary>【P3-14】象卡代价：选卡时多放出来的象（非战斗期先记着，下一波开场一起排）。</summary>
     readonly Dictionary<EnemyKind, int> pendingExtra = new Dictionary<EnemyKind, int>();
@@ -374,10 +379,16 @@ public class LevelDirector : MonoBehaviour
         TraceRoleComposition(list);
         int sup = Mathf.Max(waveSupply, Mathf.RoundToInt(waveTotal * supplyPerEnemy));
         GrantSupply(sup, w.name + " 开场");
+
+        // 【P4-2 · B3 修】扣住召唤者的口粮（放在只数/血量/构成日志之后，验收基线不变）
+        ExtractSummonReserve(nSummon);
     }
 
     void TickWave()
     {
+        // 【P4-2 · B3 修】召唤者都不在了就把预备还回队列（先于清波判定，避免这波永远清不掉）
+        ReleaseSummonReserveIfIdle();
+
         WaveDef w = waves[waveIndex];
         float step = Mathf.Max(betweenSpawn, w.window / Mathf.Max(1, waveTotal))
                      / Mathf.Max(1f, spawnRateMul);   // 【P3-7 A】枯竭期加压刷怪
@@ -434,6 +445,7 @@ public class LevelDirector : MonoBehaviour
     {
         phase = Phase.Boss;
         queue.Clear();
+        summonReserve.Clear();
         var list = new List<SpawnReq>();
         for (int i = 0; i < bossEscortFast; i++) list.Add(Req(EnemyKind.Bunny, false));
         for (int i = 0; i < bossEscortTank; i++) list.Add(Req(EnemyKind.Bear, false));
@@ -793,6 +805,65 @@ public class LevelDirector : MonoBehaviour
     /// <summary>【P4-2 · B3】还没出场的只数（召唤者日志用）。</summary>
     public int QueuedEnemies { get { return queue.Count; } }
 
+    /// <summary>【P4-2 · B3 修】预备池里还剩几只（召唤者日志用）。</summary>
+    public int SummonReserve { get { return summonReserve.Count; } }
+
+    /// <summary>【P4-2 · B3 修】开波后把召唤者的"口粮"从队列里扣出来。
+    ///   上限 = 每只召唤者 6 只（maxSummons 3 次 x 2 只）与本波兔数的 30%，多只召唤者共用一个池。
+    ///   只扣 Bunny 桶：它与 Minion 同为 10 血，换桶就改总血量预算（P4-6 的供给曲线会飘）。</summary>
+    void ExtractSummonReserve(int nSummon)
+    {
+        summonReserve.Clear();
+        if (nSummon <= 0 || queue.Count == 0) return;
+
+        int bunnies = 0;
+        foreach (SpawnReq r in queue)
+            if (r != null && r.kind == EnemyKind.Bunny) bunnies++;
+        int want = Mathf.Min(nSummon * 6, Mathf.FloorToInt(bunnies * 0.30f));
+        if (want <= 0) return;
+
+        var keep = new List<SpawnReq>(queue.Count);
+        int kept = 0;
+        while (queue.Count > 0)
+        {
+            SpawnReq r = queue.Dequeue();
+            if (kept < want && r != null && r.kind == EnemyKind.Bunny)
+            {
+                summonReserve.Add(r);
+                kept++;
+            }
+            else keep.Add(r);
+        }
+        for (int i = 0; i < keep.Count; i++) queue.Enqueue(keep[i]);
+
+        Trace("召唤预备：从本波队列扣住 " + kept + " 只兔（召唤者 " + nSummon
+            + " 只，上限 " + (nSummon * 6) + "；总只数/总血量不变，只是换时机出场）");
+    }
+
+    /// <summary>【P4-2 · B3 修】队列里还没出场的召唤者数。开波瞬间 ActiveCount 是 0（召唤者还在队列里），
+    ///   只看 ActiveCount 会把刚扣好的预备立刻退回 —— 实测 3-1 开波同一帧就释放了。</summary>
+    int SummonersInQueue()
+    {
+        int n = 0;
+        foreach (SpawnReq r in queue)
+            if (r != null && r.role == EnemyRole.Summoner) n++;
+        return n;
+    }
+
+    /// <summary>【P4-2 · B3 修】召唤者全没了（死了 / 都召满了 / 本波不再有）：没吃完的预备退回队列，
+    ///   否则这波会少几只、清波判定还可能卡住。</summary>
+    void ReleaseSummonReserveIfIdle()
+    {
+        if (summonReserve.Count == 0) return;
+        if (EnemySummonerAI.ActiveCount > 0) return;
+        if (SummonersInQueue() > 0) return;
+
+        int n = summonReserve.Count;
+        for (int i = 0; i < summonReserve.Count; i++) queue.Enqueue(summonReserve[i]);
+        summonReserve.Clear();
+        Trace("召唤预备释放：" + n + " 只兔退回队列（场上已无可用召唤者）");
+    }
+
     /// <summary>【P4-2 · B3】召唤：从**本波还没出场的队列**里"提前拉"几只小兵到指定位置。
     ///
     /// ★ 这是 B3 的核心约束：**召唤不新增血量**。
@@ -805,25 +876,40 @@ public class LevelDirector : MonoBehaviour
     /// </summary>
     public int SummonMinions(int want, Vector3 pos)
     {
-        if (want <= 0 || queue.Count == 0) return 0;
-
-        List<SpawnReq> keep = new List<SpawnReq>();
+        if (want <= 0) return 0;
         int taken = 0;
-        while (queue.Count > 0)
+
+        // ① 先吃预备池（开波时扣住的兔，10 血，正好等于 Minion）
+        while (taken < want && summonReserve.Count > 0)
         {
-            SpawnReq r = queue.Dequeue();
-            if (taken < want && r != null && r.kind == EnemyKind.Bunny)
-            {
-                r.entrance = EntranceStyle.Mist;   // 雾现：和传送口的 Burst/Drop 区分开
-                SpawnOne(r, pos);
-                taken++;
-            }
-            else
-            {
-                keep.Add(r);
-            }
+            SpawnReq r0 = summonReserve[0];
+            summonReserve.RemoveAt(0);
+            if (r0 == null) continue;
+            r0.entrance = EntranceStyle.Mist;
+            SpawnOne(r0, pos);
+            taken++;
         }
-        for (int i = 0; i < keep.Count; i++) queue.Enqueue(keep[i]);
+
+        // ② 预备不够时退回老行为：从还没出场的队列里拉（早到场的召唤者仍能生效）
+        if (taken < want && queue.Count > 0)
+        {
+            List<SpawnReq> keep = new List<SpawnReq>();
+            while (queue.Count > 0)
+            {
+                SpawnReq r = queue.Dequeue();
+                if (taken < want && r != null && r.kind == EnemyKind.Bunny)
+                {
+                    r.entrance = EntranceStyle.Mist;   // 雾现：和传送口的 Burst/Drop 区分开
+                    SpawnOne(r, pos);
+                    taken++;
+                }
+                else
+                {
+                    keep.Add(r);
+                }
+            }
+            for (int i = 0; i < keep.Count; i++) queue.Enqueue(keep[i]);
+        }
         return taken;
     }
 

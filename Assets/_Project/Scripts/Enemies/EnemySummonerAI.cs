@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>【P4-2 · B3】召唤者：保持 12~15m，每 9s 召 2 只小兵。
@@ -23,6 +24,28 @@ public class EnemySummonerAI : EnemyKeeperBase
 
     float castT;
     int summons;
+
+    /// <summary>【P4-2 · B3 修】场上还"能召"的召唤者（活着且没召满）。
+    ///   LevelDirector 用它决定预备池何时退回队列 —— 否则召唤者一死，扣住的那几只就永远出不来。</summary>
+    static readonly List<EnemySummonerAI> live = new List<EnemySummonerAI>();
+
+    public static int ActiveCount
+    {
+        get
+        {
+            int n = 0;
+            for (int i = live.Count - 1; i >= 0; i--)
+            {
+                EnemySummonerAI s = live[i];
+                if (s == null) { live.RemoveAt(i); continue; }
+                if (s.summons < s.maxSummons) n++;
+            }
+            return n;
+        }
+    }
+
+    void OnEnable() { if (!live.Contains(this)) live.Add(this); }
+    void OnDisable() { live.Remove(this); }
 
     static Material sharedMat;
 
@@ -122,7 +145,9 @@ public class EnemySummonerAI : EnemyKeeperBase
 
         Debug.Log("[SUMMON] 第 " + summons + "/" + maxSummons + " 次：拉到 " + got
             + " 只（dist=" + Dist.ToString("F1") + "，队列剩 "
-            + (LevelDirector.instance != null ? LevelDirector.instance.QueuedEnemies.ToString() : "?") + "）");
+            + (LevelDirector.instance != null ? LevelDirector.instance.QueuedEnemies.ToString() : "?")
+            + "，预备剩 "
+            + (LevelDirector.instance != null ? LevelDirector.instance.SummonReserve.ToString() : "?") + "）");
     }
 
     void OnDestroy()
