@@ -186,14 +186,22 @@ public class EnemyHealthBarUI : MonoBehaviour
             if (sp.z <= 0f)
                 continue;
 
+            // 生命强化的可见化：条宽随「最大生命 / 基准生命」增长
+            float wMul = Mathf.Clamp(e.MaxHpWidthMul, 1f, maxWidthMul);
+            float w = baseWidth * wMul;
+
+            // 【P4-2 · B3 修】屏幕外不画条：血条是「世界锚点 + 屏幕投影」，敌人一出屏就落到负坐标，
+            //   实机根本看不见，但 DebugPanel 的自查会把它一直记成「UI 出界」（永远挂在清单里）。
+            //   pivot = (0.5, 0)：底边中点 = sp，所以横向要留半个条宽，纵向要从底到顶都进屏。
+            //   半条压边也不画 —— 切一半比不画更难看。
+            if (sp.x - w * 0.5f < 0f || sp.x + w * 0.5f > Screen.width
+                || sp.y < 0f || sp.y + barHeight > Screen.height)
+                continue;
+
             Bar b = GetBar(used);
             b.target = e;
             if (!b.go.activeSelf)
                 b.go.SetActive(true);
-
-            // 生命强化的可见化：条宽随「最大生命 / 基准生命」增长
-            float wMul = Mathf.Clamp(e.MaxHpWidthMul, 1f, maxWidthMul);
-            float w = baseWidth * wMul;
 
             b.rt.sizeDelta = new Vector2(w, barHeight);
             b.rt.position = new Vector3(sp.x, sp.y, 0f);

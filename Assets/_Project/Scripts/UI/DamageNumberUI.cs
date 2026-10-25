@@ -233,6 +233,11 @@ public class DamageNumberUI : MonoBehaviour
         if (sp.z <= 0f)      // 在相机身后
             return;
 
+        // 【P4-2 · B3 修】屏外的伤害数字不弹：命中点在屏幕外时它只会挂在边缘外，
+        //   实机看不见，自查面板却一直记成「UI 出界」。
+        if (sp.x < 0f || sp.x > Screen.width || sp.y < 0f || sp.y > Screen.height)
+            return;
+
         Num n = GetFree();
         if (!n.go.activeSelf)
             n.go.SetActive(true);
@@ -244,7 +249,17 @@ public class DamageNumberUI : MonoBehaviour
 
         Vector2 cand = new Vector2(sp.x + Random.Range(-spreadPx, spreadPx), sp.y);
         n.startPos = ResolveOverlap(cand, n);   // 【P2.5-78】避让：别和屏幕上已有的数字叠在一起
+
+        // 【P4-2 · B3 修】贴边钉回屏内：数字是按命中点摆的，屏幕边缘那几下会有一半挂在屏外，
+        //   自查面板一直记成「UI 出界」。留半宽半高（160x44 要乘 Canvas 缩放），整块才真在屏内。
+        //   上升 58px 也要算进去：从屏幕顶边弹出的数字是「边升边出界」，只钳起点没用。
         n.rise = riseDistance;
+        float hw = 80f * (canvas != null ? canvas.scaleFactor : 1f) + Mathf.Abs(n.rise.x);
+        float hh = 22f * (canvas != null ? canvas.scaleFactor : 1f);
+        n.startPos.x = Mathf.Clamp(n.startPos.x, hw, Mathf.Max(hw, Screen.width - hw));
+        n.startPos.y = Mathf.Clamp(n.startPos.y, hh,
+            Mathf.Max(hh, Screen.height - hh - Mathf.Max(0f, n.rise.y)));
+
         n.rt.position = new Vector3(n.startPos.x, n.startPos.y, 0f);
         n.bornAt = Time.unscaledTime;
     }
