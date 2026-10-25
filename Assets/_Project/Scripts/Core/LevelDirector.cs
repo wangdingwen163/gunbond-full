@@ -31,6 +31,13 @@ public class LevelDirector : MonoBehaviour
         public int big = 0;         // 大骷髅（EnemyKind.Elephant）
         public float window = 8f;   // 这一波摊在多长时间里放出来
         public bool upgradeAfter = true;
+
+        // 【P4-2 · B1】行为原型构成（只改"谁出场"，不改只数、不改血量）。
+        //   留空 = 走 Req(kind) 的老逻辑（随机换皮）。池子必须属于同一个 kind 桶：
+        //   兔桶 Grunt/Runner ｜ 熊桶 Bulwark/Caster/Summoner ｜ 象桶 Behemoth
+        public EnemyRole[] rosterFast;
+        public EnemyRole[] rosterTank;
+        public EnemyRole[] rosterBig;
     }
 
     public static LevelDirector instance;
@@ -127,6 +134,9 @@ public class LevelDirector : MonoBehaviour
         public Transform point;
         public EntranceStyle entrance;
         public bool boss;
+        // 【P4-2 · B1】按行为原型指定的出场（hasRole=false 时走老的"随机换皮"逻辑）
+        public EnemyRole role = EnemyRole.Grunt;
+        public bool hasRole;
     }
 
     Phase phase = Phase.Idle;
@@ -142,6 +152,10 @@ public class LevelDirector : MonoBehaviour
     float peakMat;
     bool resultShown;
     EnemyHealth bossRef;
+
+    // 【P4-2 · B1】每种行为原型"首次出场"打一行日志（自证 role -> prefab 真的接上了）
+    readonly HashSet<EnemyRole> roleSeen = new HashSet<EnemyRole>();
+    readonly Dictionary<GameObject, EnemyRole> roleCache = new Dictionary<GameObject, EnemyRole>();
 
     readonly Queue<SpawnReq> queue = new Queue<SpawnReq>();
     readonly List<EnemySpawner> spawners = new List<EnemySpawner>();
@@ -181,6 +195,7 @@ public class LevelDirector : MonoBehaviour
         if (instance != null && instance != this) { Destroy(this); return; }
         instance = this;
         HarvestSpawners();
+        ApplyDefaultRosters();   // 【P4-2 · B1】
     }
 
     void Start()
@@ -284,6 +299,9 @@ public class LevelDirector : MonoBehaviour
         offersAtStart = BuffRuntime.offersGiven;
         fusionAtStart = FusionCodex.Count;
         waveIndex = 0;
+        roleSeen.Clear();
+        Debug.Log("[ROLE] 波表 HP 合计 = " + TotalWaveHp()
+            + "（B1 只改出场构成、不改 starth，应与改动前完全一致）");
         Debug.Log("[RUN] start tier=" + difficultyTier + " waves=" + (waves != null ? waves.Length : 0) + " levels=" + LevelCount() + " ver=" + RunVersion);
         Trace("=== 开局：共 " + LevelCount() + " 关 / " + waves.Length + " 波 + 首领（总怪量 "
             + TotalEnemies() + " 只）===");
@@ -310,9 +328,10 @@ public class LevelDirector : MonoBehaviour
         queue.Clear();
 
         var list = new List<SpawnReq>();
-        for (int i = 0; i < w.fast; i++) list.Add(Req(EnemyKind.Bunny, false));
-        for (int i = 0; i < w.tank; i++) list.Add(Req(EnemyKind.Bear, false));
-        for (int i = 0; i < w.big; i++) list.Add(Req(EnemyKind.Elephant, false));
+        // 【P4-2 · B1】按 roster 摊到行为原型上；roster 为空则退回原逻辑（只数/血量都不变）
+        AddBucket(list, EnemyKind.Bunny, w.fast, w.rosterFast);
+        AddBucket(list, EnemyKind.Bear, w.tank, w.rosterTank);
+        AddBucket(list, EnemyKind.Elephant, w.big, w.rosterBig);
 
         // 【P3-14】象卡预排的额外敌人
         int extraN = 0;
@@ -335,6 +354,7 @@ public class LevelDirector : MonoBehaviour
             + " ｜ " + PointOf(EnemyKind.Bear) + " 熊 " + w.tank
             + " ｜ " + PointOf(EnemyKind.Elephant) + " 象 " + w.big
             + "（本波合计 " + waveTotal + "）");
+        TraceRoleComposition(list);
         int sup = Mathf.Max(waveSupply, Mathf.RoundToInt(waveTotal * supplyPerEnemy));
         GrantSupply(sup, w.name + " 开场");
     }
@@ -448,6 +468,157 @@ public class LevelDirector : MonoBehaviour
         return r;
     }
 
+    // ==================== 【P4-2 · B1】行为原型（EnemyRole）====================
+
+    /// <summary>默认构成：只在 WaveDef.roster 为空时填（waves 是场景序列化数据）。
+    ///   ★ 只填空的，绝不覆盖场景/Inspector 里已经配好的。</summary>
+    void ApplyDefaultRosters()
+    {
+        if (waves == null) return;
+        for (int i = 0; i < waves.Length; i++)
+        {
+            WaveDef w = waves[i];
+            if (w == null) continue;
+            if (w.rosterFast == null || w.rosterFast.Length == 0) w.rosterFast = DefaultFastRoles();
+            if (w.rosterTank == null || w.rosterTank.Length == 0) w.rosterTank = DefaultTankRoles(w.level);
+            if (w.rosterBig == null || w.rosterBig.Length == 0) w.rosterBig = DefaultBigRoles();
+        }
+        Trace("role 构成表：兔=Grunt+Runner ｜ 熊=L1 Bulwark / L2 +Caster / L3 +Summoner ｜ 象=Behemoth");
+    }
+
+    static EnemyRole[] DefaultFastRoles()
+    {
+        return new EnemyRole[] { EnemyRole.Grunt, EnemyRole.Runner };
+    }
+
+    static EnemyRole[] DefaultTankRoles(int level)
+    {
+        if (level >= 3) return new EnemyRole[] { EnemyRole.Bulwark, EnemyRole.Caster, EnemyRole.Summoner };
+        if (level == 2) return new EnemyRole[] { EnemyRole.Bulwark, EnemyRole.Caster };
+        return new EnemyRole[] { EnemyRole.Bulwark };
+    }
+
+    static EnemyRole[] DefaultBigRoles()
+    {
+        return new EnemyRole[] { EnemyRole.Behemoth };
+    }
+
+    /// <summary>把一个 kind 桶的只数摊到若干行为原型上（轮转分配 + 全局 Shuffle 后自然均匀）。</summary>
+    void AddBucket(List<SpawnReq> list, EnemyKind kind, int count, EnemyRole[] roster)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            if (roster == null || roster.Length == 0) { list.Add(Req(kind, false)); continue; }
+            list.Add(ReqRole(kind, roster[i % roster.Length], false));
+        }
+    }
+
+    /// <summary>按原型取 prefab：只在该 kind 的刷怪口范围里找 —— 保证角色的出场点不变
+    ///   （术士仍然从"熊"那个口出来，不会跑到象的口上）。</summary>
+    GameObject PrefabForRole(EnemyKind kind, EnemyRole role)
+    {
+        EnemySpawner s = SpawnerFor(kind);
+        if (s == null) return null;
+        if (s.enemy != null && RoleOf(s.enemy) == role) return s.enemy;
+        if (s.variants != null)
+            for (int i = 0; i < s.variants.Length; i++)
+                if (s.variants[i] != null && RoleOf(s.variants[i]) == role) return s.variants[i];
+        return null;
+    }
+
+    EnemyRole RoleOf(GameObject prefab)
+    {
+        if (prefab == null) return EnemyRole.Grunt;
+        EnemyRole r;
+        if (roleCache.TryGetValue(prefab, out r)) return r;
+        EnemyRoleTag tag = prefab.GetComponent<EnemyRoleTag>();
+        r = tag != null ? tag.role : EnemyRole.Grunt;
+        roleCache[prefab] = r;
+        return r;
+    }
+
+    SpawnReq ReqRole(EnemyKind kind, EnemyRole role, bool boss)
+    {
+        GameObject prefab = PrefabForRole(kind, role);
+        if (prefab == null) return Req(kind, boss);   // 该桶没配这个原型 -> 退回默认皮肤
+        SpawnReq r = Req(kind, boss);                 // 先拿到点 / 入场方式
+        r.prefab = prefab;
+        r.variants = null;                            // 指定原型后不再随机换皮
+        r.role = role;
+        r.hasRole = true;
+        if (r.point == null) r.point = transform;
+        return r;
+    }
+
+    /// <summary>【P4-2 · B1】每波打一行 role 构成 + 一行 HP 预算（验收靠这两行）。</summary>
+    void TraceRoleComposition(List<SpawnReq> list)
+    {
+        if (list == null || list.Count == 0) return;
+        EnemyRole[] order = new EnemyRole[]
+        {
+            EnemyRole.Grunt, EnemyRole.Runner, EnemyRole.Bulwark,
+            EnemyRole.Caster, EnemyRole.Summoner, EnemyRole.Behemoth
+        };
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        for (int i = 0; i < order.Length; i++)
+        {
+            int n = 0;
+            for (int k = 0; k < list.Count; k++)
+                if (list[k].hasRole && list[k].role == order[i]) n++;
+            if (n > 0)
+            {
+                if (sb.Length > 0) sb.Append(" / ");
+                sb.Append(order[i].ToString()).Append(" ").Append(n);
+            }
+        }
+        int untagged = 0;
+        for (int k = 0; k < list.Count; k++) if (!list[k].hasRole) untagged++;
+        if (untagged > 0)
+        {
+            if (sb.Length > 0) sb.Append(" / ");
+            sb.Append("默认皮肤 ").Append(untagged);
+        }
+        Trace("  role 构成：" + (sb.Length > 0 ? sb.ToString() : "(空)") + "（合计 " + list.Count + "）");
+        Trace("  HP 预算：" + SumHp(list) + "（B1 不改 starth，应与改动前逐波一致）");
+    }
+
+    int SumHp(List<SpawnReq> list)
+    {
+        int sum = 0;
+        for (int i = 0; i < list.Count; i++)
+        {
+            GameObject p = list[i].prefab;
+            if (p == null) continue;
+            EnemyHealth eh = p.GetComponent<EnemyHealth>();
+            sum += eh != null ? eh.starth : 0;
+        }
+        return sum;
+    }
+
+    int TotalWaveHp()
+    {
+        if (waves == null) return 0;
+        int hf = BucketHp(EnemyKind.Bunny);
+        int ht = BucketHp(EnemyKind.Bear);
+        int hb = BucketHp(EnemyKind.Elephant);
+        int sum = 0;
+        for (int i = 0; i < waves.Length; i++)
+        {
+            WaveDef w = waves[i];
+            if (w == null) continue;
+            sum += w.fast * hf + w.tank * ht + w.big * hb;
+        }
+        return sum;
+    }
+
+    int BucketHp(EnemyKind kind)
+    {
+        EnemySpawner s = SpawnerFor(kind);
+        if (s == null || s.enemy == null) return 0;
+        EnemyHealth eh = s.enemy.GetComponent<EnemyHealth>();
+        return eh != null ? eh.starth : 0;
+    }
+
     // ==================== 【P3-11 · 小改】关间休整 ====================
     [Header("关间休整（P3-11）")]
     public int intermissionSupply = 20;
@@ -521,6 +692,16 @@ public class LevelDirector : MonoBehaviour
         Quaternion rot = r.point != null ? r.point.rotation : Quaternion.identity;
         GameObject go = Instantiate(pick, pos, rot);
         if (go == null) return;
+
+        // 【P4-2 · B1】自证：每种原型第一次出场打一行（role -> prefab -> kind -> 实例上的 tag）
+        if (r.hasRole && !roleSeen.Contains(r.role))
+        {
+            roleSeen.Add(r.role);
+            EnemyRoleTag roleTag = go.GetComponent<EnemyRoleTag>();
+            Debug.Log("[ROLE] 首次出场 " + r.role + " <- " + pick.name
+                + "  kind=" + BuffRuntime.DetectKind(go)
+                + "  tag=" + (roleTag != null ? roleTag.role.ToString() : "null"));
+        }
 
         if (r.boss)
         {

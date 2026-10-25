@@ -683,6 +683,7 @@ GameObject:
   - component: {fileID: 5368564728356501906}
   - component: {fileID: 7769173915595247640}
   - component: {fileID: 2363762041620567407}
+  - component: {fileID: 5814583011386190015}
   m_Layer: 6
   m_Name: Enemy_Tank_SkeletonWarrior
   m_TagString: Untagged
@@ -920,6 +921,7 @@ MonoBehaviour:
   frozenVulnerability: 0.3
   frostSlowOverride: 0
   buffMarkStrength: 0.25
+  baseTint: {r: 1, g: 1, b: 1, a: 1}
   maxHp: 0
   isdead: 0
   deathSinkDelay: 1.2
@@ -967,6 +969,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   kind: 1
+--- !u!114 &5814583011386190015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3071998973919708404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22fe720f5126db646909bb12d9798d39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  role: 2
 --- !u!1 &3136915781240221149
 GameObject:
   m_ObjectHideFlags: 0

@@ -840,6 +840,7 @@ GameObject:
   - component: {fileID: 7302944716566946610}
   - component: {fileID: 7940593838462463854}
   - component: {fileID: 5219640614502385975}
+  - component: {fileID: 1841480362412348255}
   m_Layer: 6
   m_Name: Enemy_Fast_SkeletonRogue
   m_TagString: Untagged
@@ -971,6 +972,7 @@ MonoBehaviour:
   frozenVulnerability: 0.3
   frostSlowOverride: 0
   buffMarkStrength: 0.25
+  baseTint: {r: 1, g: 1, b: 1, a: 1}
   maxHp: 0
   isdead: 0
   deathSinkDelay: 1.2
@@ -1123,6 +1125,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   kind: 0
+--- !u!114 &1841480362412348255
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4284669560987509387}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22fe720f5126db646909bb12d9798d39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  role: 1
 --- !u!1 &5040505953988788016
 GameObject:
   m_ObjectHideFlags: 0

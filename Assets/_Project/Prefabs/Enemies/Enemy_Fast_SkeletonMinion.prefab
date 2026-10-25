@@ -6072,6 +6072,7 @@ GameObject:
   - component: {fileID: 2829810705160056844}
   - component: {fileID: 5461130244160362794}
   - component: {fileID: 6382288618153608032}
+  - component: {fileID: 6733657582812221293}
   m_Layer: 6
   m_Name: Enemy_Fast_SkeletonMinion
   m_TagString: Untagged
@@ -6203,6 +6204,7 @@ MonoBehaviour:
   frozenVulnerability: 0.3
   frostSlowOverride: 0
   buffMarkStrength: 0.25
+  baseTint: {r: 1, g: 1, b: 1, a: 1}
   maxHp: 0
   isdead: 0
   deathSinkDelay: 1.2
@@ -6355,6 +6357,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   kind: 0
+--- !u!114 &6733657582812221293
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5601353951931784060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22fe720f5126db646909bb12d9798d39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  role: 0
 --- !u!1 &5741218088260653019
 GameObject:
   m_ObjectHideFlags: 0
