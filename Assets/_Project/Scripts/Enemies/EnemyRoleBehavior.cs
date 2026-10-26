@@ -71,16 +71,16 @@ public static class EnemyRoleBehavior
                 break;
 
             case EnemyRole.Bulwark:
-                // 盾兵：慢（×0.8）+ 正面 ±45° 减伤 60%（绕后 / 爆炸不受影响）
+                // 盾兵：慢（×0.8）+ 正面 ±70° 减伤 60%（绕后 / 爆炸不受影响）
                 {
                     EnemyMovement mv4 = go.GetComponent<EnemyMovement>();
                     if (mv4 != null) mv4.roleSpeedMul = 0.8f;
                     EnemyHealth hp4 = go.GetComponent<EnemyHealth>();
-                    if (hp4 != null) hp4.frontShield = true;
+                    if (hp4 != null) { hp4.frontShield = true; hp4.frontShieldArc = 70f; }   // 显式写，防场景/预制体烘了旧值 45
                     if (!installed[(int)EnemyRole.Bulwark])
                     {
                         installed[(int)EnemyRole.Bulwark] = true;
-                        Debug.Log("[ROLE-BEHAVIOR] " + go.name + " role=Bulwark（移速 ×0.8，frontShield=±45° 减 60%）");
+                        Debug.Log("[ROLE-BEHAVIOR] " + go.name + " role=Bulwark（移速 ×0.8，frontShield=±70° 减 60%）");
                     }
                 }
                 break;

@@ -29,10 +29,13 @@ public class EnemyHealth : MonoBehaviour
     [Tooltip("开 = 来自正面 ±frontShieldArc 的伤害按 frontShieldReduction 削减；绕后 / 爆炸 / 中心命中不受影响")]
     public bool frontShield;
     [Range(0f, 0.9f)] public float frontShieldReduction = 0.6f;
-    [Tooltip("正面半角（度）。45 = 前方 90° 扇形")]
-    public float frontShieldArc = 45f;
+    [Tooltip("正面半角（度）。70 = 前方 140° 扇形（B4 调优：原 45 在围殴时几乎不触发）")]
+    public float frontShieldArc = 70f;
     [System.NonSerialized] public int shieldBlockedCount;
     [System.NonSerialized] public int shieldAbsorbed;
+    // 【B4 盾专项】全局累计：只给 harness 报告读，不影响玩法
+    [System.NonSerialized] public static int TotalFrontBlocks;
+    [System.NonSerialized] public static int TotalFrontAbsorbed;
 
     [Header("Frozen / 冰冻（P2-A3 2026-10-02）")]
     [Tooltip("冰冻持续时长上限（秒）。原实现是永久的，已修。")]
@@ -477,7 +480,7 @@ public class EnemyHealth : MonoBehaviour
     private float hitFxWindow = -999f;
     private int hitFxCount;
 
-    public void takedamage(int amount, Vector3 hitpoint, float mergeWindow = 0f)
+    public void takedamage(int amount, Vector3 hitpoint, float mergeWindow = 0f, bool explosion = false)
     {
         if (isdead == true)
             return;
@@ -520,24 +523,24 @@ public class EnemyHealth : MonoBehaviour
         }
 
         // 【P4-2 · B4】正面盾：按「命中点相对朝向」判定，±45° 内减 60%。
-        //   点积 >= cos(半角) 才算正面 —— 绕后打满、爆炸（命中点≈身体中心）打满，
-        //   这两条正是 v1 里写的"解法"（侧移绕后 / 用爆炸或穿透）。
-        if (frontShield)
+        //   点积 >= cos(半角) 才算正面 —— 绕后打满；爆炸走显式 explosion 标记直接绕过。
+        //   【2026-10-26 修】旧版用「命中点离轴心 < 0.2m」当爆炸代理，结果玩家瞄准中心射出的
+        //   普通弹也被当成中心命中吃掉盾（70s/317 发实战 0 次格挡）。现在爆炸只在调用处显式标记。
+        if (frontShield && !explosion)
         {
             Vector3 dir = hitpoint - transform.position;
             dir.y = 0f;
-            if (dir.sqrMagnitude > 0.04f)          // 中心命中：不做方向判定（爆炸 / 躯干直击）
+            Vector3 fwd = transform.forward;
+            fwd.y = 0f;
+            if (dir.sqrMagnitude > 1e-4f && fwd.sqrMagnitude > 0.0001f
+                && Vector3.Dot(fwd.normalized, dir.normalized) >= Mathf.Cos(frontShieldArc * Mathf.Deg2Rad))
             {
-                Vector3 fwd = transform.forward;
-                fwd.y = 0f;
-                if (fwd.sqrMagnitude > 0.0001f
-                    && Vector3.Dot(fwd.normalized, dir.normalized) >= Mathf.Cos(frontShieldArc * Mathf.Deg2Rad))
-                {
-                    int blocked = Mathf.Max(1, Mathf.RoundToInt(amount * frontShieldReduction));
-                    amount = Mathf.Max(1, amount - blocked);
-                    shieldBlockedCount++;
-                    shieldAbsorbed += blocked;
-                }
+                int blocked = Mathf.Max(1, Mathf.RoundToInt(amount * frontShieldReduction));
+                amount = Mathf.Max(1, amount - blocked);
+                shieldBlockedCount++;
+                shieldAbsorbed += blocked;
+                TotalFrontBlocks++;
+                TotalFrontAbsorbed += blocked;
             }
         }
 

@@ -163,7 +163,7 @@ public static class CombatUtil
     }
 
 
-    public static bool HurtEnemy(Collider col, int baseDamage, Vector3 point, float mergeWindow = 0f)
+    public static bool HurtEnemy(Collider col, int baseDamage, Vector3 point, float mergeWindow = 0f, bool explosion = false)
     {
         if (col == null)
             return false;
@@ -174,11 +174,11 @@ public static class CombatUtil
         if (enemy == null || enemy.isdead)
             return false;
 
-        enemy.takedamage(PlayerDamage(baseDamage), point, mergeWindow);
+        enemy.takedamage(PlayerDamage(baseDamage), point, mergeWindow, explosion);
         return enemy.isdead;
     }
 
-    public static bool HurtEnemy(Collider col, float baseDamage, Vector3 point, float mergeWindow = 0f)
+    public static bool HurtEnemy(Collider col, float baseDamage, Vector3 point, float mergeWindow = 0f, bool explosion = false)
     {
         if (col == null)
             return false;
@@ -189,7 +189,7 @@ public static class CombatUtil
         if (enemy == null || enemy.isdead)
             return false;
 
-        enemy.takedamage(PlayerDamage(baseDamage), point, mergeWindow);
+        enemy.takedamage(PlayerDamage(baseDamage), point, mergeWindow, explosion);
         return enemy.isdead;
     }
 
@@ -198,7 +198,7 @@ public static class CombatUtil
         float radius = ScaleRadius(baseRadius);
         Collider[] hits = Physics.OverlapSphere(point, radius, mask);
         foreach (var hit in hits)
-            HurtEnemy(hit, baseDamage, point);
+            HurtEnemy(hit, baseDamage, point, 0f, true);   // 爆炸：显式绕过正面盾
     }
 
     public static void HurtEnemiesInSphere(Vector3 point, float baseRadius, int baseDamage)
@@ -206,7 +206,7 @@ public static class CombatUtil
         float radius = ScaleRadius(baseRadius);
         Collider[] hits = Physics.OverlapSphere(point, radius);
         foreach (var hit in hits)
-            HurtEnemy(hit, baseDamage, point);
+            HurtEnemy(hit, baseDamage, point, 0f, true);   // 爆炸：显式绕过正面盾
     }
 
     public static Vector3 MouseAim(Vector3 fallback, float maxDist = 200f)

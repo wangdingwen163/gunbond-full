@@ -85,6 +85,7 @@ public static class P2_5_PlayHarness
         Directory.CreateDirectory(OutDir);
         EditorSceneManager.OpenScene(Scene, OpenSceneMode.Single);
         errCount = 0; emsg.Clear();
+        EnemyHealth.TotalFrontBlocks = 0; EnemyHealth.TotalFrontAbsorbed = 0;
 
         var notes = new List<string>();
         var pl = GameObject.FindGameObjectWithTag("Player");
@@ -1864,6 +1865,8 @@ public static class P2_5_PlayHarness
         sb.AppendLine("[边界] 最大 |coord| = " + SessionState.GetFloat(K_MAXC, 0f).ToString("F2") + " m（墙在 40.0）");
         sb.AppendLine("[寻路] Agent 离网采样(出生3s后) = " + SessionState.GetInt(K_OFFNAV, 0) + "   卡死>2.5s 累计 = " + SessionState.GetInt(K_STUCK, 0));
         sb.AppendLine("[健全] NaN/Inf 位置采样 = " + SessionState.GetInt(K_NAH, 0) + "   Console Error/Exception = " + errCount);
+        sb.AppendLine("[盾] 正面挡下 " + EnemyHealth.TotalFrontBlocks + " 次 · 共减伤 " + EnemyHealth.TotalFrontAbsorbed
+            + "（均 " + (EnemyHealth.TotalFrontBlocks > 0 ? ((float)EnemyHealth.TotalFrontAbsorbed / EnemyHealth.TotalFrontBlocks).ToString("F2") : "0") + "/次）");
 
         // 【R3】性能汇总：平均 / p95 / 最大帧时间 + GC 峰值
         if (SessionState.GetInt(K_PERF, 0) == 1 && perfDt.Count > 0)
