@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>【P4-3】真 Boss 三阶段：
 ///   阶段1 普通（Golem 冲锋 + 震荡）
@@ -24,8 +25,15 @@ public class BossPhase : MonoBehaviour
     EnemyMovement mv;
     EnemyBehemothAI beh;
 
+    [Header("演出（3b）")]
+    public float zoomScale = 0.72f;
+    public float zoomIn = 0.25f, zoomHold = 1.6f, zoomOut = 0.5f;
+    public float flashAlpha = 0.45f;
+
     bool executing;
     bool bossCfg;
+    Camera cam; float camSize0; bool camSaved;
+    Canvas flashCanvas; Image flashImg;
     float execT;
     GameObject ring;
     Renderer ringR;
@@ -81,7 +89,8 @@ public class BossPhase : MonoBehaviour
         {
             executing = false;
             ExecuteKills++;
-            Debug.Log("[BOSS] 处决成功 hp=0");
+            SoundLibrary.Play("SFX_Fusion_Success");
+            Debug.Log("[BOSS] 处决成功 hp=0（音效 SFX_Fusion_Success）");
             DestroyRing();
             return;
         }
@@ -125,6 +134,8 @@ public class BossPhase : MonoBehaviour
             b.chargeCooldown *= 0.6f;
         }
         if (mv != null) mv.roleSpeedMul = 1.2f;
+        SoundLibrary.PlayAt("SFX_Elem_Blast_Boom", transform.position, 0.7f);
+        StartCoroutine(Flash(new Color(1f, 0.35f, 0.15f, 1f), 0.45f));
         Debug.Log("[BOSS] 阶段2 hp=" + hp.starth + "/" + hp.maxHp
             + " · 狂暴（移速×1.2 / 前摇×0.7 / 冷却×0.6）");
     }
@@ -139,6 +150,9 @@ public class BossPhase : MonoBehaviour
         if (b != null) b.enabled = false;                 // 停手跪地
         if (mv != null) mv.roleSpeedMul = 0f;
         BuildRing();
+        StartCoroutine(ExecutionCam());
+        StartCoroutine(Flash(new Color(1f, 0.1f, 0.1f, 1f), 0.55f));
+        SoundLibrary.PlayAt("SFX_Elem_Blast_Boom", transform.position, 1f);
         Debug.Log("[BOSS] 阶段3 处决窗口 " + executeWindow + "s · 受伤 ×" + executeDamageMul
             + " hp=" + hp.starth + "/" + hp.maxHp);
     }
@@ -152,9 +166,79 @@ public class BossPhase : MonoBehaviour
         if (mv != null) mv.roleSpeedMul = 1.2f;            // 回到狂暴
         DestroyRing();
         if (!killed)
+        {
+            SoundLibrary.Play("SFX_UI_Error");
             Debug.Log("[BOSS] 处决失败（3s 内未击杀）→ 回到狂暴 hp=" + hp.starth + "/" + hp.maxHp);
+        }
     }
 
+    System.Collections.IEnumerator ExecutionCam()
+    {
+        if (cam == null) cam = Camera.main;
+        if (cam == null) yield break;
+        if (!camSaved) { camSize0 = cam.orthographicSize; camSaved = true; }
+        float from = cam.orthographicSize;
+        float to = camSize0 * zoomScale;
+
+        float t = 0f;
+        while (t < zoomIn)
+        {
+            t += Time.unscaledDeltaTime;
+            cam.orthographicSize = Mathf.Lerp(from, to, Mathf.Clamp01(t / zoomIn));
+            yield return null;
+        }
+        Debug.Log("[BOSS] 镜头推近 " + from.ToString("F2") + " -> " + to.ToString("F2"));
+        yield return new WaitForSeconds(zoomHold);
+
+        t = 0f;
+        from = cam.orthographicSize;
+        while (t < zoomOut)
+        {
+            t += Time.unscaledDeltaTime;
+            cam.orthographicSize = Mathf.Lerp(from, camSize0, Mathf.Clamp01(t / zoomOut));
+            yield return null;
+        }
+        cam.orthographicSize = camSize0;
+        Debug.Log("[BOSS] 镜头还原 " + camSize0.ToString("F2"));
+    }
+
+    System.Collections.IEnumerator Flash(Color c, float dur)
+    {
+        BuildFlash();
+        float t = 0f;
+        while (t < dur && flashImg != null)
+        {
+            t += Time.unscaledDeltaTime;
+            float k = 1f - Mathf.Abs(Mathf.Clamp01(t / dur) * 2f - 1f);
+            flashImg.color = new Color(c.r, c.g, c.b, c.a * k);
+            yield return null;
+        }
+        DestroyFlash();
+    }
+
+    void BuildFlash()
+    {
+        if (flashCanvas != null) return;
+        var go = new GameObject("BossFlash", typeof(Canvas));
+        flashCanvas = go.GetComponent<Canvas>();
+        flashCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        flashCanvas.sortingOrder = 92;
+        var ig = new GameObject("F", typeof(RectTransform), typeof(Image));
+        ig.transform.SetParent(go.transform, false);
+        var rt = ig.GetComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        flashImg = ig.GetComponent<Image>();
+        flashImg.color = new Color(1f, 0.2f, 0.2f, 0f);
+        flashImg.raycastTarget = false;
+    }
+
+    void DestroyFlash()
+    {
+        if (flashCanvas != null) { Destroy(flashCanvas.gameObject); flashCanvas = null; flashImg = null; }
+    }
     void BuildRing()
     {
         DestroyRing();
@@ -184,5 +268,7 @@ public class BossPhase : MonoBehaviour
     void OnDestroy()
     {
         DestroyRing();
+        DestroyFlash();
+        if (cam != null && camSaved) cam.orthographicSize = camSize0;
     }
 }
