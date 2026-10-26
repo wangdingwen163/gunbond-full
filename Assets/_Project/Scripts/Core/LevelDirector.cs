@@ -68,7 +68,7 @@ public class LevelDirector : MonoBehaviour
     public int waveSupply = 10;         // 每波开始补的「料」（材料 = 子弹）—— 【P3-12】现在当「每波最少补给」
     public float supplyPerEnemy = 1.0f; // 【P3-12】每波补给 = max(waveSupply, 怪数 × 本值)：怪多了弹药跟着涨
     // 【B6】补给补偿乘区：单独一个 non-serialized 字段，避免场景里烘死的 1.0 把新默认值盖掉（B6 实测踩过）
-    [System.NonSerialized] public float supplyB6Mul = 1.7f;
+    [System.NonSerialized] public float supplyB6Mul = 1.66f;
     // 【P3-7 治根】波内枯竭交给 FamineGuard 的「危机窗口」（A）；
     //   原先的「饥荒救援 +5/10s」与 A 语义打架，已删除 —— 波间补给是节奏，波内枯竭是张力。
     [Tooltip("枯竭期刷怪提速倍数，由 FamineGuard 运行时改写")]
