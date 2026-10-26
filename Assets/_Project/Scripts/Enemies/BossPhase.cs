@@ -25,6 +25,7 @@ public class BossPhase : MonoBehaviour
     EnemyBehemothAI beh;
 
     bool executing;
+    bool bossCfg;
     float execT;
     GameObject ring;
     Renderer ringR;
@@ -62,6 +63,18 @@ public class BossPhase : MonoBehaviour
     void Update()
     {
         if (hp == null) return;
+
+        // 【3a】Boss 冲锋封顶 18m/s：29% 血后狂暴 ×1.2 叠 ×3.4 会到 32，玩家没法躲
+        if (!bossCfg)
+        {
+            var b0 = Beh();
+            if (b0 != null)
+            {
+                b0.maxChargeSpeed = 18f;
+                bossCfg = true;
+                Debug.Log("[BOSS] 冲锋封顶 " + b0.maxChargeSpeed.ToString("F1") + " m/s");
+            }
+        }
 
         // 窗口内死亡 = 处决成功
         if (executing && hp.isdead)

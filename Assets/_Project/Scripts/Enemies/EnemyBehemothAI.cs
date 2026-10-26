@@ -22,6 +22,8 @@ public class EnemyBehemothAI : MonoBehaviour
     public float chargeTime = 0.7f;
     [Tooltip("冲锋速度倍率（基准 = nav.speed / 当前 roleSpeedMul）")]
     public float chargeSpeedMul = 3.4f;
+    [Tooltip("冲锋速度上限（0 = 不限制）。Boss 狂暴×1.2 叠在本就×3.4 的冲锋上会到 32m/s，必须封顶")]
+    public float maxChargeSpeed = 0f;
     [Tooltip("冲锋途中经过玩家这么近 = 撞到，触发击退")]
     public float chargeHitRange = 1.6f;
     [Tooltip("冲锋后的硬直")]
@@ -245,6 +247,7 @@ public class EnemyBehemothAI : MonoBehaviour
             float cur = nav != null ? nav.speed : 4f;
             float baseSpd = cur / Mathf.Max(0.05f, mv.roleSpeedMul);
             chargeSpeed = Mathf.Max(1f, baseSpd * chargeSpeedMul);
+            if (maxChargeSpeed > 0.1f) chargeSpeed = Mathf.Min(chargeSpeed, maxChargeSpeed);
             mv.enabled = false;
         }
         if (nav != null)

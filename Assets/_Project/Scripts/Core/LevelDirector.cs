@@ -1235,6 +1235,21 @@ public class LevelDirector : MonoBehaviour
         if (phase != Phase.Boss && bossBar.activeSelf) bossBar.SetActive(false);
     }
 
+    /// <summary>【P4-3·3a】血条几何自检：无头批处理截不到 Screen Space Overlay，只能把关键锚点打出来。</summary>
+    public string BossBarDump()
+    {
+        if (bossBar == null || bossFill == null) return "no bar";
+        string seg = "";
+        var rts = bossBar.GetComponentsInChildren<RectTransform>(true);
+        for (int i = 0; i < rts.Length; i++)
+        {
+            if (rts[i].name == "Seg1" || rts[i].name == "Seg2")
+                seg += rts[i].name + " anchorX=" + rts[i].anchorMin.x.ToString("F2") + "  ";
+        }
+        return "fill=" + bossFill.anchorMax.x.ToString("F3")
+            + "  label=\"" + (bossLabel != null ? bossLabel.text : "") + "\"  " + seg
+            + " barActive=" + bossBar.activeSelf;
+    }
     void BuildHud()
     {
         if (hudRoot != null) return;

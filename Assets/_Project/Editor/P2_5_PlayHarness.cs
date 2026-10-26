@@ -970,6 +970,7 @@ public static class P2_5_PlayHarness
             B5BehemothProbe();
             B6CaptainProbe();
             BossPhaseProbe();
+            BossBarDumpTick();
             if (SessionState.GetInt("h_autom", 0) == 1 && BuffRuntime.uiOpen && BuffChoiceUI.instance != null)
                 BuffChoiceUI.instance.AutoChoose(0);
             // GB_H_LEVEL=2 -> 压节奏冒烟；=1 -> 只挂 dump（跑真计划）
@@ -1951,6 +1952,18 @@ public static class P2_5_PlayHarness
             hp.takedamage(dmg, hp.transform.position, 0f, true);
             Progress("[BOSSPROBE] 压血 " + dmg + " -> hp=" + hp.starth + "/" + hp.maxHp + " 阶段=" + b.phase);
         }
+    }
+    /// <summary>【P4-3·3a】首领血条几何自检：等条真正显示后打一次锚点（无头截不到 Overlay UI）。</summary>
+    static void BossBarDumpTick()
+    {
+        if (EnvI("GB_H_BOSSDUMP", 0) != 1) return;
+        if (SessionState.GetInt("h_bdm", 0) == 1) return;
+        if (Time.time < 55f) return;
+        if (LevelDirector.instance == null) return;
+        string s = LevelDirector.instance.BossBarDump();
+        if (s == "no bar" || !s.Contains("barActive=True")) return;
+        SessionState.SetInt("h_bdm", 1);
+        Progress("[BOSSDump] " + s);
     }
     // ==================== 收尾 ====================
     static void Finish(bool timeout)
