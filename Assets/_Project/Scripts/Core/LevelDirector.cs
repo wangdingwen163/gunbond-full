@@ -67,6 +67,8 @@ public class LevelDirector : MonoBehaviour
     [Header("弹药节奏（P3-7 / ISS-23）")]
     public int waveSupply = 10;         // 每波开始补的「料」（材料 = 子弹）—— 【P3-12】现在当「每波最少补给」
     public float supplyPerEnemy = 1.0f; // 【P3-12】每波补给 = max(waveSupply, 怪数 × 本值)：怪多了弹药跟着涨
+    // 【B6】补给补偿乘区：单独一个 non-serialized 字段，避免场景里烘死的 1.0 把新默认值盖掉（B6 实测踩过）
+    [System.NonSerialized] public float supplyB6Mul = 1.7f;
     // 【P3-7 治根】波内枯竭交给 FamineGuard 的「危机窗口」（A）；
     //   原先的「饥荒救援 +5/10s」与 A 语义打架，已删除 —— 波间补给是节奏，波内枯竭是张力。
     [Tooltip("枯竭期刷怪提速倍数，由 FamineGuard 运行时改写")]
@@ -146,6 +148,13 @@ public class LevelDirector : MonoBehaviour
         public bool hasRole;
         // 【P4-2 · B3】这一只属于哪个数值桶（召唤只允许拉 Bunny 桶，否则总血量会变）
         public EnemyKind kind;
+        // 【P4-2 · B6】精英 / 守卫长
+        public bool elite;
+        public float eliteHpMul = 1f, eliteScaleMul = 1f;
+        public int eliteLoot = 1;
+        public bool captain;
+        public int captainVariant;
+        public int captainHp;
     }
 
     Phase phase = Phase.Idle;
@@ -358,7 +367,15 @@ public class LevelDirector : MonoBehaviour
             for (int i = 0; i < kv.Value; i++) { list.Add(Req(kv.Key, false)); extraN++; }
         if (extraN > 0) { Trace("（并入象卡预排 " + extraN + " 只）"); pendingExtra.Clear(); }
 
+        // 【P4-2 · B6】精英 1 换 1（不加只数）+ 关末守卫长（净增 1 只，料由 supplyPerEnemy 补）
+        ApplyElites(list, w.level);
+        if (IsLevelEnd(waveIndex)) AddCaptain(list, w.level);
+
         Shuffle(list);
+        // 【B6】守卫长可能被 shuffle 到队尾：6s 超时的冒烟局里队列没走完就换波 → 一只都见不到。
+        //   挪到队首，保证"每关末尾一定有守卫长"（顺序不影响强度，它本来就是领队冲的）。
+        for (int i = 0; i < list.Count; i++)
+            if (list[i].captain) { var cap0 = list[i]; list.RemoveAt(i); list.Insert(0, cap0); break; }
         // 【P4-2 · B3】★ 教训：曾试过"把远程/召唤型排到队首先出场"，
         //   实测反效果 —— 它们带头冲锋、20m 外就被点掉，0 开火 0 召唤。
         //   正确解法是「就位冲刺」（见 EnemyKeeperBase.Speed），不改出场顺序。
@@ -377,7 +394,7 @@ public class LevelDirector : MonoBehaviour
             + " ｜ " + PointOf(EnemyKind.Elephant) + " 象 " + w.big
             + "（本波合计 " + waveTotal + "）");
         TraceRoleComposition(list);
-        int sup = Mathf.Max(waveSupply, Mathf.RoundToInt(waveTotal * supplyPerEnemy));
+        int sup = Mathf.Max(waveSupply, Mathf.RoundToInt(waveTotal * supplyPerEnemy * supplyB6Mul));
         GrantSupply(sup, w.name + " 开场");
 
         // 【P4-2 · B3 修】扣住召唤者的口粮（放在只数/血量/构成日志之后，验收基线不变）
@@ -574,6 +591,55 @@ public class LevelDirector : MonoBehaviour
         }
     }
 
+    /// <summary>【P4-2 · B6】把每波 1 只对应原型“升级”为精英：1 换 1，不改只数。</summary>
+    void ApplyElites(List<SpawnReq> list, int level)
+    {
+        if (level < 2) return;
+        MarkElite(list, EnemyRole.Bulwark, 2.2f, 1.20f, 3);
+        MarkElite(list, EnemyRole.Caster, 2.0f, 1.15f, 3);
+        if (level >= 3) MarkElite(list, EnemyRole.Behemoth, 2.5f, 1.35f, 4);
+    }
+
+    void MarkElite(List<SpawnReq> list, EnemyRole role, float hp, float scale, int loot)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].hasRole && list[i].role == role && !list[i].boss && !list[i].elite)
+            {
+                list[i].elite = true;
+                list[i].eliteHpMul = hp;
+                list[i].eliteScaleMul = scale;
+                list[i].eliteLoot = loot;
+                return;
+            }
+        }
+    }
+
+    /// <summary>【B6】关末压轴：守卫长跟着最后一波一起出（不切 Boss 相位）。</summary>
+    void AddCaptain(List<SpawnReq> list, int level)
+    {
+        int v = level >= 3 ? 2 : level == 2 ? 1 : 0;
+        EnemyRole role = v == 0 ? EnemyRole.Bulwark : v == 1 ? EnemyRole.Caster : EnemyRole.Behemoth;
+        EnemyKind kind = v == 2 ? EnemyKind.Elephant : EnemyKind.Bear;
+        SpawnReq r = ReqRole(kind, role, false);
+        r.captain = true;
+        r.captainVariant = v;
+        r.captainHp = v == 0 ? 220 : v == 1 ? 320 : 420;
+        list.Add(r);
+    }
+
+    /// <summary>【B6】巨像长阶段技：在脚边补 2 只 Minion（走 Bunny 桶，不额外加血预算）。</summary>
+    public void SpawnExtraMinions(Vector3 pos, int n)
+    {
+        Trace("守卫长召唤 " + n + " 只 Minion（不额外加血预算）");
+        for (int i = 0; i < n; i++)
+        {
+            SpawnReq r = Req(EnemyKind.Bunny, false);
+            r.entrance = EntranceStyle.None;
+            Vector3 off = (Vector3)(UnityEngine.Random.insideUnitCircle * 1.2f);
+            SpawnOne(r, pos + off);
+        }
+    }
     /// <summary>按原型取 prefab：只在该 kind 的刷怪口范围里找 —— 保证角色的出场点不变
     ///   （术士仍然从"熊"那个口出来，不会跑到象的口上）。</summary>
     GameObject PrefabForRole(EnemyKind kind, EnemyRole role)
@@ -762,6 +828,37 @@ public class LevelDirector : MonoBehaviour
         GameObject go = Instantiate(pick, pos, rot);
         if (go == null) return;
 
+        // 【P4-2 · B6】精英：倍率必须在 Start 前写进 EnemyHealth（ScaleCurrentHp 在 Start 里叠）
+        if (r.elite)
+        {
+            EnemyHealth ehE = go.GetComponent<EnemyHealth>();
+            if (ehE != null)
+            {
+                ehE.eliteHpMul = r.eliteHpMul;
+                ehE.eliteScaleMul = r.eliteScaleMul;
+                ehE.lootMul = r.eliteLoot;
+            }
+            if (go.GetComponent<EnemyElite>() == null) go.AddComponent<EnemyElite>();
+        }
+
+        // 【P4-2 · B6】守卫长：isClone=true 跳过 ApplyKindStats，血量按绝对数字走
+        if (r.captain)
+        {
+            EnemyHealth ehC = go.GetComponent<EnemyHealth>();
+            if (ehC != null)
+            {
+                ehC.isClone = true;
+                ehC.starth = Mathf.Max(1, r.captainHp);
+                ehC.maxHp = ehC.starth;
+                ehC.ScaleSize(1.25f);
+                ehC.lootMul = 5;
+            }
+            EnemyCaptain cap = go.GetComponent<EnemyCaptain>();
+            if (cap == null) cap = go.AddComponent<EnemyCaptain>();
+            cap.variant = r.captainVariant;
+            Trace("守卫长登场：" + (r.captainVariant == 0 ? "盾兵队长" : r.captainVariant == 1 ? "术士长" : "巨像长")
+                + " hp=" + r.captainHp + "（随 " + waves[waveIndex].name + " 一起出）");
+        }
         // 【P4-2 · B1】自证：每种原型第一次出场打一行（role -> prefab -> kind -> 实例上的 tag）
         if (r.hasRole && !roleSeen.Contains(r.role))
         {

@@ -12,6 +12,11 @@ public class EnemyHealth : MonoBehaviour
     private Vector3 baseScale;
     public EnemyKind kind = EnemyKind.Bunny;
     public bool isClone;
+
+    // 【P4-2 · B6】精英标记（由 LevelDirector 在生成后、Start 前写入）
+    [System.NonSerialized] public float eliteHpMul = 1f;
+    [System.NonSerialized] public float eliteScaleMul = 1f;
+    [System.NonSerialized] public int lootMul = 1;
     public bool frozen;
 
     /// <summary>【P3-14】象（大骷髅）：免疫控制（冻结/减速无效）—— 控场流对它失效，必须硬解。</summary>
@@ -265,6 +270,10 @@ public class EnemyHealth : MonoBehaviour
             ApplyKindStats();
         else
             firstHitDone = false;
+
+        // 【P4-2 · B6】精英倍率：在 ApplyKindStats 之后叠，保证基础公式只有一份
+        if (eliteHpMul > 1.001f) ScaleCurrentHp(eliteHpMul);
+        if (eliteScaleMul > 1.001f) ScaleSize(eliteScaleMul);
 
         ApplyMatte();              // 【P4-9 第七刀】先转亚光（去掉镜面高光点，这才是"炫白"的主因）
         ApplyBaseTintFromKind();   // 【P4-9 第六刀】基色必须在 RefreshTint 之前定好
@@ -581,14 +590,19 @@ public class EnemyHealth : MonoBehaviour
         {
             Vector3 dropPos = transform.position + Vector3.up * dropHeightOffset1;
             GameObject drop = Instantiate(dropPrefab1, dropPos, Quaternion.identity);
-            Destroy(drop, 1f); // ⭐ 1秒后消失
+            Destroy(drop, 1f); // 1秒后消失
+            for (int di = 1; di < Mathf.Clamp(lootMul, 1, 6); di++)
+            {
+                GameObject extra = Instantiate(dropPrefab1, dropPos + (Vector3)(UnityEngine.Random.insideUnitCircle * 0.35f), Quaternion.identity);
+                Destroy(extra, 1f);
+            } // ⭐ 1秒后消失
         }
 
         // 原有：计分与死亡状态逻辑（保留不变）
-        ScoreBoard.scroes += 10;
+        ScoreBoard.scroes += 10 * Mathf.Clamp(lootMul, 1, 6);
         BuffRuntime.NotifyEnemyKilled();
         GameManager.NotifyKill();
-        if (UnityEngine.Random.Range(0, 10) == 0)
+        if (UnityEngine.Random.Range(0, 10) < Mathf.Clamp(lootMul, 1, 9))
             HeartPickup.Spawn(transform.position + Vector3.up * dropHeightOffset);
 
         if (enemyani != null) enemyani.SetTrigger("DEA");

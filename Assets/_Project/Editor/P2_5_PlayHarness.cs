@@ -88,6 +88,7 @@ public static class P2_5_PlayHarness
         EnemyHealth.TotalFrontBlocks = 0; EnemyHealth.TotalFrontAbsorbed = 0;
         EnemyBehemothAI.Charges = 0; EnemyBehemothAI.Slams = 0; EnemyBehemothAI.SlamHits = 0;
         EnemyBehemothAI.SlamKnockbacks = 0; EnemyBehemothAI.ChargeKnockbacks = 0;
+        EnemyElite.Spawned = 0; EnemyCaptain.Spawned = 0; EnemyCaptain.Phased = 0;
 
         var notes = new List<string>();
         var pl = GameObject.FindGameObjectWithTag("Player");
@@ -190,6 +191,7 @@ public static class P2_5_PlayHarness
         SessionState.SetInt("h_godm", EnvI("GB_H_GOD", 0));     // 玩家无敌（验通关）
         SessionState.SetInt("h_b4probe", EnvI("GB_H_B4PROBE", 0));   // 【P4-2·B4】正面盾前后对打
         SessionState.SetInt("h_b5probe", EnvI("GB_H_B5PROBE", 0));   // 【P4-2·B5】巨像单挑探针
+        SessionState.SetInt("h_b6probe", EnvI("GB_H_B6PROBE", 0));   // 【P4-2·B6】守卫长阶段探针
         SessionState.SetInt("h_b4done", 0);
         SessionState.SetInt("h_killm", EnvI("GB_H_KILL", 0));   // 到点把玩家打死（验阵亡分支）
         SessionState.SetInt("h_killc", 0);
@@ -963,6 +965,7 @@ public static class P2_5_PlayHarness
             if (SessionState.GetInt("h_godm", 0) == 1) DebugPanel.GodMode = true;
             B4ShieldProbe();
             B5BehemothProbe();
+            B6CaptainProbe();
             if (SessionState.GetInt("h_autom", 0) == 1 && BuffRuntime.uiOpen && BuffChoiceUI.instance != null)
                 BuffChoiceUI.instance.AutoChoose(0);
             // GB_H_LEVEL=2 -> 压节奏冒烟；=1 -> 只挂 dump（跑真计划）
@@ -1889,6 +1892,26 @@ public static class P2_5_PlayHarness
             + " role=" + (go.GetComponent<EnemyRoleTag>() != null ? go.GetComponent<EnemyRoleTag>().role.ToString() : "无tag"));
     }
 
+    /// <summary>【P4-2 · B6】守卫长阶段探针：每 2s 把场上未过半血的守卫长压到 ~45%，逼它进阶段2。
+    ///   目的：阶段机制不依赖"机器人恰好把 420 血打完"（无头下它常去点更近的小怪）。</summary>
+    static void B6CaptainProbe()
+    {
+        if (SessionState.GetInt("h_b6probe", 0) != 1) return;
+        if (Time.time < 12f) return;
+        if (Time.time - SessionState.GetFloat("h_b6t", -99f) < 2f) return;
+        SessionState.SetFloat("h_b6t", Time.time);
+        var caps = Object.FindObjectsOfType<EnemyCaptain>();
+        for (int i = 0; i < caps.Length; i++)
+        {
+            var c = caps[i];
+            if (c == null) continue;
+            var hp = c.GetComponent<EnemyHealth>();
+            if (hp == null || hp.isdead || hp.HpRatio <= 0.5f) continue;
+            int dmg = Mathf.CeilToInt(hp.starth * 0.55f);
+            hp.takedamage(dmg, hp.transform.position, 0f, true);
+            Progress("[B6PROBE] 压血 守卫长 变体=" + c.variant + " 伤害=" + dmg);
+        }
+    }
     // ==================== 收尾 ====================
     static void Finish(bool timeout)
     {
@@ -1915,6 +1938,8 @@ public static class P2_5_PlayHarness
         sb.AppendLine("[巨像] 冲锋 " + EnemyBehemothAI.Charges + " 次 · 震荡 " + EnemyBehemothAI.Slams
             + " 次 · 震荡命中 " + EnemyBehemothAI.SlamHits + " 次 · 冲撞击退 " + EnemyBehemothAI.ChargeKnockbacks
             + " 次 · 震荡击退 " + EnemyBehemothAI.SlamKnockbacks + " 次");
+        sb.AppendLine("[精英] 出场 " + EnemyElite.Spawned + " 只 · 守卫长 " + EnemyCaptain.Spawned
+            + " 只 · 阶段2 " + EnemyCaptain.Phased + " 次");
 
         // 【R3】性能汇总：平均 / p95 / 最大帧时间 + GC 峰值
         if (SessionState.GetInt(K_PERF, 0) == 1 && perfDt.Count > 0)

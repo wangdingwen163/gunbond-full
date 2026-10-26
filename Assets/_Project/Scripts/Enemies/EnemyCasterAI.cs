@@ -106,7 +106,27 @@ public class EnemyCasterAI : EnemyKeeperBase
         }
     }
 
+    [Header("守卫长·三连发（B6）")]
+    public int burstCount = 1;
+    public float burstGap = 0.25f;
+
     void Fire(float dist)
+    {
+        FireOne(dist);
+        if (burstCount > 1) StartCoroutine(Burst(dist));
+    }
+
+    System.Collections.IEnumerator Burst(float dist)
+    {
+        for (int i = 1; i < burstCount; i++)
+        {
+            yield return new WaitForSeconds(burstGap);
+            if (pl == null) yield break;
+            FireOne(dist);
+        }
+    }
+
+    void FireOne(float dist)
     {
         shots++;
         Vector3 from = transform.position + Vector3.up * 1.15f;
