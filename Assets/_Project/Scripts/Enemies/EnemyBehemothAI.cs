@@ -1,0 +1,346 @@
+using UnityEngine;
+using UnityEngine.AI;
+
+/// <summary>【P4-2 · B5】巨像（Behemoth）：追到 10m **冲锋**（0.7s ×2.0，撞到玩家击退），
+/// 到 2.5m **落地震荡**（AoE r3.5 / 20 伤 / 1.2s 可见前摇）。解法 = 侧滚躲前摇 / 绕开冲锋线。
+///
+/// 和 B4 突袭兵同一套骨架，但两处不同：
+/// 1) 冲锋只有 0.7s（短、快、不追第二段），撞到只击退不加伤 —— 伤害仍归 `EnemyAttack` 咬人；
+/// 2) 近身不再是白给：2.5m 内进入 1.2s 震荡前摇，脚下红环涨到 r3.5 —— 这是玩家唯一的反应窗口。
+///
+/// 移动/转向/难度乘区仍然只走 `EnemyMovement.roleSpeedMul`；冲锋那 0.7s 临时关掉它
+/// （否则它每 0.15s 把目标改回玩家 = 追踪弹），结束后交还。
+/// </summary>
+public class EnemyBehemothAI : MonoBehaviour
+{
+    [Header("冲锋")]
+    [Tooltip("进入这个水平距离开始冲锋")]
+    public float chargeTrigger = 9.5f;
+    [Tooltip("比这更近就不冲了：贴身改走震荡")]
+    public float chargeMinRange = 4f;
+    [Tooltip("冲锋持续时长")]
+    public float chargeTime = 0.7f;
+    [Tooltip("冲锋速度倍率（基准 = nav.speed / 当前 roleSpeedMul）")]
+    public float chargeSpeedMul = 3.4f;
+    [Tooltip("冲锋途中经过玩家这么近 = 撞到，触发击退")]
+    public float chargeHitRange = 1.6f;
+    [Tooltip("冲锋后的硬直")]
+    public float chargeRecover = 0.8f;
+    [Tooltip("两次冲锋之间至少间隔")]
+    public float chargeCooldown = 3f;
+
+    [Header("落地震荡")]
+    [Tooltip("进入这个距离开始前摇")]
+    public float slamRange = 2.5f;
+    [Tooltip("前摇时长 —— 玩家唯一的反应窗口，必须可见")]
+    public float slamWindup = 1.2f;
+    [Tooltip("震荡半径")]
+    public float slamRadius = 3.5f;
+    [Tooltip("震荡伤害（走 PlayerHealth.takedamage，吃护甲/无敌）")]
+    public int slamDamage = 20;
+    [Tooltip("震荡击退距离")]
+    public float slamKnockback = 1.2f;
+    [Tooltip("震荡后的硬直")]
+    public float slamRecover = 1.2f;
+    [Tooltip("两次震荡之间至少间隔")]
+    public float slamCooldown = 4f;
+
+    enum Phase { Chase, Charge, ChargeRecover, SlamWindup, SlamRecover }
+
+    Phase phase = Phase.Chase;
+    float t;
+    float chargeCd, slamCd;
+    float chargeSpeed;
+    bool hitPlayerThisCharge;
+    Vector3 chargeTarget;
+    Vector3 chargeStart;
+    float origAccel; bool accelSaved;
+    ObstacleAvoidanceType origAvoid; bool avoidSaved;
+
+    EnemyMovement mv;
+    NavMeshAgent nav;
+    EnemyHealth self;
+    PlayerHealth ph;
+    PlayerMovement pm;
+    Transform pl;
+
+    GameObject ring;
+    static Material sharedMat;
+
+    // 【验收用】跨实例累计，harness 报告直接读
+    public static int Charges, Slams, SlamHits, SlamKnockbacks, ChargeKnockbacks;
+    static float lastSummary = -999f;
+    const float SummaryEvery = 15f;
+
+    static Material Mat()
+    {
+        if (sharedMat != null) return sharedMat;
+        Material baseMat = Resources.Load<Material>("M_Tracer");
+        if (baseMat != null) sharedMat = new Material(baseMat);
+        else
+        {
+            Shader sh = Shader.Find("Sprites/Default");
+            if (sh == null) sh = Shader.Find("Unlit/Color");
+            if (sh != null) sharedMat = new Material(sh);
+        }
+        if (sharedMat != null)
+        {
+            Color c = new Color(1f, 0.16f, 0.12f, 1f);   // 红：和突袭兵橙、术士紫、召唤者绿区分开
+            if (sharedMat.HasProperty("_Color")) sharedMat.color = c;
+            if (sharedMat.HasProperty("_TintColor")) sharedMat.SetColor("_TintColor", c);
+        }
+        return sharedMat;
+    }
+
+    void Awake()
+    {
+        mv = GetComponent<EnemyMovement>();
+        nav = GetComponent<NavMeshAgent>();
+        self = GetComponent<EnemyHealth>();
+        GameObject pgo = GameObject.FindGameObjectWithTag("Player");
+        if (pgo != null) BindPlayer(pgo);
+        BuildRing();
+    }
+
+    void BindPlayer(GameObject pgo)
+    {
+        pl = pgo.transform;
+        ph = pgo.GetComponent<PlayerHealth>();
+        pm = pgo.GetComponent<PlayerMovement>();
+    }
+
+    /// <summary>脚下红环：冲锋时短暂亮起（0.25s 预警）；震荡前摇那 1.2s 从 r0.8 涨到 r3.5。</summary>
+    void BuildRing()
+    {
+        ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ring.name = "BehemothSlamRing";
+        Collider c0 = ring.GetComponent<Collider>();
+        if (c0 != null) Destroy(c0);
+        ring.transform.SetParent(transform, false);
+        ring.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+        ring.transform.localScale = new Vector3(0.8f, 0.01f, 0.8f);
+        Renderer r = ring.GetComponent<Renderer>();
+        Material m = Mat();
+        if (r != null)
+        {
+            if (m != null) r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+        ring.SetActive(false);
+    }
+
+    void Update()
+    {
+        if (self == null || self.isdead) return;
+
+        if (pl == null)
+        {
+            GameObject pgo = GameObject.FindGameObjectWithTag("Player");
+            if (pgo != null) BindPlayer(pgo);
+            if (pl == null) return;
+        }
+
+        // 玩家已死 / 停摆：还原所有外挂倍率，别让死局里还有怪在冲
+        if (ph != null && ph.ispd)
+        {
+            EndCharge();
+            if (mv != null) mv.roleSpeedMul = 1f;
+            SetRing(false, 0.8f);
+            return;
+        }
+
+        chargeCd -= Time.deltaTime;
+        slamCd -= Time.deltaTime;
+
+        Vector3 flat = pl.position - transform.position;
+        flat.y = 0f;
+        float dist = flat.magnitude;
+
+        switch (phase)
+        {
+            case Phase.Chase:
+                if (mv != null) mv.roleSpeedMul = 1f;
+                SetRing(false, 0.8f);
+                if (dist <= slamRange && slamCd <= 0f)
+                {
+                    BeginSlamWindup();
+                }
+                else if (dist <= chargeTrigger && dist >= chargeMinRange && chargeCd <= 0f)
+                {
+                    BeginCharge(dist);
+                }
+                break;
+
+            case Phase.Charge:
+                t += Time.deltaTime;
+                if (nav != null && nav.enabled) nav.speed = chargeSpeed;
+                if (!hitPlayerThisCharge && dist <= chargeHitRange)
+                {
+                    hitPlayerThisCharge = true;
+                    ChargeKnockbacks++;
+                    KnockPlayer(1.2f, 0.2f);
+                    Debug.Log("[BEHEMOTH] 冲锋撞到玩家 dist=" + dist.ToString("F2") + " -> 击退 1.2m");
+                }
+                if (t >= chargeTime) BeginChargeRecover();
+                break;
+
+            case Phase.ChargeRecover:
+                t += Time.deltaTime;
+                if (mv != null) mv.roleSpeedMul = 0f;
+                if (t >= chargeRecover)
+                {
+                    phase = Phase.Chase;
+                    chargeCd = chargeCooldown;
+                    if (mv != null) mv.roleSpeedMul = 1f;
+                }
+                break;
+
+            case Phase.SlamWindup:
+                t += Time.deltaTime;
+                if (mv != null) mv.roleSpeedMul = 0f;   // 完全停住 = 前摇可读
+                {
+                    float k = Mathf.Clamp01(t / Mathf.Max(0.01f, slamWindup));
+                    float r = Mathf.Lerp(0.8f, slamRadius * 2f, k);
+                    SetRing(true, r);
+                }
+                if (t >= slamWindup) DoSlam(dist);
+                break;
+
+            case Phase.SlamRecover:
+                t += Time.deltaTime;
+                if (mv != null) mv.roleSpeedMul = 0f;
+                SetRing(false, 0.8f);
+                if (t >= slamRecover)
+                {
+                    phase = Phase.Chase;
+                    slamCd = slamCooldown;
+                    if (mv != null) mv.roleSpeedMul = 1f;
+                }
+                break;
+        }
+
+        if (Time.time - lastSummary >= SummaryEvery)
+        {
+            lastSummary = Time.time;
+            Debug.Log("[BEHEMOTH] 冲锋 " + Charges + " 次 · 震荡 " + Slams + " 次 · 震荡命中 " + SlamHits
+                + " 次 · 冲撞击退 " + ChargeKnockbacks + " 次");
+        }
+    }
+
+    void BeginCharge(float dist)
+    {
+        phase = Phase.Charge;
+        t = 0f;
+        hitPlayerThisCharge = false;
+        Charges++;
+
+        // 锁定起冲瞬间的玩家位置：玩家侧移就能躲（可躲，不是追踪）
+        chargeStart = transform.position;
+        chargeTarget = pl.position;
+        chargeTarget.y = transform.position.y;
+
+        if (mv != null)
+        {
+            float cur = nav != null ? nav.speed : 4f;
+            float baseSpd = cur / Mathf.Max(0.05f, mv.roleSpeedMul);
+            chargeSpeed = Mathf.Max(1f, baseSpd * chargeSpeedMul);
+            mv.enabled = false;
+        }
+        if (nav != null)
+        {
+            nav.enabled = true;
+            NavMeshHit hit;
+            if (NavMesh.SamplePosition(chargeTarget, out hit, 2f, NavMesh.AllAreas))
+                chargeTarget = hit.position;
+            if (nav.isOnNavMesh)
+            {
+                // 冲刺期间取消缓加速：默认 acceleration 会把 11~13m/s 拉成一條长尾巴（实测只跑到 6.8m/s）
+                if (!accelSaved) { origAccel = nav.acceleration; accelSaved = true; }
+                nav.acceleration = 120f;
+                // 冲锋时关掉人群避让：否则 80 只怪一挡，巨像会在原地“空冲”（b5b：59 次冲锋 0 次撞到）
+                if (!avoidSaved) { origAvoid = nav.obstacleAvoidanceType; avoidSaved = true; }
+                nav.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
+                nav.speed = chargeSpeed;
+                nav.SetDestination(chargeTarget);
+            }
+        }
+
+        // 起冲也留 0.25s 红环，和震荡前摇同一语言
+        SetRing(true, 1.2f);
+
+        Debug.Log("[BEHEMOTH] 冲锋 #" + Charges + " dist=" + dist.ToString("F1") + " onNav=" + (nav != null && nav.isOnNavMesh)
+            + " 速度 " + chargeSpeed.ToString("F1") + " 目标锁 (" + chargeTarget.x.ToString("F1")
+            + "," + chargeTarget.z.ToString("F1") + ")");
+    }
+
+    void BeginChargeRecover()
+    {
+        Debug.Log("[BEHEMOTH] 冲锋结束 位移=" + Vector3.Distance(transform.position, chargeStart).ToString("F2")
+            + "m 剩余距离=" + Vector3.Distance(transform.position, pl.position).ToString("F2") + "m");
+        phase = Phase.ChargeRecover;
+        t = 0f;
+        EndCharge();
+        SetRing(false, 0.8f);
+    }
+
+    /// <summary>交还控制权给 EnemyMovement（它每 0.15s 会重设 nav.speed）。</summary>
+    void EndCharge()
+    {
+        if (nav != null && accelSaved) { nav.acceleration = origAccel; accelSaved = false; }
+        if (nav != null && avoidSaved) { nav.obstacleAvoidanceType = origAvoid; avoidSaved = false; }
+        if (mv != null && !mv.enabled) mv.enabled = true;
+    }
+
+    void BeginSlamWindup()
+    {
+        phase = Phase.SlamWindup;
+        t = 0f;
+        Slams++;
+        SetRing(true, 0.8f);
+    }
+
+    void DoSlam(float distAtImpact)
+    {
+        bool hit = distAtImpact <= slamRadius;
+        if (hit)
+        {
+            SlamHits++;
+            if (ph != null) ph.takedamage(slamDamage);
+            KnockPlayer(slamKnockback, 0.2f);
+            SlamKnockbacks++;
+        }
+
+        // 落点特效复用现成爆炸（无头下不依赖粒子是否可用）
+        FlameFx.PlayExplosion(transform.position + Vector3.up * 0.3f);
+
+        Debug.Log("[BEHEMOTH] 震荡 #" + Slams + " 玩家距=" + distAtImpact.ToString("F2")
+            + " 命中=" + (hit ? 1 : 0) + " 伤害=" + (hit ? slamDamage : 0)
+            + " 半径=" + slamRadius.ToString("F1"));
+
+        phase = Phase.SlamRecover;
+        t = 0f;
+        SetRing(false, 0.8f);
+    }
+
+    void KnockPlayer(float distance, float duration)
+    {
+        if (pm == null && pl != null) pm = pl.GetComponent<PlayerMovement>();
+        if (pm == null) return;
+        Vector3 dir = pl.position - transform.position;
+        dir.y = 0f;
+        pm.ApplyKnockback(dir, distance, duration);
+    }
+
+    void SetRing(bool on, float diameter)
+    {
+        if (ring == null) return;
+        if (ring.activeSelf != on) ring.SetActive(on);
+        if (on) ring.transform.localScale = new Vector3(diameter, 0.01f, diameter);
+    }
+
+    void OnDestroy()
+    {
+        if (ring != null) Destroy(ring);
+    }
+}

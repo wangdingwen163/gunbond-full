@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -26,7 +26,7 @@ public class EnemyHealth : MonoBehaviour
 
     // ---- 【P4-2 · B4】正面盾（Bulwark）----
     [Header("【P4-2 · B4】正面盾（Bulwark）")]
-    [Tooltip("开 = 来自正面 ±frontShieldArc 的伤害按 frontShieldReduction 削减；绕后 / 爆炸 / 中心命中不受影响")]
+    [Tooltip("开 = 来自正面 ±frontShieldArc 的伤害按 frontShieldReduction 削减；绕后 / 爆炸（显式 explosion 标记）不受影响")]
     public bool frontShield;
     [Range(0f, 0.9f)] public float frontShieldReduction = 0.6f;
     [Tooltip("正面半角（度）。70 = 前方 140° 扇形（B4 调优：原 45 在围殴时几乎不触发）")]

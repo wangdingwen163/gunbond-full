@@ -85,8 +85,25 @@ public static class EnemyRoleBehavior
                 }
                 break;
 
+            case EnemyRole.Behemoth:
+                // 巨像：追到 10m 冲锋（0.7s ×2.0，撞到击退）+ 2.5m 落地震荡（AoE r3.5 / 20 伤 / 1.2s 前摇）
+                {
+                    EnemyMovement mv5 = go.GetComponent<EnemyMovement>();
+                    if (mv5 != null) mv5.roleSpeedMul = 0.9f;
+                    if (go.GetComponent<EnemyBehemothAI>() == null)
+                    {
+                        go.AddComponent<EnemyBehemothAI>();
+                        if (!installed[(int)EnemyRole.Behemoth])
+                        {
+                            installed[(int)EnemyRole.Behemoth] = true;
+                            Debug.Log("[ROLE-BEHAVIOR] " + go.name + " role=Behemoth（移速 ×0.9，冲锋 + 落地震荡）");
+                        }
+                    }
+                }
+                break;
+
             default:
-                break;   // Behemoth（B5）暂时完全保持原行为
+                break;
         }
 
     }

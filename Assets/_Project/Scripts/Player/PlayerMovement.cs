@@ -6,6 +6,20 @@ public class PlayerMovement : MonoBehaviour
     public float speed = 4.8f;   // 【P3-11 · 小改】6.0 -> 4.8：比中档敌人(5.28)慢，风筝不再免费
     private Rigidbody rb;
     private Animator anim;
+
+    // 【P4-2 · B5】击退：由巨像冲锋/震荡调用，短窗口内覆盖输入（仍吃 38.6 边界）
+    private float knockT, knockDur, knockSpeed;
+    private Vector3 knockDir;
+
+    public void ApplyKnockback(Vector3 dir, float distance = 1.2f, float duration = 0.2f)
+    {
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 1e-4f) return;
+        knockDir = dir.normalized;
+        knockDur = Mathf.Max(0.05f, duration);
+        knockT = knockDur;
+        knockSpeed = distance / knockDur;
+    }
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
@@ -81,8 +95,16 @@ public class PlayerMovement : MonoBehaviour
     {
 
         Vector3 movev3 = new Vector3(h, 0, v);
-        float moveSpeed = speed * BuffRuntime.Player.speedMul;
-        movev3 = movev3.normalized * moveSpeed * Time.deltaTime;
+        if (knockT > 0f)
+        {
+            knockT -= Time.deltaTime;
+            movev3 = knockDir * knockSpeed * Time.deltaTime;   // 击退优先，输入让位
+        }
+        else
+        {
+            float moveSpeed = speed * BuffRuntime.Player.speedMul;
+            movev3 = movev3.normalized * moveSpeed * Time.deltaTime;
+        }
         Vector3 next = transform.position + movev3;
         // 【P2.5-11b】竞技场硬边界：即使被 20+ 只敌人（Agent 直接改 transform，绕过物理）挤压，
         // 也不允许离开 NavMesh 覆盖区 —— 否则敌人会把玩家顶穿墙，“透明的墙”复发。

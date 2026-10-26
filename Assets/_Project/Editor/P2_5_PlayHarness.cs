@@ -86,6 +86,8 @@ public static class P2_5_PlayHarness
         EditorSceneManager.OpenScene(Scene, OpenSceneMode.Single);
         errCount = 0; emsg.Clear();
         EnemyHealth.TotalFrontBlocks = 0; EnemyHealth.TotalFrontAbsorbed = 0;
+        EnemyBehemothAI.Charges = 0; EnemyBehemothAI.Slams = 0; EnemyBehemothAI.SlamHits = 0;
+        EnemyBehemothAI.SlamKnockbacks = 0; EnemyBehemothAI.ChargeKnockbacks = 0;
 
         var notes = new List<string>();
         var pl = GameObject.FindGameObjectWithTag("Player");
@@ -187,6 +189,7 @@ public static class P2_5_PlayHarness
         SessionState.SetInt("h_autom", EnvI("GB_H_AUTO", 0));   // 自动选强化卡
         SessionState.SetInt("h_godm", EnvI("GB_H_GOD", 0));     // 玩家无敌（验通关）
         SessionState.SetInt("h_b4probe", EnvI("GB_H_B4PROBE", 0));   // 【P4-2·B4】正面盾前后对打
+        SessionState.SetInt("h_b5probe", EnvI("GB_H_B5PROBE", 0));   // 【P4-2·B5】巨像单挑探针
         SessionState.SetInt("h_b4done", 0);
         SessionState.SetInt("h_killm", EnvI("GB_H_KILL", 0));   // 到点把玩家打死（验阵亡分支）
         SessionState.SetInt("h_killc", 0);
@@ -959,6 +962,7 @@ public static class P2_5_PlayHarness
             // 【P2.5-82 · P3-01】关卡导演冒烟：把节奏压到几十秒内能走完整条线
             if (SessionState.GetInt("h_godm", 0) == 1) DebugPanel.GodMode = true;
             B4ShieldProbe();
+            B5BehemothProbe();
             if (SessionState.GetInt("h_autom", 0) == 1 && BuffRuntime.uiOpen && BuffChoiceUI.instance != null)
                 BuffChoiceUI.instance.AutoChoose(0);
             // GB_H_LEVEL=2 -> 压节奏冒烟；=1 -> 只挂 dump（跑真计划）
@@ -1844,6 +1848,47 @@ public static class P2_5_PlayHarness
         if (!target.isdead) target.starth = hp0;   // 还原
     }
 
+    /// <summary>【P4-2 · B5】巨像单挑探针：清场后只在玩家前方 11m 生成 1 只 Golem，
+    ///   专门验“冲锋能不能真的逼近/撞到”，因为满场 80+ 只时推挤会把冲锋卡死（日志只能看到速度，看不到位移）。</summary>
+    static void B5BehemothProbe()
+    {
+        if (SessionState.GetInt("h_b5probe", 0) != 1) return;
+        if (SessionState.GetInt("h_b5done", 0) == 1) return;
+        if (Time.time < 8f) return;
+
+        GameObject pl = GameObject.FindGameObjectWithTag("Player");
+        if (pl == null) return;
+        SessionState.SetInt("h_b5done", 1);
+
+        // 清场：只留这一只，避免人群推挤干扰
+        var all = Object.FindObjectsOfType<EnemyHealth>();
+        for (int i = 0; i < all.Length; i++)
+            if (all[i] != null) Object.Destroy(all[i].gameObject);
+
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/_Project/Prefabs/Enemies/Enemy_Big_SkeletonGolem.prefab");
+        if (prefab == null)
+        {
+            Debug.Log("[B5PROBE] FAIL 找不到 Golem prefab");
+            return;
+        }
+
+        Vector3 dir = pl.transform.forward; dir.y = 0f;
+        if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+        dir.Normalize();
+        Vector3 pos = pl.transform.position + dir * 11f;
+        UnityEngine.AI.NavMeshHit hit;
+        if (UnityEngine.AI.NavMesh.SamplePosition(pos, out hit, 5f, UnityEngine.AI.NavMesh.AllAreas))
+            pos = hit.position;
+        if (pos.y < 0f) pos.y = 0f;
+
+        var go = Object.Instantiate(prefab, pos, Quaternion.LookRotation(-dir));
+        go.name = "B5Probe_Golem";
+        Debug.Log("[B5PROBE] 生成 " + go.name + " at " + pos.ToString("F1")
+            + " 玩家距=" + Vector3.Distance(pos, pl.transform.position).ToString("F1")
+            + " role=" + (go.GetComponent<EnemyRoleTag>() != null ? go.GetComponent<EnemyRoleTag>().role.ToString() : "无tag"));
+    }
+
     // ==================== 收尾 ====================
     static void Finish(bool timeout)
     {
@@ -1867,6 +1912,9 @@ public static class P2_5_PlayHarness
         sb.AppendLine("[健全] NaN/Inf 位置采样 = " + SessionState.GetInt(K_NAH, 0) + "   Console Error/Exception = " + errCount);
         sb.AppendLine("[盾] 正面挡下 " + EnemyHealth.TotalFrontBlocks + " 次 · 共减伤 " + EnemyHealth.TotalFrontAbsorbed
             + "（均 " + (EnemyHealth.TotalFrontBlocks > 0 ? ((float)EnemyHealth.TotalFrontAbsorbed / EnemyHealth.TotalFrontBlocks).ToString("F2") : "0") + "/次）");
+        sb.AppendLine("[巨像] 冲锋 " + EnemyBehemothAI.Charges + " 次 · 震荡 " + EnemyBehemothAI.Slams
+            + " 次 · 震荡命中 " + EnemyBehemothAI.SlamHits + " 次 · 冲撞击退 " + EnemyBehemothAI.ChargeKnockbacks
+            + " 次 · 震荡击退 " + EnemyBehemothAI.SlamKnockbacks + " 次");
 
         // 【R3】性能汇总：平均 / p95 / 最大帧时间 + GC 峰值
         if (SessionState.GetInt(K_PERF, 0) == 1 && perfDt.Count > 0)
