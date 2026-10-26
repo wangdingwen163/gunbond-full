@@ -1,10 +1,10 @@
 using UnityEngine;
 
-/// <summary>【P4-3】真 Boss 三阶段骨架：按血量比例 50% / 25% 切阶段。
-/// 本步（第 1 步）只做「血量 + 阶段机 + 日志 + 血条分段」，行为留给第 2 步：
-///   阶段1 普通（现有 Golem 冲锋+震荡）→ 阶段2 狂暴 → 阶段3 处决窗口。
-/// 为什么单独一个组件：守卫长（EnemyCaptain）已经占用了"变体+50%一次"的语义，
-/// Boss 是两个门槛、且以后要挂演出，分开更安全。
+/// <summary>【P4-3】真 Boss 三阶段：
+///   阶段1 普通（Golem 冲锋 + 震荡）
+///   阶段2 狂暴（50%）：移速 ×1.2，震荡前摇 ×0.7、冷却 ×0.6，冲锋冷却 ×0.6
+///   阶段3 处决（25%）：停手跪地 3s，头顶红环收缩，**受伤 ×2**；3s 内没打死则回到狂暴
+/// 演出先做“可读 + 可验收”的最小闭环：环 + 日志 + 受伤乘区，镜头/音效留给第 3 步。
 /// </summary>
 public class BossPhase : MonoBehaviour
 {
@@ -12,13 +12,38 @@ public class BossPhase : MonoBehaviour
     public float phase2At = 0.5f;
     [Tooltip("阶段3 门槛")]
     public float phase3At = 0.25f;
+    [Tooltip("处决窗口时长（秒）")]
+    public float executeWindow = 3f;
+    [Tooltip("处决窗口内受伤倍率")]
+    public float executeDamageMul = 2f;
 
     public int phase = 1;
-
-    public static int Spawned, Reached2, Reached3;
+    public static int Spawned, Reached2, Reached3, Executions, ExecuteKills;
 
     EnemyHealth hp;
     EnemyMovement mv;
+    EnemyBehemothAI beh;
+
+    bool executing;
+    float execT;
+    GameObject ring;
+    Renderer ringR;
+    static Material ringMat;
+
+    static Material Mat()
+    {
+        if (ringMat != null) return ringMat;
+        Shader sh = Shader.Find("Sprites/Default");
+        if (sh == null) sh = Shader.Find("Unlit/Color");
+        if (sh != null) ringMat = new Material(sh);
+        if (ringMat != null)
+        {
+            Color c = new Color(1f, 0.12f, 0.10f, 1f);
+            if (ringMat.HasProperty("_Color")) ringMat.color = c;
+            if (ringMat.HasProperty("_TintColor")) ringMat.SetColor("_TintColor", c);
+        }
+        return ringMat;
+    }
 
     void Start()
     {
@@ -28,29 +53,123 @@ public class BossPhase : MonoBehaviour
         Debug.Log("[BOSS] 登场 hp=" + (hp != null ? hp.starth : 0) + " 阶段1");
     }
 
+    EnemyBehemothAI Beh()
+    {
+        if (beh == null) beh = GetComponent<EnemyBehemothAI>();
+        return beh;
+    }
+
     void Update()
     {
-        if (hp == null || hp.isdead) return;
-        float r = hp.HpRatio;
+        if (hp == null) return;
 
+        // 窗口内死亡 = 处决成功
+        if (executing && hp.isdead)
+        {
+            executing = false;
+            ExecuteKills++;
+            Debug.Log("[BOSS] 处决成功 hp=0");
+            DestroyRing();
+            return;
+        }
+        if (hp.isdead) return;
+
+        if (executing)
+        {
+            execT -= Time.deltaTime;
+            if (ring != null)
+            {
+                float k = Mathf.Clamp01(execT / Mathf.Max(0.01f, executeWindow));
+                float s = Mathf.Lerp(0.6f, 5.0f, 1f - k);   // 环向外扩：读作"窗口在关"
+                ring.transform.localScale = new Vector3(s, 0.02f, s);
+            }
+            if (execT <= 0f) EndExecution(false);
+            return;
+        }
+
+        float r = hp.HpRatio;
         if (phase == 1 && r <= phase2At)
         {
             phase = 2;
             Reached2++;
-            OnPhase(2);
+            EnterPhase2();
         }
         else if (phase == 2 && r <= phase3At)
         {
             phase = 3;
             Reached3++;
-            OnPhase(3);
+            EnterExecution();
         }
     }
 
-    void OnPhase(int p)
+    void EnterPhase2()
     {
-        if (p == 2 && mv != null) mv.roleSpeedMul = 1.2f;   // 狂暴：先只加移速，行为第 2 步接
-        Debug.Log("[BOSS] 阶段" + p + " hp=" + hp.starth + "/" + hp.maxHp
-            + (p == 2 ? " · 狂暴（移速 ×1.2）" : " · 处决窗口（第 2 步接演出）"));
+        var b = Beh();
+        if (b != null)
+        {
+            b.slamWindup = Mathf.Max(0.5f, b.slamWindup * 0.7f);
+            b.slamCooldown *= 0.6f;
+            b.chargeCooldown *= 0.6f;
+        }
+        if (mv != null) mv.roleSpeedMul = 1.2f;
+        Debug.Log("[BOSS] 阶段2 hp=" + hp.starth + "/" + hp.maxHp
+            + " · 狂暴（移速×1.2 / 前摇×0.7 / 冷却×0.6）");
+    }
+
+    void EnterExecution()
+    {
+        executing = true;
+        execT = executeWindow;
+        Executions++;
+        hp.damageTakenMul = executeDamageMul;
+        var b = Beh();
+        if (b != null) b.enabled = false;                 // 停手跪地
+        if (mv != null) mv.roleSpeedMul = 0f;
+        BuildRing();
+        Debug.Log("[BOSS] 阶段3 处决窗口 " + executeWindow + "s · 受伤 ×" + executeDamageMul
+            + " hp=" + hp.starth + "/" + hp.maxHp);
+    }
+
+    void EndExecution(bool killed)
+    {
+        executing = false;
+        if (hp != null) hp.damageTakenMul = 1f;
+        var b = Beh();
+        if (b != null) b.enabled = true;
+        if (mv != null) mv.roleSpeedMul = 1.2f;            // 回到狂暴
+        DestroyRing();
+        if (!killed)
+            Debug.Log("[BOSS] 处决失败（3s 内未击杀）→ 回到狂暴 hp=" + hp.starth + "/" + hp.maxHp);
+    }
+
+    void BuildRing()
+    {
+        DestroyRing();
+        ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ring.name = "BossExecuteRing";
+        Collider c0 = ring.GetComponent<Collider>();
+        if (c0 != null) Destroy(c0);
+        ring.transform.SetParent(transform, false);
+        float s = Mathf.Max(0.01f, transform.localScale.x);
+        ring.transform.localPosition = new Vector3(0f, 0.08f / s, 0f);
+        ring.transform.localScale = new Vector3(0.6f / s, 0.02f / s, 0.6f / s);
+        ringR = ring.GetComponent<Renderer>();
+        Material m = Mat();
+        if (ringR != null)
+        {
+            if (m != null) ringR.sharedMaterial = m;
+            ringR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ringR.receiveShadows = false;
+        }
+    }
+
+    void DestroyRing()
+    {
+        if (ring != null) { Destroy(ring); ring = null; }
+    }
+
+    void OnDestroy()
+    {
+        DestroyRing();
     }
 }

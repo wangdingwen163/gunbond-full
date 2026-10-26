@@ -17,6 +17,8 @@ public class EnemyHealth : MonoBehaviour
     [System.NonSerialized] public float eliteHpMul = 1f;
     [System.NonSerialized] public float eliteScaleMul = 1f;
     [System.NonSerialized] public int lootMul = 1;
+    // 【P4-3】处决窗口：Boss 跪地时的受伤乘区（默认 1，窗口内 ×2）
+    [System.NonSerialized] public float damageTakenMul = 1f;
     public bool frozen;
 
     /// <summary>【P3-14】象（大骷髅）：免疫控制（冻结/减速无效）—— 控场流对它失效，必须硬解。</summary>
@@ -530,6 +532,10 @@ public class EnemyHealth : MonoBehaviour
             amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f + frozenVulnerability)));
             vulnerableHit = true;
         }
+
+        // 【P4-3】处决窗口：受伤 ×2（在盾/骨甲之前，窗口内所有来源都吃）
+        if (damageTakenMul > 1.001f)
+            amount = Mathf.Max(1, Mathf.RoundToInt(amount * damageTakenMul));
 
         // 【P4-2 · B4】正面盾：按「命中点相对朝向」判定，±45° 内减 60%。
         //   点积 >= cos(半角) 才算正面 —— 绕后打满；爆炸走显式 explosion 标记直接绕过。

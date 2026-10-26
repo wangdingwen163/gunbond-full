@@ -90,6 +90,7 @@ public static class P2_5_PlayHarness
         EnemyBehemothAI.SlamKnockbacks = 0; EnemyBehemothAI.ChargeKnockbacks = 0;
         EnemyElite.Spawned = 0; EnemyCaptain.Spawned = 0; EnemyCaptain.Phased = 0;
         BossPhase.Spawned = 0; BossPhase.Reached2 = 0; BossPhase.Reached3 = 0;
+        BossPhase.Executions = 0; BossPhase.ExecuteKills = 0;
 
         var notes = new List<string>();
         var pl = GameObject.FindGameObjectWithTag("Player");
@@ -1926,9 +1927,26 @@ public static class P2_5_PlayHarness
         for (int i = 0; i < bs.Length; i++)
         {
             var b = bs[i];
-            if (b == null || b.phase >= 3) continue;
+            if (b == null) continue;
             var hp = b.GetComponent<EnemyHealth>();
             if (hp == null || hp.isdead) continue;
+            if (b.phase >= 3)
+            {
+                if (SessionState.GetInt("h_bpm", 0) == 0)
+                {
+                    SessionState.SetInt("h_bpm", 1);
+                    int before = hp.starth;
+                    hp.takedamage(10, hp.transform.position, 0f, true);
+                    int delta = before - hp.starth;
+                    Progress("[BOSSPROBE] 处决窗口验伤 10 -> " + delta + "（期望 10*2-骨甲3 = 17）");
+                    if (EnvI("GB_H_BOSSEXEC", 0) == 1)
+                    {
+                        hp.takedamage(hp.starth + 5, hp.transform.position, 0f, true);
+                        Progress("[BOSSPROBE] 处决窗口内击杀");
+                    }
+                }
+                continue;
+            }
             int dmg = Mathf.CeilToInt(hp.maxHp * 0.2f);
             hp.takedamage(dmg, hp.transform.position, 0f, true);
             Progress("[BOSSPROBE] 压血 " + dmg + " -> hp=" + hp.starth + "/" + hp.maxHp + " 阶段=" + b.phase);
@@ -1962,7 +1980,8 @@ public static class P2_5_PlayHarness
             + " 次 · 震荡击退 " + EnemyBehemothAI.SlamKnockbacks + " 次");
         sb.AppendLine("[精英] 出场 " + EnemyElite.Spawned + " 只 · 守卫长 " + EnemyCaptain.Spawned
             + " 只 · 阶段2 " + EnemyCaptain.Phased + " 次");
-        sb.AppendLine("[Boss] 登场 " + BossPhase.Spawned + " 只 · 阶段2 " + BossPhase.Reached2 + " 次 · 阶段3 " + BossPhase.Reached3 + " 次");
+        sb.AppendLine("[Boss] 登场 " + BossPhase.Spawned + " 只 · 阶段2 " + BossPhase.Reached2 + " 次 · 阶段3 " + BossPhase.Reached3
+            + " 次 · 处决窗口 " + BossPhase.Executions + " 次 · 处决击杀 " + BossPhase.ExecuteKills + " 次");
 
         // 【R3】性能汇总：平均 / p95 / 最大帧时间 + GC 峰值
         if (SessionState.GetInt(K_PERF, 0) == 1 && perfDt.Count > 0)
