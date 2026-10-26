@@ -89,6 +89,7 @@ public static class P2_5_PlayHarness
         EnemyBehemothAI.Charges = 0; EnemyBehemothAI.Slams = 0; EnemyBehemothAI.SlamHits = 0;
         EnemyBehemothAI.SlamKnockbacks = 0; EnemyBehemothAI.ChargeKnockbacks = 0;
         EnemyElite.Spawned = 0; EnemyCaptain.Spawned = 0; EnemyCaptain.Phased = 0;
+        BossPhase.Spawned = 0; BossPhase.Reached2 = 0; BossPhase.Reached3 = 0;
 
         var notes = new List<string>();
         var pl = GameObject.FindGameObjectWithTag("Player");
@@ -192,6 +193,7 @@ public static class P2_5_PlayHarness
         SessionState.SetInt("h_b4probe", EnvI("GB_H_B4PROBE", 0));   // 【P4-2·B4】正面盾前后对打
         SessionState.SetInt("h_b5probe", EnvI("GB_H_B5PROBE", 0));   // 【P4-2·B5】巨像单挑探针
         SessionState.SetInt("h_b6probe", EnvI("GB_H_B6PROBE", 0));   // 【P4-2·B6】守卫长阶段探针
+        SessionState.SetInt("h_bossprobe", EnvI("GB_H_BOSSPROBE", 0));   // 【P4-3】Boss 三阶段探针
         SessionState.SetInt("h_b4done", 0);
         SessionState.SetInt("h_killm", EnvI("GB_H_KILL", 0));   // 到点把玩家打死（验阵亡分支）
         SessionState.SetInt("h_killc", 0);
@@ -966,6 +968,7 @@ public static class P2_5_PlayHarness
             B4ShieldProbe();
             B5BehemothProbe();
             B6CaptainProbe();
+            BossPhaseProbe();
             if (SessionState.GetInt("h_autom", 0) == 1 && BuffRuntime.uiOpen && BuffChoiceUI.instance != null)
                 BuffChoiceUI.instance.AutoChoose(0);
             // GB_H_LEVEL=2 -> 压节奏冒烟；=1 -> 只挂 dump（跑真计划）
@@ -1912,6 +1915,25 @@ public static class P2_5_PlayHarness
             Progress("[B6PROBE] 压血 守卫长 变体=" + c.variant + " 伤害=" + dmg);
         }
     }
+    /// <summary>【P4-3】Boss 三阶段探针：每 2s 把 Boss 血量压 20%，直到进到阶段3。
+    ///   无头机器人往往打不到 720 血（或先被护卫耗死），阶段机不能靠它自然触发。</summary>
+    static void BossPhaseProbe()
+    {
+        if (SessionState.GetInt("h_bossprobe", 0) != 1) return;
+        if (Time.time - SessionState.GetFloat("h_bpt", -99f) < 2f) return;
+        SessionState.SetFloat("h_bpt", Time.time);
+        var bs = Object.FindObjectsOfType<BossPhase>();
+        for (int i = 0; i < bs.Length; i++)
+        {
+            var b = bs[i];
+            if (b == null || b.phase >= 3) continue;
+            var hp = b.GetComponent<EnemyHealth>();
+            if (hp == null || hp.isdead) continue;
+            int dmg = Mathf.CeilToInt(hp.maxHp * 0.2f);
+            hp.takedamage(dmg, hp.transform.position, 0f, true);
+            Progress("[BOSSPROBE] 压血 " + dmg + " -> hp=" + hp.starth + "/" + hp.maxHp + " 阶段=" + b.phase);
+        }
+    }
     // ==================== 收尾 ====================
     static void Finish(bool timeout)
     {
@@ -1940,6 +1962,7 @@ public static class P2_5_PlayHarness
             + " 次 · 震荡击退 " + EnemyBehemothAI.SlamKnockbacks + " 次");
         sb.AppendLine("[精英] 出场 " + EnemyElite.Spawned + " 只 · 守卫长 " + EnemyCaptain.Spawned
             + " 只 · 阶段2 " + EnemyCaptain.Phased + " 次");
+        sb.AppendLine("[Boss] 登场 " + BossPhase.Spawned + " 只 · 阶段2 " + BossPhase.Reached2 + " 次 · 阶段3 " + BossPhase.Reached3 + " 次");
 
         // 【R3】性能汇总：平均 / p95 / 最大帧时间 + GC 峰值
         if (SessionState.GetInt(K_PERF, 0) == 1 && perfDt.Count > 0)

@@ -124,6 +124,8 @@ public class LevelDirector : MonoBehaviour
     [Header("小 Boss")]
     public string bossName = "骷髅巨像";
     public float bossHpMul = 4f;
+    /// <summary>【P4-3】首领绝对血量（B5 末只有 160，比第三关守卫长 420 还软）。三阶段门槛 50% / 25%。</summary>
+    public int bossHp = 720;
     public float bossScale = 1.45f;
     /// <summary>【P3-14】首领速度乘区。★ 注意：首领是 clone，`EnemyMovement` 的 clone 分支
     ///   会把难度关卡乘区约掉（`nav.speed/mul` 再 `*mul`）⇒ 首领的有效速度 = 3.2 × 本值。
@@ -170,6 +172,7 @@ public class LevelDirector : MonoBehaviour
     float peakMat;
     bool resultShown;
     EnemyHealth bossRef;
+    BossPhase bossPhase;
 
     // 【P4-2 · B1】每种行为原型"首次出场"打一行日志（自证 role -> prefab 真的接上了）
     readonly HashSet<EnemyRole> roleSeen = new HashSet<EnemyRole>();
@@ -877,9 +880,16 @@ public class LevelDirector : MonoBehaviour
                 // isClone = true：EnemyHealth.Start() 就不再跑 ApplyKindStats，
                 // 我们设的血量 / 体型不会被覆盖，也顺带不会分裂
                 eh.isClone = true;
-                eh.ScaleCurrentHp(bossHpMul);
+                // 【P4-3】不再用 bossHpMul 乘 40，直接写绝对血（720），避免"守卫长 420 > Boss 160"倒挂
+                eh.starth = Mathf.Max(1, bossHp);
+                eh.maxHp = eh.starth;
                 eh.ScaleSize(bossScale);
                 bossRef = eh;
+
+                BossPhase bp = go.GetComponent<BossPhase>();
+                if (bp == null) bp = go.AddComponent<BossPhase>();
+                bossPhase = bp;
+                Trace("首领血量：" + eh.starth + "（三阶段：50% / 25%）");
 
                 // 【P3-14】首领提速：必须在这里改 nav.speed —— EnemyMovement 的 clone 分支
                 //   会在第一帧把 nav.speed 抓成"自己的基准速度"，之后任何改动都会被覆盖。
@@ -1207,7 +1217,8 @@ public class LevelDirector : MonoBehaviour
             waveText.text = "首领战";
             remainText.text = "剩余敌人 " + Remaining() + "     （还有 " + Mathf.CeilToInt(Mathf.Max(0f, deadline - Time.time)) + "s 结算）";
             bossBar.SetActive(true);
-            bossLabel.text = bossName + "    " + hp + " / " + mx;
+            bossLabel.text = bossName + (bossPhase != null ? "    第 " + bossPhase.phase + " 阶段" : "")
+                + "    " + hp + " / " + mx;
             bossFill.anchorMax = new Vector2(Mathf.Clamp01((float)hp / mx), 1f);
         }
         else
@@ -1323,6 +1334,24 @@ public class LevelDirector : MonoBehaviour
         fillImg.sprite = white;
         fillImg.color = new Color(0.85f, 0.18f, 0.12f, 0.95f);
         fillImg.raycastTarget = false;
+
+        // 【P4-3】三段血条：50% / 25% 刻度（纯视觉，不挡射）
+        for (int i = 1; i <= 2; i++)
+        {
+            var div = new GameObject("Seg" + i, typeof(RectTransform));
+            div.layer = 5;
+            div.transform.SetParent(barBg.transform, false);
+            var drt = div.GetComponent<RectTransform>();
+            float at = i == 1 ? 0.5f : 0.25f;
+            drt.anchorMin = new Vector2(at, 0f);
+            drt.anchorMax = new Vector2(at, 1f);
+            drt.pivot = new Vector2(0.5f, 0.5f);
+            drt.sizeDelta = new Vector2(2f, 0f);
+            var dimg = div.AddComponent<Image>();
+            dimg.sprite = white;
+            dimg.color = new Color(1f, 0.9f, 0.6f, 0.85f);
+            dimg.raycastTarget = false;
+        }
 
         bossBar.SetActive(false);
         hudRoot.SetActive(false);
