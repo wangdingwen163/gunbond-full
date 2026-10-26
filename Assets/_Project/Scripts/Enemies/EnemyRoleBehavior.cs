@@ -53,8 +53,40 @@ public static class EnemyRoleBehavior
                 }
                 break;
 
+            case EnemyRole.Runner:
+                // 突袭兵：保持追人/咬人，只加"追到 8m 冲刺"的状态机 + ×1.25 移速
+                {
+                    EnemyMovement mv3 = go.GetComponent<EnemyMovement>();
+                    if (mv3 != null) mv3.roleSpeedMul = 1.25f;
+                    if (go.GetComponent<EnemyRunnerAI>() == null)
+                    {
+                        go.AddComponent<EnemyRunnerAI>();
+                        if (!installed[(int)EnemyRole.Runner])
+                        {
+                            installed[(int)EnemyRole.Runner] = true;
+                            Debug.Log("[ROLE-BEHAVIOR] " + go.name + " role=Runner（移速 ×1.25，挂 EnemyRunnerAI：8m 蓄力→冲刺→硬直）");
+                        }
+                    }
+                }
+                break;
+
+            case EnemyRole.Bulwark:
+                // 盾兵：慢（×0.8）+ 正面 ±45° 减伤 60%（绕后 / 爆炸不受影响）
+                {
+                    EnemyMovement mv4 = go.GetComponent<EnemyMovement>();
+                    if (mv4 != null) mv4.roleSpeedMul = 0.8f;
+                    EnemyHealth hp4 = go.GetComponent<EnemyHealth>();
+                    if (hp4 != null) hp4.frontShield = true;
+                    if (!installed[(int)EnemyRole.Bulwark])
+                    {
+                        installed[(int)EnemyRole.Bulwark] = true;
+                        Debug.Log("[ROLE-BEHAVIOR] " + go.name + " role=Bulwark（移速 ×0.8，frontShield=±45° 减 60%）");
+                    }
+                }
+                break;
+
             default:
-                break;   // 其余原型暂时完全保持原行为（B4~B5 逐个接）
+                break;   // Behemoth（B5）暂时完全保持原行为
         }
 
     }

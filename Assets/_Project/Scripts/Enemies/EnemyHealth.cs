@@ -24,6 +24,16 @@ public class EnemyHealth : MonoBehaviour
     /// <summary>【P3-14】当前骨甲值（只对大象生效）。</summary>
     public int BoneArmor { get { return kind == EnemyKind.Elephant ? Mathf.Max(0, boneArmorFlat) : 0; } }
 
+    // ---- 【P4-2 · B4】正面盾（Bulwark）----
+    [Header("【P4-2 · B4】正面盾（Bulwark）")]
+    [Tooltip("开 = 来自正面 ±frontShieldArc 的伤害按 frontShieldReduction 削减；绕后 / 爆炸 / 中心命中不受影响")]
+    public bool frontShield;
+    [Range(0f, 0.9f)] public float frontShieldReduction = 0.6f;
+    [Tooltip("正面半角（度）。45 = 前方 90° 扇形")]
+    public float frontShieldArc = 45f;
+    [System.NonSerialized] public int shieldBlockedCount;
+    [System.NonSerialized] public int shieldAbsorbed;
+
     [Header("Frozen / 冰冻（P2-A3 2026-10-02）")]
     [Tooltip("冰冻持续时长上限（秒）。原实现是永久的，已修。")]
     public float frozenDuration = 3f;
@@ -509,6 +519,28 @@ public class EnemyHealth : MonoBehaviour
             vulnerableHit = true;
         }
 
+        // 【P4-2 · B4】正面盾：按「命中点相对朝向」判定，±45° 内减 60%。
+        //   点积 >= cos(半角) 才算正面 —— 绕后打满、爆炸（命中点≈身体中心）打满，
+        //   这两条正是 v1 里写的"解法"（侧移绕后 / 用爆炸或穿透）。
+        if (frontShield)
+        {
+            Vector3 dir = hitpoint - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.04f)          // 中心命中：不做方向判定（爆炸 / 躯干直击）
+            {
+                Vector3 fwd = transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude > 0.0001f
+                    && Vector3.Dot(fwd.normalized, dir.normalized) >= Mathf.Cos(frontShieldArc * Mathf.Deg2Rad))
+                {
+                    int blocked = Mathf.Max(1, Mathf.RoundToInt(amount * frontShieldReduction));
+                    amount = Mathf.Max(1, amount - blocked);
+                    shieldBlockedCount++;
+                    shieldAbsorbed += blocked;
+                }
+            }
+        }
+
         // 【P3-14】骨甲：象每次受伤先扣固定值（下限 1）；伤害数字里如实显示扣后的值
         int boneArmor = BoneArmor;
         if (boneArmor > 0)
@@ -575,6 +607,10 @@ public class EnemyHealth : MonoBehaviour
 
         Rigidbody rb = GetComponent<Rigidbody>();
         if (rb != null) rb.isKinematic = true;
+
+        // 【P4-2 · B4】盾兵死亡小结：证明"正面真的挡过"，也给平衡留一手数据
+        if (frontShield && shieldBlockedCount > 0)
+            Debug.Log("[BULWARK] " + name + " 正面挡下 " + shieldBlockedCount + " 次 · 减伤 " + shieldAbsorbed);
 
         // 【P2.5·S5-5】死亡音：库优先（SFX_Death_Small/Big），找不到回退 Deaclip
         if (!SoundLibrary.PlayAt(DeathEventId(), transform.position, 1f))

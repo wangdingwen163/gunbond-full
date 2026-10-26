@@ -185,6 +185,8 @@ public static class P2_5_PlayHarness
         SessionState.SetInt("h_lvc", 0);
         SessionState.SetInt("h_autom", EnvI("GB_H_AUTO", 0));   // 自动选强化卡
         SessionState.SetInt("h_godm", EnvI("GB_H_GOD", 0));     // 玩家无敌（验通关）
+        SessionState.SetInt("h_b4probe", EnvI("GB_H_B4PROBE", 0));   // 【P4-2·B4】正面盾前后对打
+        SessionState.SetInt("h_b4done", 0);
         SessionState.SetInt("h_killm", EnvI("GB_H_KILL", 0));   // 到点把玩家打死（验阵亡分支）
         SessionState.SetInt("h_killc", 0);
         SessionState.SetInt("h_auc", 0);
@@ -955,6 +957,7 @@ public static class P2_5_PlayHarness
 
             // 【P2.5-82 · P3-01】关卡导演冒烟：把节奏压到几十秒内能走完整条线
             if (SessionState.GetInt("h_godm", 0) == 1) DebugPanel.GodMode = true;
+            B4ShieldProbe();
             if (SessionState.GetInt("h_autom", 0) == 1 && BuffRuntime.uiOpen && BuffChoiceUI.instance != null)
                 BuffChoiceUI.instance.AutoChoose(0);
             // GB_H_LEVEL=2 -> 压节奏冒烟；=1 -> 只挂 dump（跑真计划）
@@ -1794,6 +1797,50 @@ public static class P2_5_PlayHarness
                 SessionState.SetInt(K_SHT, SessionState.GetInt(K_SHT, 0) + 1);
             }
         }
+    }
+
+
+    /// <summary>【P4-2 · B4】正面盾自证：找一只盾兵，从正面/背面各打 5。
+    ///   正面期望 2（5 - round(5*0.6)），背面期望 5；打完还原 HP，不污染本局。
+    ///   为什么不用真子弹测：无头下 AImSolver 的屏幕点经常在屏外，真开火常常 0 击杀，
+    ///   这个判定必须确定性。</summary>
+    static void B4ShieldProbe()
+    {
+        if (SessionState.GetInt("h_b4probe", 0) != 1) return;
+        if (SessionState.GetInt("h_b4done", 0) == 1) return;
+        if (Time.time < 10f) return;
+
+        EnemyHealth target = null;
+        var all = Object.FindObjectsOfType<EnemyHealth>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            EnemyHealth e = all[i];
+            if (e != null && !e.isdead && e.frontShield && e.starth >= 10) { target = e; break; }
+        }
+        if (target == null) return;
+
+        SessionState.SetInt("h_b4done", 1);
+
+        int hp0 = target.starth;
+        Vector3 fwd = target.transform.forward;
+        // 预热：中心命中（dir≈0，不受盾影响）——先吃掉 firstHitReduce，再量前后差
+        target.takedamage(1, target.transform.position, 0f);
+        int warm = hp0 - target.starth;
+
+        int hp1 = target.starth;
+        target.takedamage(5, target.transform.position + fwd * 0.8f + Vector3.up * 0.3f, 0f);
+        int front = hp1 - target.starth;
+
+        int hp2 = target.starth;
+        target.takedamage(5, target.transform.position - fwd * 0.8f + Vector3.up * 0.3f, 0f);
+        int back = hp2 - target.starth;
+
+        bool ok = front == 2 && back == 5;
+        Debug.Log("[B4PROBE] " + (ok ? "PASS" : "FAIL") + " 盾兵=" + target.name
+            + " 预热=" + warm + " 正面=" + front + "(期望2) 背面=" + back + "(期望5)"
+            + " 盾累计=" + target.shieldBlockedCount + " 次");
+
+        if (!target.isdead) target.starth = hp0;   // 还原
     }
 
     // ==================== 收尾 ====================

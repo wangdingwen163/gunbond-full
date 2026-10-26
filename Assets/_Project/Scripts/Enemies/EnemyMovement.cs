@@ -20,6 +20,10 @@ public class EnemyMovement : MonoBehaviour
     ///   之后再改会被 Update 覆盖掉。</summary>
     public static float difficultySpeedMul = 1f;
 
+    /// <summary>【P4-2 · B4】行为原型的外挂移速倍率（Runner ×1.25 / Bulwark ×0.8 / 冲刺 ×2.2 / 硬直 0）。
+    ///   只开这一个口子：难度乘区、冰冻减速、clone 分支一行都不动。</summary>
+    [System.NonSerialized] public float roleSpeedMul = 1f;
+
     private void Awake()
     {
         player = GameObject.FindGameObjectWithTag("Player");
@@ -90,6 +94,6 @@ public class EnemyMovement : MonoBehaviour
             speed *= Mathf.Max(0.2f, 1f - slow);
         }
 
-        return speed;
+        return speed * Mathf.Max(0f, roleSpeedMul);
     }
 }
