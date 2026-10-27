@@ -78,30 +78,22 @@ public class EnemyCaptain : MonoBehaviour
                 LevelDirector.instance.SpawnExtraMinions(transform.position, 2);
         }
 
-        if (ringR != null && Mat() != null)
-            ringR.material.color = new Color(1f, 0.85f, 0.25f, 1f);   // 红 -> 亮金
+        // 【2026-10-27】不再变金（避免"两种怪"的误解）：改成环加粗 + 轻微呼吸色，仍是红系
+        if (ring != null)
+        {
+            ring.transform.localScale = new Vector3(ring.transform.localScale.x * 1.15f,
+                ring.transform.localScale.y, ring.transform.localScale.z * 1.15f);
+        }
         Debug.Log("[CAPTAIN] 阶段2 " + VariantName() + " hp=" + hp.starth + "/" + hp.maxHp
             + " 机制=" + (variant == 0 ? "移速×1.4/盾60→40" : variant == 1 ? "三连发/2.4s" : "前摇0.85s/召2只"));
     }
 
     void BuildRing()
     {
-        ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        ring.name = "CaptainRing";
-        Collider c0 = ring.GetComponent<Collider>();
-        if (c0 != null) Destroy(c0);
-        ring.transform.SetParent(transform, false);
-        float s = Mathf.Max(0.01f, transform.localScale.x);
-        ring.transform.localPosition = new Vector3(0f, 2.15f / s, 0f);
-        ring.transform.localScale = new Vector3(1.1f / s, 0.02f / s, 1.1f / s);
+        // 【2026-10-27】同 EnemyElite：头顶 2.2m 宽的实心红盘 → 改成**脚下真环**（外径 1.7m / 环宽 0.15m）。
+        //   颜色一直保持红色（不再 50% 血变金），避免玩家以为是两种怪。
+        ring = RingMesh.Spawn("CaptainRing", transform, Mat(), 0.85f, 0.82f, 0.05f);
         ringR = ring.GetComponent<Renderer>();
-        Material m = Mat();
-        if (ringR != null)
-        {
-            if (m != null) ringR.sharedMaterial = m;
-            ringR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            ringR.receiveShadows = false;
-        }
     }
 
     void OnDestroy()

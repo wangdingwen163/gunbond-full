@@ -1848,9 +1848,13 @@ public static class P2_5_PlayHarness
         target.takedamage(5, target.transform.position - fwd * 0.8f + Vector3.up * 0.3f, 0f);
         int back = hp2 - target.starth;
 
-        bool ok = front == 2 && back == 5;
+        // 【2026-10-27】盾参数从 70°/60% 收到 60°/45% 后，期望值跟着变：
+        //   正面 = 5 - max(1, round(5 × reduction))；背面不受影响始终 5。
+        int expectFront = 5 - Mathf.Max(1, Mathf.RoundToInt(5f * target.frontShieldReduction));
+        bool ok = front == expectFront && back == 5;
         Debug.Log("[B4PROBE] " + (ok ? "PASS" : "FAIL") + " 盾兵=" + target.name
-            + " 预热=" + warm + " 正面=" + front + "(期望2) 背面=" + back + "(期望5)"
+            + " 预热=" + warm + " 正面=" + front + "(期望" + expectFront + ") 背面=" + back + "(期望5)"
+            + " 弧=±" + target.frontShieldArc.ToString("F0") + "° 减伤=" + target.frontShieldReduction.ToString("F2")
             + " 盾累计=" + target.shieldBlockedCount + " 次");
 
         if (!target.isdead) target.starth = hp0;   // 还原

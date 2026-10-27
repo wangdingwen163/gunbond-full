@@ -78,9 +78,9 @@ public class BossPhase : MonoBehaviour
             var b0 = Beh();
             if (b0 != null)
             {
-                b0.maxChargeSpeed = 18f;
+                b0.maxChargeSpeed = 14f;   // 【2026-10-27】18 实测仍像瞬移；配合新增 0.55s 前摇，14 才有反应时间
                 bossCfg = true;
-                Debug.Log("[BOSS] 冲锋封顶 " + b0.maxChargeSpeed.ToString("F1") + " m/s");
+                Debug.Log("[BOSS] 冲锋封顶 " + b0.maxChargeSpeed.ToString("F1") + " m/s（前摇 " + b0.chargeWindup.ToString("F2") + "s）");
             }
         }
 

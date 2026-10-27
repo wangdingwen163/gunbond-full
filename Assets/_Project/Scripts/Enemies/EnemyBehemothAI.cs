@@ -20,6 +20,10 @@ public class EnemyBehemothAI : MonoBehaviour
     public float chargeMinRange = 4f;
     [Tooltip("冲锋持续时长")]
     public float chargeTime = 0.7f;
+    /// <summary>【2026-10-27 · P1】冲锋前摇。之前是 **零前摇**（Chase 同帧切 Charge 就开始跑），
+    ///   鼎文实测「没有反应时间」——18 m/s 不是主因，缺的是可读起手。
+    ///   前摇期间完全停住 + 地面橙环从外向内收缩，前摇结束才锁定目标点。</summary>
+    public float chargeWindup = 0.55f;
     [Tooltip("冲锋速度倍率（基准 = nav.speed / 当前 roleSpeedMul）")]
     public float chargeSpeedMul = 3.4f;
     [Tooltip("冲锋速度上限（0 = 不限制）。Boss 狂暴×1.2 叠在本就×3.4 的冲锋上会到 32m/s，必须封顶")]
@@ -47,7 +51,7 @@ public class EnemyBehemothAI : MonoBehaviour
     [Tooltip("两次震荡之间至少间隔")]
     public float slamCooldown = 4f;
 
-    enum Phase { Chase, Charge, ChargeRecover, SlamWindup, SlamRecover }
+    enum Phase { Chase, ChargeWindup, Charge, ChargeRecover, SlamWindup, SlamRecover }
 
     Phase phase = Phase.Chase;
     float t;
@@ -170,8 +174,19 @@ public class EnemyBehemothAI : MonoBehaviour
                 }
                 else if (dist <= chargeTrigger && dist >= chargeMinRange && chargeCd <= 0f)
                 {
-                    BeginCharge(dist);
+                    BeginChargeWindup(dist);
                 }
+                break;
+
+            case Phase.ChargeWindup:
+                t += Time.deltaTime;
+                if (mv != null) mv.roleSpeedMul = 0f;            // 停住 = 前摇可读
+                {
+                    // 环从大到小收：读作「马上要冲了」
+                    float k = Mathf.Clamp01(t / Mathf.Max(0.01f, chargeWindup));
+                    SetRing(true, Mathf.Lerp(3.2f, 1.0f, k));
+                }
+                if (t >= chargeWindup) BeginCharge(dist);
                 break;
 
             case Phase.Charge:
@@ -228,6 +243,16 @@ public class EnemyBehemothAI : MonoBehaviour
             Debug.Log("[BEHEMOTH] 冲锋 " + Charges + " 次 · 震荡 " + Slams + " 次 · 震荡命中 " + SlamHits
                 + " 次 · 冲撞击退 " + ChargeKnockbacks + " 次");
         }
+    }
+
+    /// <summary>起手：停住、亮环、喙醒，0.55s 后才真正锁定目标点开始冲。</summary>
+    void BeginChargeWindup(float dist)
+    {
+        phase = Phase.ChargeWindup;
+        t = 0f;
+        SetRing(true, 3.2f);
+        SoundLibrary.PlayAt("SFX_Elem_Blast_Boom", transform.position, 0.35f);   // 低频预警（音量压小，不当成爆炸）
+        Debug.Log("[BEHEMOTH] 冲锋起手（前摇 " + chargeWindup.ToString("F2") + "s）dist=" + dist.ToString("F1"));
     }
 
     void BeginCharge(float dist)

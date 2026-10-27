@@ -35,9 +35,9 @@ public class EnemyHealth : MonoBehaviour
     [Header("【P4-2 · B4】正面盾（Bulwark）")]
     [Tooltip("开 = 来自正面 ±frontShieldArc 的伤害按 frontShieldReduction 削减；绕后 / 爆炸（显式 explosion 标记）不受影响")]
     public bool frontShield;
-    [Range(0f, 0.9f)] public float frontShieldReduction = 0.6f;
+    [Range(0f, 0.9f)] public float frontShieldReduction = 0.45f;
     [Tooltip("正面半角（度）。70 = 前方 140° 扇形（B4 调优：原 45 在围殴时几乎不触发）")]
-    public float frontShieldArc = 70f;
+    public float frontShieldArc = 60f;
     [System.NonSerialized] public int shieldBlockedCount;
     [System.NonSerialized] public int shieldAbsorbed;
     // 【B4 盾专项】全局累计：只给 harness 报告读，不影响玩法
@@ -233,6 +233,7 @@ public class EnemyHealth : MonoBehaviour
         //   另外不能直接用 GetComponentInChildren：部分敌人身上 DeathParticles
         //   排在 HitParticles 前面，会误取到「死亡爆炸」当受击特效。
         enenrypar = FindHitParticles();
+        LiftHitParticlesToBody();
         // 整个敌人身上的粒子都缩（受击 + 死亡）；
         // 注意这里**不用** ApplyExplosion —— 受击火花基础值本来就小，再压一半就看不见了
         FxScale.ApplyIn(gameObject, 1f);
@@ -264,6 +265,24 @@ public class EnemyHealth : MonoBehaviour
                 return all[i];
         }
         return all.Length > 0 ? all[0] : null;
+    }
+
+    /// <summary>【2026-10-27】受击火花抬到躯干高度。
+    ///
+    /// 鼎文实机反馈：「打中有些怪物后地面出现闪光」。dump 实测（`GB_PARTICLEDUMP=1`）：
+    ///   受击粒子 HitParticles 的局部 y 是 0.5，但小体型敌人（兔）根缩放小 → **世界 y 只有 0.16**，
+    ///   一开打就在脚下喷粒子，俯视看就是“地面闪光”。大体型（熊 y=0.61）就不明显。
+    /// 做法：世界高度低于 0.5m 的抬到 0.55m（约躯干中心），不改 prefab、不改粒子本身。
+    void LiftHitParticlesToBody()
+    {
+        if (enenrypar == null) return;
+        Vector3 wp = enenrypar.transform.position;
+        if (wp.y >= 0.5f) return;
+        float rootScale = Mathf.Max(0.01f, transform.lossyScale.y);
+        Vector3 lp = enenrypar.transform.localPosition;
+        lp.y += (0.55f - wp.y) / rootScale;
+        enenrypar.transform.localPosition = lp;
+        Debug.Log("[FX] " + name + " 受击粒子抬升 世界y " + wp.y.ToString("F2") + " -> 0.55");
     }
 
     private void Start()

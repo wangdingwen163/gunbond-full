@@ -17,6 +17,18 @@ public class IntermissionUI : MonoBehaviour
     public static IntermissionUI instance;
     public static bool IsOpen;
 
+    /// <summary>【2026-10-27】「面板真的活着」的判据。
+    ///   `IsOpen` 只是门闩，跨场景重载会卡在 true（见 `UiStateReset`）——
+    ///   导演推进之前必须问这个，而不是只问门闩。
+    public static bool IsLive
+    {
+        get
+        {
+            IntermissionUI i = instance;
+            return i != null && i.panel != null && i.panel.activeSelf;
+        }
+    }
+
     /// <summary>无头自动选择：0=强化 1=补给 2=修补；-1 = 不自动。</summary>
     public static int autoPickOption = 2;
 
@@ -87,8 +99,17 @@ public class IntermissionUI : MonoBehaviour
     /// <summary>关清波后由 LevelDirector 调。no = 0 基。</summary>
     public void Open(int no, int total)
     {
+        // 【2026-10-27】场景重载后 `built` 可能还是 true、但 panel 已随旧场景销毁 →
+        //   之前会在 `if (panel == null) return;` 静默返回（日志有「打开」却没有面板）。
+        if (built && panel == null) { built = false; }
         if (!built) Build();
-        if (panel == null) return;
+        if (panel == null)
+        {
+            Debug.LogError("[P3-11] 休整面板建不起来（panel == null）→ 放弃，走白送强化兜底");
+            IsOpen = false;
+            BuffRuntime.uiOpen = false;
+            return;
+        }
 
         if (titleText != null) titleText.text = "第 " + (no + 1) + " 关 · 完成";
         if (subText != null)
@@ -124,6 +145,17 @@ public class IntermissionUI : MonoBehaviour
         if (panel != null) panel.SetActive(false);
         IsOpen = false;
         BuffRuntime.uiOpen = false;
+    }
+
+    /// <summary>【2026-10-27】对象随场景销毁时把门闩也放下，否则重开一局会卡死。
+    void OnDestroy()
+    {
+        if (instance == this)
+        {
+            instance = null;
+            IsOpen = false;
+            BuffRuntime.uiOpen = false;
+        }
     }
 
     void Pick(int which)
@@ -168,10 +200,58 @@ public class IntermissionUI : MonoBehaviour
             Debug.Log("[P3-11b] 探针：屏 " + Screen.width + "x" + Screen.height
                 + " 按钮屏坐标 " + sp.ToString("F0")
                 + " · 命中 " + hits.Count + " 个 · 最上面 = " + top);
+
+            // 【2026-10-27】命中 0 时把 UI 家底全打出来 ——
+            //   实测有「面板开着、日志正常、但鼠标点不动 / 屏幕空无一物」的情况，
+            //   光看命中数分不清是 Canvas 没了、被禁用、还是位置飞了。
+            if (hits.Count == 0) DumpUiState(sp);
         }
         catch (System.Exception e)
         {
             Debug.Log("[P3-11b] 探针异常：" + e.Message);
+        }
+    }
+
+    /// <summary>【2026-10-27】UI 家底快照：所有 Canvas 的启用/排序/尺寸/子对象数 + 本面板状态。</summary>
+    void DumpUiState(Vector3 btnScreen)
+    {
+        try
+        {
+            Canvas[] all = Object.FindObjectsOfType<Canvas>();
+            Debug.Log("[UIDump] Canvas 总数 = " + all.Length);
+            for (int i = 0; i < all.Length; i++)
+            {
+                Canvas c = all[i];
+                GraphicRaycaster gr = c.GetComponent<GraphicRaycaster>();
+                RectTransform crt = c.transform as RectTransform;
+                Debug.Log("[UIDump]  " + c.name
+                    + " enabled=" + c.enabled
+                    + " activeInHierarchy=" + c.gameObject.activeInHierarchy
+                    + " renderMode=" + c.renderMode
+                    + " order=" + c.sortingOrder
+                    + " raycaster=" + (gr != null ? (gr.enabled ? "有" : "有但禁用") : "无")
+                    + " children=" + c.transform.childCount
+                    + (crt != null ? " rect=" + crt.rect.width.ToString("F0") + "x" + crt.rect.height.ToString("F0")
+                        + " scale=" + crt.lossyScale.x.ToString("F2") : ""));
+            }
+            if (panel != null)
+            {
+                RectTransform prt = panel.transform as RectTransform;
+                Debug.Log("[UIDump] 本面板 activeSelf=" + panel.activeSelf
+                    + (prt != null ? " rect=" + prt.rect.width.ToString("F0") + "x" + prt.rect.height.ToString("F0")
+                        + " lossyScale=" + prt.lossyScale.ToString("F3") : "")
+                    + " parent=" + (panel.transform.parent != null ? panel.transform.parent.name : "<root>"));
+            }
+            else Debug.Log("[UIDump] 本面板 panel == null");
+            Debug.Log("[UIDump] EventSystem.current = "
+                + (EventSystem.current != null ? EventSystem.current.name + " 画布数=" + all.Length : "<无>")
+                + " | 按钮屏坐标 " + btnScreen.ToString("F0")
+                + " | BuffRuntime.uiOpen=" + BuffRuntime.uiOpen
+                + " IsOpen=" + IsOpen);
+        }
+        catch (System.Exception e)
+        {
+            Debug.Log("[UIDump] dump 异常：" + e.Message);
         }
     }
 

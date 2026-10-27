@@ -199,9 +199,11 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>导演的全过程记录（无头试玩时由 harness 取出来看）。</summary>
     [System.NonSerialized] public List<string> trace = new List<string>();
-
     public bool IsRunning { get { return phase != Phase.Idle && phase != Phase.Result; } }
     public Phase CurrentPhase { get { return phase; } }
+
+    /// <summary>【2026-10-27 · P0】进入 Upgrade 的时间点（-1 = 未进入）。给看门狗用。</summary>
+    [System.NonSerialized] float upgradeSince = -1f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset() { instance = null; }
@@ -295,7 +297,26 @@ public class LevelDirector : MonoBehaviour
                 TickWave();
                 break;
             case Phase.Upgrade:
-                if (IntermissionUI.IsOpen) break;   // 【P3-11 · 小改】休整面板开着时不推进
+                // 【2026-10-27 · P0】之前只问门闩 `IntermissionUI.IsOpen`：
+                //   跨场景重载后这个静态值会卡在 true → 导演永久停摆，
+                //   而 HUD 在 Upgrade 阶段本来就是隐藏的 ⇒ 屏幕全空、点不动、退不出。
+                //   现在问「面板真的活着吗」，再加 8s 看门狗兜底。
+                if (IntermissionUI.IsLive)
+                {
+                    upgradeSince = -1f;
+                    break;
+                }
+                if (upgradeSince < 0f) upgradeSince = Time.time;
+                if (Time.time - upgradeSince > 8f)
+                {
+                    int pick = Mathf.Clamp(IntermissionUI.autoPickOption, 0, 2);
+                    Trace("【看门狗】休整面板 8s 未就绪 → 强制选项 " + pick);
+                    upgradeSince = -1f;
+                    IntermissionUI.IsOpen = false;
+                    BuffRuntime.uiOpen = false;
+                    ChooseIntermission(pick);
+                    break;
+                }
                 if (BuffRuntime.pendingOffers <= 0 && !BuffRuntime.uiOpen) AfterUpgrade();
                 break;
             case Phase.Boss:
@@ -461,6 +482,19 @@ public class LevelDirector : MonoBehaviour
         else StartBoss();
     }
 
+    /// <summary>【2026-10-27】调试直通：跳过全部波次直接进首领战。
+    ///   仅供 `GB_BOSSSKIP=1` 使用（鼎文要 30 秒验三阶段/处决窗口，否则得先打通三关）。</summary>
+    public void DebugStartBossNow()
+    {
+        if (waves != null && waves.Length > 0) waveIndex = waves.Length - 1;
+        queue.Clear();
+        summonReserve.Clear();
+        if (IntermissionUI.instance != null) IntermissionUI.instance.Close();
+        IntermissionUI.IsOpen = false;
+        BuffRuntime.uiOpen = false;
+        StartBoss();
+    }
+
     void StartBoss()
     {
         phase = Phase.Boss;
@@ -594,13 +628,16 @@ public class LevelDirector : MonoBehaviour
         }
     }
 
-    /// <summary>【P4-2 · B6】把每波 1 只对应原型“升级”为精英：1 换 1，不改只数。</summary>
+    /// <summary>【P4-2 · B6】把每波 1 只对应原型“升级”为精英：1 换 1，不改只数。
+    /// 【2026-10-27 · P1】L3 之前每波同时上 3 只精英（盾+术+巨像），鼎文实测「卡第三波」。
+    ///   现在巨像精英只留在「本关最后一波」（守卫长同波），普通波回到 2 只。</summary>
     void ApplyElites(List<SpawnReq> list, int level)
     {
         if (level < 2) return;
         MarkElite(list, EnemyRole.Bulwark, 2.2f, 1.20f, 3);
         MarkElite(list, EnemyRole.Caster, 2.0f, 1.15f, 3);
-        if (level >= 3) MarkElite(list, EnemyRole.Behemoth, 2.5f, 1.35f, 4);
+        if (level >= 3 && IsLevelEnd(waveIndex))
+            MarkElite(list, EnemyRole.Behemoth, 2.5f, 1.35f, 4);
     }
 
     void MarkElite(List<SpawnReq> list, EnemyRole role, float hp, float scale, int loot)
