@@ -248,7 +248,7 @@ public class BossPhase : MonoBehaviour
         if (c0 != null) Destroy(c0);
         ring.transform.SetParent(transform, false);
         float s = Mathf.Max(0.01f, transform.localScale.x);
-        ring.transform.localPosition = new Vector3(0f, 0.08f / s, 0f);
+        ring.transform.localPosition = new Vector3(0f, 0.14f / s, 0f);   // 【2026-10-27】0.08 时会从地砖缝里溢出来
         ring.transform.localScale = new Vector3(0.6f / s, 0.02f / s, 0.6f / s);
         ringR = ring.GetComponent<Renderer>();
         Material m = Mat();

@@ -492,6 +492,9 @@ public class LevelDirector : MonoBehaviour
         if (IntermissionUI.instance != null) IntermissionUI.instance.Close();
         IntermissionUI.IsOpen = false;
         BuffRuntime.uiOpen = false;
+        // 【2026-10-27】鼎文实测：直通过去只有 10 料，打不动。给一个够打完 720 血的弹药池
+        //   720 血 / AR 约 0.18 料一发 × 5 伤 ≈ 26 料理论值，留 10 倍余量给手残与被盾消耗。
+        GrantSupply(260, "GB_BOSSSKIP 直通补给");
         StartBoss();
     }
 

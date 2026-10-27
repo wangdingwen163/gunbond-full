@@ -275,14 +275,29 @@ public class EnemyHealth : MonoBehaviour
     /// 做法：世界高度低于 0.5m 的抬到 0.55m（约躯干中心），不改 prefab、不改粒子本身。
     void LiftHitParticlesToBody()
     {
+        // 受击 + 死亡两套粒子都要抬：鼎文 2026-10-27 21:55 反馈
+        //   「再战一局打死第一个怪，脚下有黄色光」——那就是 DeathParticles 在脚底喷锥形火花。
+        LiftOne(enenrypar);
         if (enenrypar == null) return;
-        Vector3 wp = enenrypar.transform.position;
+        ParticleSystem[] all = GetComponentsInChildren<ParticleSystem>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null || all[i] == enenrypar) continue;
+            if (all[i].gameObject.name.Contains("Death")) LiftOne(all[i]);
+        }
+    }
+
+    void LiftOne(ParticleSystem ps)
+    {
+        if (ps == null) return;
+        Vector3 wp = ps.transform.position;
         if (wp.y >= 0.5f) return;
         float rootScale = Mathf.Max(0.01f, transform.lossyScale.y);
-        Vector3 lp = enenrypar.transform.localPosition;
+        Vector3 lp = ps.transform.localPosition;
         lp.y += (0.55f - wp.y) / rootScale;
-        enenrypar.transform.localPosition = lp;
-        Debug.Log("[FX] " + name + " 受击粒子抬升 世界y " + wp.y.ToString("F2") + " -> 0.55");
+        ps.transform.localPosition = lp;
+        Debug.Log("[FX] " + name + " " + ps.gameObject.name
+            + " 抬升 世界y " + wp.y.ToString("F2") + " -> 0.55");
     }
 
     private void Start()

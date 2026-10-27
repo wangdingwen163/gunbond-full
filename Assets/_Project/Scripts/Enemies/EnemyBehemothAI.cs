@@ -56,6 +56,10 @@ public class EnemyBehemothAI : MonoBehaviour
     Phase phase = Phase.Chase;
     float t;
     float chargeCd, slamCd;
+    /// <summary>【2026-10-27】缓存的基础移速（nav.speed / roleSpeedMul）。
+    ///   冲锋前摇期间 roleSpeedMul 被置 0 → 起冲那一帧算出的"基础速度"变成 0，
+    ///   再乘 ×3.4 后只剩 1.0 m/s（鼎文实测：巨像像爬）。所以必须在 Chase 阶段先缓存。</summary>
+    float cachedBaseSpeed;
     float chargeSpeed;
     bool hitPlayerThisCharge;
     Vector3 chargeTarget;
@@ -123,7 +127,7 @@ public class EnemyBehemothAI : MonoBehaviour
         Collider c0 = ring.GetComponent<Collider>();
         if (c0 != null) Destroy(c0);
         ring.transform.SetParent(transform, false);
-        ring.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+        ring.transform.localPosition = new Vector3(0f, 0.12f, 0f);   // 【2026-10-27】0.05 时环会从地砖缝里溢出来
         ring.transform.localScale = new Vector3(0.8f, 0.01f, 0.8f);
         Renderer r = ring.GetComponent<Renderer>();
         Material m = Mat();
@@ -167,6 +171,7 @@ public class EnemyBehemothAI : MonoBehaviour
         {
             case Phase.Chase:
                 if (mv != null) mv.roleSpeedMul = 1f;
+                CacheBaseSpeed();
                 SetRing(false, 0.8f);
                 if (dist <= slamRange && slamCd <= 0f)
                 {
@@ -270,7 +275,11 @@ public class EnemyBehemothAI : MonoBehaviour
         if (mv != null)
         {
             float cur = nav != null ? nav.speed : 4f;
-            float baseSpd = cur / Mathf.Max(0.05f, mv.roleSpeedMul);
+            // 【2026-10-27】前摇期间 roleSpeedMul == 0 → cur 也已接近 0，
+            //   旧算式会把 chargeSpeed 算成 1.0 m/s（鼎文日志：冲锋 #124 速度 1.0 · 位移 0.70m）。
+            //   优先用 Chase 阶段缓存的基础速度，其次才回退到当前 nav.speed。
+            float baseSpd = cachedBaseSpeed > 1f ? cachedBaseSpeed : Mathf.Max(1f, cur);
+            mv.roleSpeedMul = 1f;                           // 还原，供 EndCharge 后的行走
             chargeSpeed = Mathf.Max(1f, baseSpd * chargeSpeedMul);
             if (maxChargeSpeed > 0.1f) chargeSpeed = Mathf.Min(chargeSpeed, maxChargeSpeed);
             mv.enabled = false;
@@ -300,6 +309,15 @@ public class EnemyBehemothAI : MonoBehaviour
         Debug.Log("[BEHEMOTH] 冲锋 #" + Charges + " dist=" + dist.ToString("F1") + " onNav=" + (nav != null && nav.isOnNavMesh)
             + " 速度 " + chargeSpeed.ToString("F1") + " 目标锁 (" + chargeTarget.x.ToString("F1")
             + "," + chargeTarget.z.ToString("F1") + ")");
+    }
+
+    /// <summary>【2026-10-27】在 Chase 阶段缓存基础移速（那时 roleSpeedMul = 1）。</summary>
+    void CacheBaseSpeed()
+    {
+        if (nav == null || mv == null) return;
+        if (cachedBaseSpeed >= 1f) return;
+        if (nav.speed < 0.5f) return;
+        cachedBaseSpeed = nav.speed / Mathf.Max(0.05f, mv.roleSpeedMul);
     }
 
     void BeginChargeRecover()

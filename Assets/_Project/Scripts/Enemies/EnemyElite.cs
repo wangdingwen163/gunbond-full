@@ -42,7 +42,7 @@ public class EnemyElite : MonoBehaviour
     {
         // 【2026-10-27】原先是一个 1.5m 宽的**实心圆盘**悬在头顶 2.05m，俯视就是"大椭圆色块"（鼎文指出的）。
         //   现在改成**脚下的真环**（外径 1.1m / 环宽 0.09m），贴地 0.04m。
-        ring = RingMesh.Spawn("EliteGoldRing", transform, Mat(), 0.55f, 0.82f, 0.04f);
+        ring = RingMesh.Spawn("EliteGoldRing", transform, Mat(), 0.55f, 0.82f, 0.15f);
     }
 
     void OnDestroy()
