@@ -29,7 +29,8 @@ public class DevProbes : MonoBehaviour
             && System.Environment.GetEnvironmentVariable("GB_HIDETEST") == null
             && System.Environment.GetEnvironmentVariable("GB_SEAMRAY") == null
             && System.Environment.GetEnvironmentVariable("GB_FLOORDUMP") == null
-            && System.Environment.GetEnvironmentVariable("GB_TILECAM") == null)
+            && System.Environment.GetEnvironmentVariable("GB_TILECAM") == null
+            && System.Environment.GetEnvironmentVariable("GB_RINGPROBE") == null)
             return;
         var go = new GameObject("DevProbes");
         go.AddComponent<DevProbes>();
@@ -48,6 +49,8 @@ public class DevProbes : MonoBehaviour
     bool seamRayDone;
     bool floorDumpDone;
     bool tileCamDone;
+    bool ringProbeDone;
+    int ringShotIdx = -1;
     float nextShotAt;
 
     void Update()
@@ -80,6 +83,21 @@ public class DevProbes : MonoBehaviour
             nextShotAt = Time.time + 2f;
             CaptureShot(shotsTaken);
             shotsTaken++;
+        }
+
+        if (System.Environment.GetEnvironmentVariable("GB_RINGPROBE") != null)
+        {
+            if (!ringProbeDone && t > 7f) { ringProbeDone = true; RingProbe(); }
+            else if (ringProbeDone && t > 16f)
+            {
+                int k = Mathf.FloorToInt((t - 16f) / 4f);
+                if (k > ringShotIdx && k < 8)
+                {
+                    ringShotIdx = k;
+                    if (k == 2) RingProbe();
+                    CaptureShot(120 + k);
+                }
+            }
         }
 
         if (!tileCamDone && t > 6f && System.Environment.GetEnvironmentVariable("GB_TILECAM") != null)
@@ -234,6 +252,59 @@ public class DevProbes : MonoBehaviour
         fx.threshold = thr0;
         fx.bloomStrength = str0;
         Debug.Log("[BLOOMTEST] 已还原");
+    }
+    // ---------------- 地面标记（环）到底在地板上面还是里面 ----------------
+    void RingProbe()
+    {
+        // 地板顶面：用 M_Tile_Dark 砖块的包围盒最高点（竞技场地板是一块块 5x5x0.26 的砖）
+        float floorTop = 0f;
+        string floorName = "-";
+        Renderer[] all = Object.FindObjectsOfType<Renderer>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null || r.sharedMaterial == null) continue;
+            if (r.sharedMaterial.name != "M_Tile_Dark") continue;
+            if (r.bounds.max.y > floorTop) { floorTop = r.bounds.max.y; floorName = r.gameObject.name; }
+        }
+        Debug.Log("[RING] 地板顶面 y=" + floorTop.ToString("F3") + "（取自 " + floorName + "）");
+
+        // 竞技场中心 (0,·,0) 正下方到底是什么：逐层列出（含包围盒 y 范围）
+        RaycastHit[] hits = Physics.RaycastAll(new Vector3(0f, 5f, 0f), Vector3.down, 20f);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Renderer r = hits[i].collider != null ? hits[i].collider.GetComponent<Renderer>() : null;
+            Debug.Log("[RING] 中心向下命中 " + (i + 1) + ": " + hits[i].collider.name
+                + " 碰撞点y=" + hits[i].point.y.ToString("F3")
+                + " | 渲染器=" + (r != null ? (r.gameObject.name + " 盒y=[" + r.bounds.min.y.ToString("F2") + ".." + r.bounds.max.y.ToString("F2") + "] mat=" + (r.sharedMaterial != null ? r.sharedMaterial.name : "-")) : "无"));
+        }
+        // 哪些砖块覆盖了原点（XZ 包含），它们多高
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null || r.sharedMaterial == null || r.sharedMaterial.name != "M_Tile_Dark") continue;
+            Bounds b = r.bounds;
+            if (b.min.x <= 0f && b.max.x >= 0f && b.min.z <= 0f && b.max.z >= 0f)
+                Debug.Log("[RING] 覆盖原点的砖 y=[" + b.min.y.ToString("F3") + ".." + b.max.y.ToString("F3") + "] size=" + b.size.ToString("F2") + " " + r.gameObject.name);
+        }
+        PlayerHealth ph = Object.FindObjectOfType<PlayerHealth>();
+        if (ph != null) Debug.Log("[RING] 玩家 y=" + ph.transform.position.y.ToString("F3"));
+        int below = 0, above = 0;
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null) continue;
+            string n = r.gameObject.name.ToLower();
+            if (!n.Contains("ring")) continue;
+            float y = r.transform.position.y;
+            bool isBelow = y < floorTop;
+            if (isBelow) below++; else above++;
+            Debug.Log("[RING] " + r.gameObject.name + " y=" + y.ToString("F3")
+                + (isBelow ? "  ← 埋在地板下面（只会在砖缝里露一条线）" : "  ✓ 在地板上面")
+                + " mat=" + (r.sharedMaterial != null ? r.sharedMaterial.name : "-"));
+        }
+        Debug.Log("[RING] 统计：地板下 " + below + " 个 / 地板上 " + above + " 个");
     }
     // ---------------- 俯视近拍地板：把「砖缝」放大到能看清是什么 ----------------
     System.Collections.IEnumerator TileCam()

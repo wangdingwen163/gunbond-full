@@ -51,8 +51,11 @@ public static class RingMesh
         return m;
     }
 
-    /// <summary>建一个挂好的环对象（不带 Collider，不投影）。调用方负责按父物体缩放做世界尺寸补偿。</summary>
-    public static GameObject Spawn(string name, Transform parent, Material mat, float outerRadius, float innerRatio, float worldLift)
+    /// <summary>建一个挂好的环对象（不带 Collider，不投影）。
+    /// 【2026-10-28】clearance = 环面离「看得见的地板顶面」的高度（米），不是离脚底的高度：
+    ///   以前传 0.15/0.16 是当作「离脚底 0.15」，但脚底在碰撞面 y=0、地板顶面在 y≈0.188，
+    ///   环就埋在地砖里 → 只在砖缝露一条亮线（鼎文 2026-10-28：「左边的怪没光环，右边的有个别怪有」）。</summary>
+    public static GameObject Spawn(string name, Transform parent, Material mat, float outerRadius, float innerRatio, float clearance)
     {
         GameObject go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -67,8 +70,12 @@ public static class RingMesh
 
         // 父物体可能被非均匀缩放（Golem 根缩放 0.18）→ 按世界尺寸反算
         float s = Mathf.Max(0.01f, parent.lossyScale.x);
-        go.transform.localPosition = new Vector3(0f, worldLift / s, 0f);
         go.transform.localScale = new Vector3(outerRadius / s, 1f / s, outerRadius / s);
+
+        // 【2026-10-28】用世界坐标直接压在「地板顶面 + clearance」上，不再用 localPosition
+        //   （怪物根可能在 y=0，也可能被抬高，localPosition 算不准）
+        float y = GroundLevel.Top(parent.position) + clearance;
+        go.transform.position = new Vector3(parent.position.x, y, parent.position.z);
         return go;
     }
 }

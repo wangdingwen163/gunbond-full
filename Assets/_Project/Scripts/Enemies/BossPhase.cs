@@ -246,9 +246,12 @@ public class BossPhase : MonoBehaviour
         ring.name = "BossExecuteRing";
         Collider c0 = ring.GetComponent<Collider>();
         if (c0 != null) Destroy(c0);
-        ring.transform.SetParent(transform, false);
         float s = Mathf.Max(0.01f, transform.localScale.x);
-        ring.transform.localPosition = new Vector3(0f, 0.14f / s, 0f);   // 【2026-10-27】0.08 时会从地砖缝里溢出来
+        // 【2026-10-28】原来写死 0.14，而看得见的地板顶面在 y≈0.188 → 环埋在砖里，
+        //   只在砖缝露一条亮线。现在按「地板顶面 + 4cm」放。
+        ring.transform.SetParent(transform, false);
+        ring.transform.position = new Vector3(transform.position.x,
+            GroundLevel.Top(transform.position) + 0.04f, transform.position.z);
         ring.transform.localScale = new Vector3(0.6f / s, 0.02f / s, 0.6f / s);
         ringR = ring.GetComponent<Renderer>();
         Material m = Mat();
