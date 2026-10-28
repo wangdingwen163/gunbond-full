@@ -24,17 +24,27 @@ public class FloorSeamFix : MonoBehaviour
         DontDestroyOnLoad(go);
     }
 
-    void Start()
+    bool done;
+    float t;
+
+    void Update()
     {
-        // 等一帧，确保地面与地砖都已经生成
-        Invoke(nameof(Apply), 0.2f);
+        // 【2026-10-28】不能用 Invoke：封面/暂停时 Time.timeScale = 0，缩放时间永远不走，
+        //   打包版里填缝面就再也不会生成（编辑器跑 harness 没有封面，所以看不出来）。
+        if (done) return;
+        t += Time.unscaledDeltaTime;
+        if (t < 0.2f) return;
+        done = true;
+        Apply();
     }
 
     void Apply()
     {
-        // 找「面积最大」的横向渲染器 = 地面底板
+        // 找地面底板：优先名字带 GUNBOND_Ground 的（竞技场地板 33x27），
+        //   否则选面积最接近 900 的薄片 —— 不能用「面积最大」，
+        //   那会选中 100x100 的外圈地面，填缝面会顺手把墙外草坪也压黑。
         Renderer best = null;
-        float bestArea = 0f;
+        float bestScore = float.MaxValue;
         Renderer[] all = Object.FindObjectsOfType<Renderer>();
         for (int i = 0; i < all.Length; i++)
         {
@@ -43,7 +53,10 @@ public class FloorSeamFix : MonoBehaviour
             Bounds b = r.bounds;
             if (b.size.y > 1.5f) continue;                 // 只认薄的东西（地面）
             float area = b.size.x * b.size.z;
-            if (area > bestArea) { bestArea = area; best = r; }
+            if (area < 100f) continue;
+            float score = Mathf.Abs(area - 891f);          // 33 x 27
+            if (r.gameObject.name.ToLower().Contains("gunbond_ground")) score -= 5000f;
+            if (score < bestScore) { bestScore = score; best = r; }
         }
         if (best == null) { Debug.LogWarning("[SEAM] 找不到地面渲染器"); return; }
 
@@ -56,6 +69,11 @@ public class FloorSeamFix : MonoBehaviour
             if (mat.HasProperty("_Color")) mat.color = new Color(0.105f, 0.100f, 0.125f, 1f);
         }
 
+        // 【2026-10-28】尺寸必须夹到竞技场（33x27）以内：
+        //   FloorBase 实际是 88x88，直接铺会把墙外草坪一起压黑（第一版截图已证实）。
+        float sx = Mathf.Min(gb.size.x, 34f) * 0.995f;
+        float sz = Mathf.Min(gb.size.z, 28f) * 0.995f;
+
         GameObject plane = GameObject.CreatePrimitive(PrimitiveType.Quad);
         plane.name = "FloorSeamFill";
         Collider c = plane.GetComponent<Collider>();
@@ -63,7 +81,7 @@ public class FloorSeamFix : MonoBehaviour
         plane.transform.SetParent(transform, false);
         plane.transform.position = new Vector3(gb.center.x, gb.max.y + 0.012f, gb.center.z);
         plane.transform.rotation = Quaternion.Euler(90f, 0f, 0f);   // 面朝上
-        plane.transform.localScale = new Vector3(gb.size.x * 0.995f, gb.size.z * 0.995f, 1f);
+        plane.transform.localScale = new Vector3(sx, sz, 1f);
 
         MeshRenderer mr = plane.GetComponent<MeshRenderer>();
         if (mr != null)
