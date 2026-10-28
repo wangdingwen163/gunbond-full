@@ -93,18 +93,29 @@ public static class EnemyRoleBehavior
                 break;
 
             case EnemyRole.Behemoth:
-                // 巨像：追到 10m 冲锋（0.7s ×2.0，撞到击退）+ 2.5m 落地震荡（AoE r3.5 / 20 伤 / 1.2s 前摇）
+                // 巨像：8m 起手 0.55s → 冲锋 0.7s（撞到击退 0.8m）→ **后摇 1.3s（受伤×1.25）** → 冷却 5s
+                //   + 2.5m 落地震荡（AoE r3.5 / 20 伤 / 1.2s 前摇）
+                //   【2026-10-28 · 方案A】全部显式写值：预制体/场景烘过的旧值（0.8/3/1.2/9.5）会被这里盖掉
                 {
                     EnemyMovement mv5 = go.GetComponent<EnemyMovement>();
                     if (mv5 != null) mv5.roleSpeedMul = 0.9f;
-                    if (go.GetComponent<EnemyBehemothAI>() == null)
+                    EnemyBehemothAI b5 = go.GetComponent<EnemyBehemothAI>();
+                    if (b5 == null) b5 = go.AddComponent<EnemyBehemothAI>();
+                    if (b5 != null)
                     {
-                        go.AddComponent<EnemyBehemothAI>();
-                        if (!installed[(int)EnemyRole.Behemoth])
-                        {
-                            installed[(int)EnemyRole.Behemoth] = true;
-                            Debug.Log("[ROLE-BEHAVIOR] " + go.name + " role=Behemoth（移速 ×0.9，冲锋 + 落地震荡）");
-                        }
+                        b5.chargeTrigger = 9.5f;
+                        b5.chargeWindup = 0.55f;
+                        b5.chargeRecover = 1.3f;
+                        b5.chargeCooldown = 5f;
+                        b5.chargeKnockback = 0.8f;
+                        b5.vulnerableMul = 1.25f;
+                        b5.crowdThreshold = 3;
+                        b5.crowdCooldownMul = 1.5f;
+                    }
+                    if (!installed[(int)EnemyRole.Behemoth])
+                    {
+                        installed[(int)EnemyRole.Behemoth] = true;
+                        Debug.Log("[ROLE-BEHAVIOR] " + go.name + " role=Behemoth（8m 起手 0.55s → 冲锋 → 后摇 1.3s 受伤×1.25 → 冷却 5s）");
                     }
                 }
                 break;

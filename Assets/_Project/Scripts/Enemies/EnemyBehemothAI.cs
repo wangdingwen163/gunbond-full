@@ -31,9 +31,16 @@ public class EnemyBehemothAI : MonoBehaviour
     [Tooltip("冲锋途中经过玩家这么近 = 撞到，触发击退")]
     public float chargeHitRange = 1.6f;
     [Tooltip("冲锋后的硬直")]
-    public float chargeRecover = 0.8f;
+    public float chargeRecover = 1.3f;
     [Tooltip("两次冲锋之间至少间隔")]
-    public float chargeCooldown = 3f;
+    public float chargeCooldown = 5f;
+    /// <summary>【2026-10-28 · 方案A】冲锋撞到玩家的击退距离（0.8 而不是 1.2：不被弹进怪堆）。</summary>
+    public float chargeKnockback = 0.8f;
+    /// <summary>【2026-10-28 · 方案A】后摇期间自己的受伤乘区 —— 躲开就赚的「破绽」。</summary>
+    public float vulnerableMul = 1.25f;
+    /// <summary>【2026-10-28 · 方案A】同屏巨像数量达到这个值 → 冲锋冷却额外乘算。</summary>
+    public int crowdThreshold = 3;
+    public float crowdCooldownMul = 1.5f;
 
     [Header("落地震荡")]
     [Tooltip("进入这个距离开始前摇")]
@@ -201,7 +208,7 @@ public class EnemyBehemothAI : MonoBehaviour
                 {
                     hitPlayerThisCharge = true;
                     ChargeKnockbacks++;
-                    KnockPlayer(1.2f, 0.2f);
+                    KnockPlayer(chargeKnockback, 0.2f);
                     Debug.Log("[BEHEMOTH] 冲锋撞到玩家 dist=" + dist.ToString("F2") + " -> 击退 1.2m");
                 }
                 if (t >= chargeTime) BeginChargeRecover();
@@ -210,10 +217,15 @@ public class EnemyBehemothAI : MonoBehaviour
             case Phase.ChargeRecover:
                 t += Time.deltaTime;
                 if (mv != null) mv.roleSpeedMul = 0f;
+                ApplyVulnerable(true);
                 if (t >= chargeRecover)
                 {
+                    ApplyVulnerable(false);
                     phase = Phase.Chase;
-                    chargeCd = chargeCooldown;
+                    // 【2026-10-28 · 方案A】同屏多只巨像时冷却额外×1.5，防「轮流撞」无解局面
+                    int alive = CountAliveBehemoths();
+                    chargeCd = chargeCooldown * (alive >= crowdThreshold ? crowdCooldownMul : 1f);
+                    Debug.Log("[BEHEMOTH] 后摇结束 冷却 " + chargeCd.ToString("F1") + "s（同屏 " + alive + " 只）");
                     if (mv != null) mv.roleSpeedMul = 1f;
                 }
                 break;
@@ -367,6 +379,39 @@ public class EnemyBehemothAI : MonoBehaviour
         phase = Phase.SlamRecover;
         t = 0f;
         SetRing(false, 0.8f);
+    }
+
+    /// <summary>【2026-10-28】后摇破绽：受伤×vulnerableMul。只改自己，且退出时确认是自己改的才还原，
+    ///   不踩 BossPhase 的处决窗口（那里是 ×2，优先级更高）。</summary>
+    bool vulnApplied;
+    void ApplyVulnerable(bool on)
+    {
+        if (self == null) return;
+        if (on)
+        {
+            if (self.damageTakenMul > 1.01f) return;      // BossPhase 处决窗口已覆盖，不动
+            self.damageTakenMul = vulnerableMul;
+            vulnApplied = true;
+        }
+        else if (vulnApplied)
+        {
+            if (self.damageTakenMul < 1.01f) return;      // 已被别人改过
+            self.damageTakenMul = 1f;
+            vulnApplied = false;
+        }
+    }
+
+    static int CountAliveBehemoths()
+    {
+        EnemyBehemothAI[] all = Object.FindObjectsOfType<EnemyBehemothAI>();
+        int n = 0;
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null) continue;
+            EnemyHealth h = all[i].GetComponent<EnemyHealth>();
+            if (h == null || !h.isdead) n++;
+        }
+        return n;
     }
 
     void KnockPlayer(float distance, float duration)
