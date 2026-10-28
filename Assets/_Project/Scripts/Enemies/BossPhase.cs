@@ -250,8 +250,11 @@ public class BossPhase : MonoBehaviour
         // 【2026-10-28】原来写死 0.14，而看得见的地板顶面在 y≈0.188 → 环埋在砖里，
         //   只在砖缝露一条亮线。现在按「地板顶面 + 4cm」放。
         ring.transform.SetParent(transform, false);
-        ring.transform.position = new Vector3(transform.position.x,
-            GroundLevel.Top(transform.position) + 0.04f, transform.position.z);
+        // 【2026-10-28】Boss 也是掉落/升起的，生成瞬间父物体可能在空中 → 用跟随组件锁死 Y
+        var rf = ring.AddComponent<RingFollower>();
+        rf.target = transform;
+        rf.clearance = 0.04f;
+        rf.SnapNow();
         ring.transform.localScale = new Vector3(0.6f / s, 0.02f / s, 0.6f / s);
         ringR = ring.GetComponent<Renderer>();
         Material m = Mat();

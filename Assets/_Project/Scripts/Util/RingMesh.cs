@@ -37,8 +37,11 @@ public static class RingMesh
         for (int i = 0; i < seg; i++)
         {
             int o0 = i * 2, i0 = i * 2 + 1, o1 = (i + 1) * 2, i1 = (i + 1) * 2 + 1;
-            tris.Add(o0); tris.Add(o1); tris.Add(i0);
-            tris.Add(i1); tris.Add(i0); tris.Add(o1);
+            // 【2026-10-28】绕序反了：原来的 (o0,o1,i0) 算出来法线是 **-Y（朝下）**，
+            //   于是俯视看它永远是背面 —— 不透明材质（Unlit/Color）会被背面剔除，整圈直接消失。
+            //   改成朝上绕序，法线 +Y。
+            tris.Add(o0); tris.Add(i0); tris.Add(o1);
+            tris.Add(i1); tris.Add(o1); tris.Add(i0);
         }
 
         Mesh m = new Mesh();
@@ -64,7 +67,28 @@ public static class RingMesh
         mf.sharedMesh = Get(innerRatio);
 
         var mr = go.AddComponent<MeshRenderer>();
-        if (mat != null) mr.sharedMaterial = mat;
+        // 【2026-10-28】材质兜底：调用方给的是 Sprites/Default（没有贴图）时，
+        //   采样结果是透明/黑 → 环根本看不见。这种情况换成不透明的 Unlit/Color，颜色照抄。
+        Material use = mat;
+        if (use != null)
+        {
+            string shName = use.shader != null ? use.shader.name : "";
+            bool hasTex = use.HasProperty("_MainTex") && use.GetTexture("_MainTex") != null;
+            if (shName != "Unlit/Color" && !hasTex)
+            {
+                Shader u = Shader.Find("Unlit/Color");
+                if (u != null)
+                {
+                    Color c = use.HasProperty("_Color") ? use.color : Color.white;
+                    use = new Material(u);
+                    use.name = (mat != null ? mat.name : "Ring") + "_Opaque";
+                    if (use.HasProperty("_Color")) use.color = c;
+                    Debug.Log("[RingMesh] 材质无贴图(" + shName + ") → 换 Unlit/Color 保证可见 color=("
+                        + c.r.ToString("F2") + "," + c.g.ToString("F2") + "," + c.b.ToString("F2") + ")");
+                }
+            }
+        }
+        if (use != null) mr.sharedMaterial = use;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
 
@@ -72,10 +96,52 @@ public static class RingMesh
         float s = Mathf.Max(0.01f, parent.lossyScale.x);
         go.transform.localScale = new Vector3(outerRadius / s, 1f / s, outerRadius / s);
 
-        // 【2026-10-28】用世界坐标直接压在「地板顶面 + clearance」上，不再用 localPosition
-        //   （怪物根可能在 y=0，也可能被抬高，localPosition 算不准）
-        float y = GroundLevel.Top(parent.position) + clearance;
-        go.transform.position = new Vector3(parent.position.x, y, parent.position.z);
+        // 【2026-10-28 · 第二次修】不能只在生成那一刻把 y 钉死：怪是从天上掉下来 / 从地下升上来的
+        //   （EntranceStyle.Drop 先把它放到 +3.4m，Start 里建环时父物体还在半空），
+        //   一旦按当时的父高度算 localY，环就会跟着父物体一起沉到地板下面 3 米。
+        //   实测：CaptainRing worldY=-3.265，父在地面 y=0.105，地板顶面 0.188 → 环埋在 3.4m 深。
+        //   所以改成「每帧跟随父物体的 XZ、Y 永远锁在地板顶面 + clearance」。
+        var f = go.AddComponent<RingFollower>();
+        f.target = parent;
+        f.clearance = clearance;
+        f.SnapNow();
         return go;
+    }
+}
+/// <summary>【2026-10-28】让「贴地标记」永远跟着角色的 XZ、但 Y 锁在地板顶面上。
+/// 为什么需要：怪物是掉落/升起的，生成瞬间父物体在半空或地下，用 localPosition 会把环带跑。
+/// 为省开销：父物体移动超过 <see cref="refreshDist"/> 才重新查一次地板高度。</summary>
+public class RingFollower : MonoBehaviour
+{
+    public Transform target;
+    public float clearance = 0.02f;
+    public float refreshDist = 0.75f;
+
+    float cachedY;
+    Vector3 cachedAt;
+    bool hasCache;
+
+    public void SnapNow()
+    {
+        if (target == null) return;
+        cachedY = GroundLevel.Top(target.position) + clearance;
+        cachedAt = target.position;
+        hasCache = true;
+        transform.position = new Vector3(target.position.x, cachedY, target.position.z);
+    }
+
+    void LateUpdate()
+    {
+        if (target == null) { Destroy(gameObject); return; }
+        if (!hasCache) { SnapNow(); return; }
+
+        Vector3 p = target.position;
+        float dx = p.x - cachedAt.x, dz = p.z - cachedAt.z;
+        if (dx * dx + dz * dz > refreshDist * refreshDist)
+        {
+            cachedY = GroundLevel.Top(p) + clearance;
+            cachedAt = p;
+        }
+        transform.position = new Vector3(p.x, cachedY, p.z);
     }
 }

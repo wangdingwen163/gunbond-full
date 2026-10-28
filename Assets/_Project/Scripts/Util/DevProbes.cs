@@ -30,7 +30,10 @@ public class DevProbes : MonoBehaviour
             && System.Environment.GetEnvironmentVariable("GB_SEAMRAY") == null
             && System.Environment.GetEnvironmentVariable("GB_FLOORDUMP") == null
             && System.Environment.GetEnvironmentVariable("GB_TILECAM") == null
-            && System.Environment.GetEnvironmentVariable("GB_RINGPROBE") == null)
+            && System.Environment.GetEnvironmentVariable("GB_RINGPROBE") == null
+            && System.Environment.GetEnvironmentVariable("GB_BURIED") == null
+            && System.Environment.GetEnvironmentVariable("GB_GOLDPROBE") == null
+            && System.Environment.GetEnvironmentVariable("GB_ELITEPROBE") == null)
             return;
         var go = new GameObject("DevProbes");
         go.AddComponent<DevProbes>();
@@ -51,6 +54,9 @@ public class DevProbes : MonoBehaviour
     bool tileCamDone;
     bool ringProbeDone;
     int ringShotIdx = -1;
+    bool buriedDone;
+    bool goldDone;
+    int eliteProbeIdx = -1;
     float nextShotAt;
 
     void Update()
@@ -83,6 +89,24 @@ public class DevProbes : MonoBehaviour
             nextShotAt = Time.time + 2f;
             CaptureShot(shotsTaken);
             shotsTaken++;
+        }
+
+        if (System.Environment.GetEnvironmentVariable("GB_ELITEPROBE") != null && t > 10f && t < 62f)
+        {
+            int k = Mathf.FloorToInt((t - 10f) / 5f);
+            if (k > eliteProbeIdx) { eliteProbeIdx = k; EliteRingProbe(); CaptureShot(200 + k); }
+        }
+
+        if (!goldDone && t > 26f && System.Environment.GetEnvironmentVariable("GB_GOLDPROBE") != null)
+        {
+            goldDone = true;
+            GoldProbe();
+        }
+
+        if (!buriedDone && t > 26f && System.Environment.GetEnvironmentVariable("GB_BURIED") != null)
+        {
+            buriedDone = true;
+            BuriedDump();
         }
 
         if (System.Environment.GetEnvironmentVariable("GB_RINGPROBE") != null)
@@ -253,6 +277,120 @@ public class DevProbes : MonoBehaviour
         fx.bloomStrength = str0;
         Debug.Log("[BLOOMTEST] 已还原");
     }
+    // ---------------- 精英金环：世界高度 vs 地板顶面 ----------------
+    void EliteRingProbe()
+    {
+        Renderer[] all = Object.FindObjectsOfType<Renderer>();
+        int n = 0;
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null) continue;
+            string nm = r.gameObject.name;
+            if (!nm.Contains("Captain") && !nm.Contains("Elite")) continue;
+            Transform par = r.transform.parent;
+            float floorTop = GroundLevel.Top(r.transform.position);
+            Debug.Log("[ERING] " + nm + " worldY=" + r.transform.position.y.ToString("F3")
+                + " localY=" + r.transform.localPosition.y.ToString("F3")
+                + " 父=" + (par != null ? par.name : "-")
+                + " 父Y=" + (par != null ? par.position.y.ToString("F3") : "-")
+                + " 父缩放=" + (par != null ? par.lossyScale.x.ToString("F3") : "-")
+                + " 地板顶面=" + floorTop.ToString("F3")
+                + " 世界半径=" + (r.bounds.size.x / 2f).ToString("F2")
+                + (r.transform.position.y > floorTop ? "  ✓在面上" : "  ✗在面下")
+                + " mat=" + (r.sharedMaterial != null ? r.sharedMaterial.name : "-"));
+            n++;
+        }
+        Debug.Log("[ERING] 环对象共 " + n + " 个");
+    }
+    // ---------------- 金色像素是谁画的（按投影包围盒反查）----------------
+    void GoldProbe()
+    {
+        Camera cam = Camera.main;
+        if (cam == null) { Debug.LogWarning("[GOLD] 没相机"); return; }
+        int w = 1280, h = 720;
+        RenderTexture rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+        RenderTexture prev = cam.targetTexture;
+        cam.targetTexture = rt; cam.Render(); cam.targetTexture = prev;
+        RenderTexture.active = rt;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply();
+        RenderTexture.active = null;
+        Color32[] px = tex.GetPixels32();
+
+        var gold = new System.Collections.Generic.List<Vector2>();
+        for (int y = 320; y < h; y += 2)
+            for (int x = 0; x < w; x += 2)
+            {
+                Color32 c = px[y * w + x];
+                if (c.r > 140 && c.g > 100 && c.b < 90 && c.r > c.b + 60) gold.Add(new Vector2(x, y));
+                if (gold.Count > 4000) break;
+            }
+        Debug.Log("[GOLD] 金色像素点数=" + gold.Count + "（1280x720，隔点采样）");
+        if (gold.Count == 0) { Object.Destroy(tex); rt.Release(); Object.Destroy(rt); return; }
+
+        Renderer[] all = Object.FindObjectsOfType<Renderer>();
+        int shown = 0;
+        for (int gi = 0; gi < gold.Count && shown < 6; gi += Mathf.Max(1, gold.Count / 6))
+        {
+            Vector2 gp = gold[gi];
+            // 先按命中：屏幕像素 → 射线（用视口比例，避免 RT/屏幕尺寸不一致）
+            Ray ray = cam.ViewportPointToRay(new Vector3(gp.x / w, 1f - gp.y / h, 0f));
+            RaycastHit[] hits = Physics.RaycastAll(ray, 30f);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            string hs = "";
+            for (int i = 0; i < hits.Length && i < 3; i++) hs += " [" + hits[i].collider.name + "@" + hits[i].distance.ToString("F1") + "]";
+
+            // 再按投影包围盒：谁覆盖这个像素
+            var cand = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                Renderer r = all[i];
+                if (r == null || !r.enabled) continue;
+                Bounds b = r.bounds;
+                Vector3 c0 = cam.WorldToViewportPoint(b.center);
+                if (c0.z < 0.1f) continue;
+                float rad = b.extents.magnitude;
+                Vector3 edge = cam.WorldToViewportPoint(b.center + cam.transform.up * rad);
+                float rpx = Mathf.Abs(edge.y - c0.y) * h;
+                float dx = (c0.x * w - gp.x), dy = ((1f - c0.y) * h - gp.y);
+                if (dx * dx + dy * dy > (rpx + 4f) * (rpx + 4f)) continue;
+                cand.Add(r.gameObject.name + "(y=" + b.center.y.ToString("F2") + ",mat="
+                    + (r.sharedMaterial != null ? r.sharedMaterial.name : "-") + ")");
+                if (cand.Count > 12) break;
+            }
+            Debug.Log("[GOLD] 采样像素(" + (int)gp.x + "," + (int)gp.y + ") 射线命中:" + (hs == "" ? " 无" : hs)
+                + " | 覆盖该像素的渲染器: " + (cand.Count == 0 ? "无" : string.Join(" ; ", cand.ToArray())));
+            shown++;
+        }
+        Object.Destroy(tex); rt.Release(); Object.Destroy(rt);
+    }
+    // ---------------- 谁埋在地板下面（≤0.19）----------------
+    void BuriedDump()
+    {
+        float top = GroundLevel.Top(Vector3.zero, 0.188f);
+        Debug.Log("[BURIED] 地板顶面(原点处)=" + top.ToString("F3") + " 以下列出的都在这下面");
+        Renderer[] all = Object.FindObjectsOfType<Renderer>();
+        int n = 0;
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null || !r.enabled) continue;
+            Bounds b = r.bounds;
+            if (b.max.y > top) continue;              // 在上面，跳过
+            if (b.max.y < -1f) continue;
+            string mn = r.sharedMaterial != null ? r.sharedMaterial.name : "-";
+            Color col = r.sharedMaterial != null && r.sharedMaterial.HasProperty("_Color")
+                ? r.sharedMaterial.color : Color.black;
+            Debug.Log("[BURIED] " + r.gameObject.name + " 父=" + (r.transform.parent != null ? r.transform.parent.name : "-")
+                + " ymax=" + b.max.y.ToString("F3") + " mat=" + mn
+                + " col=(" + col.r.ToString("F2") + "," + col.g.ToString("F2") + "," + col.b.ToString("F2") + ")"
+                + (r is ParticleSystemRenderer ? " [粒子]" : ""));
+            n++;
+            if (n > 60) { Debug.Log("[BURIED] …超 60 条截断"); break; }
+        }
+        Debug.Log("[BURIED] 共 " + n + " 个埋在下面");
+    }
     // ---------------- 地面标记（环）到底在地板上面还是里面 ----------------
     void RingProbe()
     {
@@ -350,6 +488,7 @@ public class DevProbes : MonoBehaviour
         CaptureShotNamed("top_C_notiles", 1100, 1100);
         for (int i = 0; i < hid.Count; i++) if (hid[i] != null) hid[i].enabled = true;
         Debug.Log("[TILECAM] 隐藏地砖 " + hid.Count + " 个（材质 M_Tile_Dark）");
+
 
         cam.transform.position = p0;
         cam.transform.rotation = q0;
