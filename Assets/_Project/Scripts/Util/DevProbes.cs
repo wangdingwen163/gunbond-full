@@ -22,7 +22,14 @@ public class DevProbes : MonoBehaviour
             && System.Environment.GetEnvironmentVariable("GB_PARTICLEDUMP") == null
             && System.Environment.GetEnvironmentVariable("GB_BOSSSKIP") == null
             && System.Environment.GetEnvironmentVariable("GB_SHOTS") == null
-            && System.Environment.GetEnvironmentVariable("GB_SEAMTEST") == null)
+            && System.Environment.GetEnvironmentVariable("GB_SEAMTEST") == null
+            && System.Environment.GetEnvironmentVariable("GB_BLOOMTEST") == null
+            && System.Environment.GetEnvironmentVariable("GB_MATTETEST") == null
+            && System.Environment.GetEnvironmentVariable("GB_RAYPROBE") == null
+            && System.Environment.GetEnvironmentVariable("GB_HIDETEST") == null
+            && System.Environment.GetEnvironmentVariable("GB_SEAMRAY") == null
+            && System.Environment.GetEnvironmentVariable("GB_FLOORDUMP") == null
+            && System.Environment.GetEnvironmentVariable("GB_TILECAM") == null)
             return;
         var go = new GameObject("DevProbes");
         go.AddComponent<DevProbes>();
@@ -34,6 +41,13 @@ public class DevProbes : MonoBehaviour
     // GB_SHOTS：按间隔抓主相机画面
     int shotsWanted = -1, shotsTaken;
     bool seamDone;
+    bool bloomDone;
+    bool matteDone;
+    bool rayDone;
+    bool hideDone;
+    bool seamRayDone;
+    bool floorDumpDone;
+    bool tileCamDone;
     float nextShotAt;
 
     void Update()
@@ -66,6 +80,48 @@ public class DevProbes : MonoBehaviour
             nextShotAt = Time.time + 2f;
             CaptureShot(shotsTaken);
             shotsTaken++;
+        }
+
+        if (!tileCamDone && t > 6f && System.Environment.GetEnvironmentVariable("GB_TILECAM") != null)
+        {
+            tileCamDone = true;
+            StartCoroutine(TileCam());
+        }
+
+        if (!floorDumpDone && t > 5f && System.Environment.GetEnvironmentVariable("GB_FLOORDUMP") != null)
+        {
+            floorDumpDone = true;
+            FloorDump();
+        }
+
+        if (!seamRayDone && t > 6f && System.Environment.GetEnvironmentVariable("GB_SEAMRAY") != null)
+        {
+            seamRayDone = true;
+            RayAtSeam();
+        }
+
+        if (!hideDone && t > 4f && System.Environment.GetEnvironmentVariable("GB_HIDETEST") != null)
+        {
+            hideDone = true;
+            StartCoroutine(HideTest());
+        }
+
+        if (!rayDone && t > 4f && System.Environment.GetEnvironmentVariable("GB_RAYPROBE") != null)
+        {
+            rayDone = true;
+            RayProbe();
+        }
+
+        if (!matteDone && t > 4f && System.Environment.GetEnvironmentVariable("GB_MATTETEST") != null)
+        {
+            matteDone = true;
+            StartCoroutine(MatteTest());
+        }
+
+        if (!bloomDone && t > 4f && System.Environment.GetEnvironmentVariable("GB_BLOOMTEST") != null)
+        {
+            bloomDone = true;
+            StartCoroutine(BloomTest());
         }
 
         if (!seamDone && t > 3f && System.Environment.GetEnvironmentVariable("GB_SEAMTEST") != null)
@@ -156,6 +212,331 @@ public class DevProbes : MonoBehaviour
         }
     }
 
+    // ---------------- Bloom 阈值曲线 ----------------
+    /// <summary>同一个机位，依次把 Bloom 阈值设成 1.10 / 1.60 / 2.00 / 2.60 各拍一张。
+    ///   目标：找到「砖缝亮线 = 0，但枪口火/命中火花仍有光晕」的分界点。</summary>
+    System.Collections.IEnumerator BloomTest()
+    {
+        Camera cam = Camera.main;
+        PostFxCamera fx = cam != null ? cam.GetComponent<PostFxCamera>() : null;
+        if (fx == null) { Debug.LogWarning("[BLOOMTEST] 没有 PostFxCamera"); yield break; }
+
+        float thr0 = fx.threshold, str0 = fx.bloomStrength;
+        Debug.Log("[BLOOMTEST] 原始 threshold=" + thr0.ToString("F2") + " strength=" + str0.ToString("F2"));
+        float[] list = new float[] { 1.10f, 1.60f, 2.00f, 2.60f };
+        for (int i = 0; i < list.Length; i++)
+        {
+            fx.threshold = list[i];
+            yield return new WaitForSeconds(0.25f);
+            CaptureShot(70 + i);
+            Debug.Log("[BLOOMTEST] threshold=" + list[i].ToString("F2") + " 已拍 shot_" + (70 + i));
+        }
+        fx.threshold = thr0;
+        fx.bloomStrength = str0;
+        Debug.Log("[BLOOMTEST] 已还原");
+    }
+    // ---------------- 俯视近拍地板：把「砖缝」放大到能看清是什么 ----------------
+    System.Collections.IEnumerator TileCam()
+    {
+        float ts0 = Time.timeScale;
+        Time.timeScale = 0f;
+        yield return new WaitForSecondsRealtime(0.3f);
+
+        Camera cam = Camera.main;
+        if (cam == null) { Debug.LogWarning("[TILECAM] 没相机"); yield break; }
+
+        Vector3 p0 = cam.transform.position;
+        Quaternion q0 = cam.transform.rotation;
+        float f0 = cam.fieldOfView;
+        bool o0 = cam.orthographic;
+
+        cam.orthographic = false;
+        cam.fieldOfView = 45f;
+        cam.transform.position = new Vector3(0f, 9f, 0f);
+        cam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        yield return new WaitForSecondsRealtime(0.25f);
+        CaptureShotNamed("top_A", 1100, 1100);
+
+        PostFxCamera fx = cam.GetComponent<PostFxCamera>();
+        bool fx0 = fx != null && fx.effectOn;
+        if (fx != null) fx.effectOn = false;
+        yield return new WaitForSecondsRealtime(0.25f);
+        CaptureShotNamed("top_B_nopostfx", 1100, 1100);
+        if (fx != null) fx.effectOn = fx0;
+
+        // 隐藏所有用 M_Tile_Dark 的贴片（地面砖块）
+        System.Collections.Generic.List<Renderer> hid = new System.Collections.Generic.List<Renderer>();
+        Renderer[] all = Object.FindObjectsOfType<Renderer>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null || r.sharedMaterial == null) continue;
+            if (r.sharedMaterial.name != "M_Tile_Dark") continue;
+            r.enabled = false;
+            hid.Add(r);
+        }
+        yield return new WaitForSecondsRealtime(0.25f);
+        CaptureShotNamed("top_C_notiles", 1100, 1100);
+        for (int i = 0; i < hid.Count; i++) if (hid[i] != null) hid[i].enabled = true;
+        Debug.Log("[TILECAM] 隐藏地砖 " + hid.Count + " 个（材质 M_Tile_Dark）");
+
+        cam.transform.position = p0;
+        cam.transform.rotation = q0;
+        cam.fieldOfView = f0;
+        cam.orthographic = o0;
+        Time.timeScale = ts0;
+        Debug.Log("[TILECAM] 完成");
+    }
+
+    void CaptureShotNamed(string name, int w, int h)
+    {
+        try
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            RenderTexture rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+            RenderTexture prev = cam.targetTexture;
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.targetTexture = prev;
+            RenderTexture.active = rt;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            string dir = System.IO.Path.Combine(System.IO.Directory.GetParent(Application.dataPath).FullName, "shots");
+            System.IO.Directory.CreateDirectory(dir);
+            string path = System.IO.Path.Combine(dir, name + ".png");
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.Destroy(tex); rt.Release(); Object.Destroy(rt);
+            Debug.Log("[TILECAM] " + path);
+        }
+        catch (System.Exception e) { Debug.LogWarning("[TILECAM] 失败 " + e.Message); }
+    }
+    // ---------------- 地板清单：到底谁在画地面 ----------------
+    void FloorDump()
+    {
+        Renderer[] all = Object.FindObjectsOfType<Renderer>();
+        var rows = new System.Collections.Generic.List<string>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null || r is ParticleSystemRenderer) continue;
+            Bounds b = r.bounds;
+            if (b.size.y > 2.0f) continue;                 // 只认薄片（地面/贴片）
+            if (b.size.x * b.size.z < 1f) continue;
+            Material m = r.sharedMaterial;
+            rows.Add(string.Format("area={0,8:F1} size=({1:F1},{2:F2},{3:F1}) y=[{4:F3}..{5:F3}] ren={6} mat={7} sh={8}",
+                b.size.x * b.size.z, b.size.x, b.size.y, b.size.z, b.min.y, b.max.y,
+                r.enabled ? "on" : "OFF", m != null ? m.name : "-",
+                m != null && m.shader != null ? m.shader.name : "-"));
+            rows[rows.Count - 1] = "[FLOOR] " + r.gameObject.name + " | " + rows[rows.Count - 1];
+        }
+        rows.Sort();
+        rows.Reverse();
+        Debug.Log("[FLOOR] 薄片渲染器共 " + rows.Count + " 个（按面积降序）");
+        for (int i = 0; i < rows.Count && i < 40; i++) Debug.Log(rows[i]);
+    }
+    // ---------------- 缝像素反投影：这块亮度到底是谁 ▁▁
+    /// <summary>渲染一帧 → 在画面里找「比四邻亮」的细线像素 → 用相机反投影打射线，
+    ///   把命中的所有碰撞体名字/材质打出来。这样就不用再猜是哪层了。</summary>
+    void RayAtSeam()
+    {
+        Camera cam = Camera.main;
+        if (cam == null) { Debug.LogWarning("[SEAMRAY] 没相机"); return; }
+
+        int w = 1280, h = 720;
+        RenderTexture rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+        RenderTexture prev = cam.targetTexture;
+        cam.targetTexture = rt;
+        cam.Render();
+        cam.targetTexture = prev;
+        RenderTexture.active = rt;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        tex.Apply();
+        RenderTexture.active = null;
+
+        Color32[] px = tex.GetPixels32();
+        int found = 0;
+        for (int y = 340; y < 700 && found < 6; y += 3)
+        {
+            for (int x = 320; x < 980 && found < 6; x += 3)
+            {
+                float v = Luma(px[y * w + x]);
+                float n = (Luma(px[y * w + x - 1]) + Luma(px[y * w + x + 1])
+                         + Luma(px[(y - 1) * w + x]) + Luma(px[(y + 1) * w + x])) / 4f;
+                if (v - n > 12f && v > 90f)
+                {
+                    Ray ray = cam.ScreenPointToRay(new Vector3(x, (h - 1) - y, 0f));
+                    RaycastHit[] hits = Physics.RaycastAll(ray, 20f);
+                    System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                    string s = "[SEAMRAY] 像素(" + x + "," + y + ") 亮度=" + v.ToString("F0") + " 命中" + hits.Length + ":";
+                    for (int i = 0; i < hits.Length && i < 4; i++)
+                    {
+                        Renderer r = hits[i].collider != null ? hits[i].collider.GetComponent<Renderer>() : null;
+                        string mn = (r != null && r.sharedMaterial != null) ? r.sharedMaterial.name : "-";
+                        s += " [" + hits[i].collider.name + " d=" + hits[i].distance.ToString("F2")
+                           + " mat=" + mn + " ren=" + (r != null ? (r.enabled ? "on" : "OFF") : "none") + "]";
+                    }
+                    Debug.Log(s);
+                    found++;
+                }
+            }
+        }
+        if (found == 0) Debug.Log("[SEAMRAY] 没找到亮线像素");
+        Object.Destroy(tex);
+        rt.Release();
+        Object.Destroy(rt);
+    }
+
+    static float Luma(Color32 c) { return 0.299f * c.r + 0.587f * c.g + 0.114f * c.b; }
+    // ---------------- 逐个隐藏：找出谁在画亮线 ----------------
+    /// <summary>同一机位连拍：A 原样 → B 隐藏 "ground" → C 隐藏 "FloorBase" → D 隐藏所有 floor_* → E 全恢复。</summary>
+    System.Collections.IEnumerator HideTest()
+    {
+        // ★ 先冻结时间：不同帧之间敌人/枪口火/命中火花都在变，跨帧比较必然失真
+        float ts0 = Time.timeScale;
+        Time.timeScale = 0f;
+        yield return new WaitForSecondsRealtime(0.3f);
+
+        CaptureShot(60);
+        yield return new WaitForSecondsRealtime(0.2f);
+
+        GameObject g = GameObject.Find("ground");
+        if (g != null) g.SetActive(false);
+        yield return new WaitForSecondsRealtime(0.2f);
+        CaptureShot(61);
+        yield return new WaitForSecondsRealtime(0.15f);
+        if (g != null) g.SetActive(true);
+
+        GameObject fb = GameObject.Find("FloorBase");
+        if (fb != null) fb.SetActive(false);
+        yield return new WaitForSecondsRealtime(0.2f);
+        CaptureShot(62);
+        yield return new WaitForSecondsRealtime(0.15f);
+        if (fb != null) fb.SetActive(true);
+
+        // 隐藏所有地板贴片
+        Renderer[] all = Object.FindObjectsOfType<Renderer>();
+        System.Collections.Generic.List<GameObject> hidden = new System.Collections.Generic.List<GameObject>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null || r is ParticleSystemRenderer) continue;
+            string n = r.gameObject.name.ToLower();
+            if (n.Contains("floor") && !n.Contains("base")) { r.gameObject.SetActive(false); hidden.Add(r.gameObject); }
+        }
+        Debug.Log("[HIDETEST] 隐藏地板贴片 " + hidden.Count + " 个");
+        yield return new WaitForSecondsRealtime(0.2f);
+        CaptureShot(63);
+        yield return new WaitForSeconds(0.15f);
+        for (int i = 0; i < hidden.Count; i++) if (hidden[i] != null) hidden[i].SetActive(true);
+
+        CaptureShot(64);   // E 全恢复（应与 A 完全一致）
+
+        // F：同一冻结帧，只关后处理
+        Camera cam2 = Camera.main;
+        PostFxCamera fx2 = cam2 != null ? cam2.GetComponent<PostFxCamera>() : null;
+        if (fx2 != null)
+        {
+            fx2.effectOn = false;
+            yield return new WaitForSecondsRealtime(0.25f);
+            CaptureShot(65);
+            fx2.effectOn = true;
+            yield return new WaitForSecondsRealtime(0.2f);
+            CaptureShot(66);
+
+            // G：只降曝光（0.9 / 1.3 / 1.5），看砖缝亮线是否跟着降
+            float e0 = fx2.exposure;
+            float[] exps = new float[] { 1.50f, 1.30f, 1.00f };
+            for (int k = 0; k < exps.Length; k++)
+            {
+                fx2.exposure = exps[k];
+                yield return new WaitForSecondsRealtime(0.2f);
+                CaptureShot(67 + k);
+                Debug.Log("[HIDETEST] exposure=" + exps[k].ToString("F2") + " 已拍 shot_" + (67 + k));
+            }
+            fx2.exposure = e0;
+        }
+        Time.timeScale = ts0;
+        Debug.Log("[HIDETEST] 完成");
+    }
+    // ---------------- 射线：地面到底由什么构成 ----------------
+    /// <summary>在竞技场撒 25 个点向下打射线，按 y 从高到低列出所有命中。
+    ///   目的：看清「砖缝」是两片地砖之间的真缝（打到下层底板），
+    ///   还是同一块网格上的贴图缝（只打到一层）。</summary>
+    void RayProbe()
+    {
+        Debug.Log("===== [RAY] 地面构成 =====");
+        int shown = 0;
+        for (int ix = -2; ix <= 2; ix++)
+        {
+            for (int iz = -2; iz <= 2; iz++)
+            {
+                Vector3 o = new Vector3(ix * 4.5f, 3f, iz * 4.5f);
+                RaycastHit[] hits = Physics.RaycastAll(o, Vector3.down, 6f);
+                if (hits == null || hits.Length == 0) continue;
+                System.Array.Sort(hits, (a, b) => b.point.y.CompareTo(a.point.y));
+                if (shown < 6)
+                {
+                    string s = "[RAY] (" + o.x.ToString("F1") + "," + o.z.ToString("F1") + ") 命中 " + hits.Length + " 层:";
+                    for (int i = 0; i < hits.Length && i < 4; i++)
+                    {
+                        Renderer r = hits[i].collider != null ? hits[i].collider.GetComponent<Renderer>() : null;
+                        string mn = (r != null && r.sharedMaterial != null) ? r.sharedMaterial.name : "-";
+                        Color col = (r != null && r.sharedMaterial != null && r.sharedMaterial.HasProperty("_Color"))
+                            ? r.sharedMaterial.color : Color.black;
+                        s += "  [" + hits[i].collider.name + " y=" + hits[i].point.y.ToString("F3")
+                           + " mat=" + mn + " col=" + col.ToString("F2") + "]";
+                    }
+                    Debug.Log(s);
+                    shown++;
+                }
+            }
+        }
+    }
+    // ---------------- 地面材质哑光实验 ----------------
+    /// <summary>判定「砖缝亮线」是不是地砖材质的**高光**：
+    ///   A 原样 → B 关后处理 → C 地砖材质转哑光（gloss=0、关 specular）。</summary>
+    System.Collections.IEnumerator MatteTest()
+    {
+        Camera cam = Camera.main;
+        PostFxCamera fx = cam != null ? cam.GetComponent<PostFxCamera>() : null;
+
+        CaptureShot(80);
+        yield return new WaitForSeconds(0.25f);
+
+        if (fx != null) fx.enabled = false;
+        yield return new WaitForSeconds(0.2f);
+        CaptureShot(81);
+        yield return new WaitForSeconds(0.2f);
+        if (fx != null) fx.enabled = true;
+
+        int touched = 0;
+        Renderer[] all = Object.FindObjectsOfType<Renderer>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null || r is ParticleSystemRenderer) continue;
+            string n = r.gameObject.name.ToLower();
+            Material mm = r.sharedMaterial;
+            string mn = mm != null ? mm.name.ToLower() : "";
+            bool isFloor = n.Contains("floor") || mn.Contains("tile") || mn.Contains("floor");
+            if (!isFloor) continue;
+            if (mm == null) continue;
+            if (mm.HasProperty("_Glossiness")) mm.SetFloat("_Glossiness", 0f);
+            if (mm.HasProperty("_Smoothness")) mm.SetFloat("_Smoothness", 0f);
+            if (mm.HasProperty("_Metallic")) mm.SetFloat("_Metallic", 0f);
+            mm.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            mm.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            touched++;
+        }
+        Debug.Log("[MATTETEST] 地砖材质转哑光 = " + touched + " 个");
+        yield return new WaitForSeconds(0.3f);
+        CaptureShot(82);
+        Debug.Log("[MATTETEST] 完成");
+    }
     // ---------------- 地缝发光对照实验 ----------------
     /// <summary>拍两张图：A=原样，B=关掉 Fill 光。用来判定「砖缝亮线」是
     ///   ① 底板颜色透出（A/B 都有）还是 ② 竖直面被 Fill 光照亮（B 会变暗）。</summary>

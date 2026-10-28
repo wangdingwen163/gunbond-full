@@ -69,7 +69,7 @@ public class FloorSeamFix : MonoBehaviour
             if (mat.HasProperty("_Color")) mat.color = new Color(0.105f, 0.100f, 0.125f, 1f);
         }
 
-        // 【2026-10-28】尺寸必须夹到竞技场（33x27）以内：
+        // 【2026-10-28 · 已证实无效，保留仅作记录】填缝面本意盖住淡紫底板，但底板顶面在 y=0、\n        //   填缝面被放在 y=-0.008（底板内部）→ 永远看不见；真实亮线也不是底板，而是地砖倒角的高光。\n        //   这一层留着的唯一作用是「万一以后地砖真有缝隙，缝里不是亮色」——不影响画面。\n        //   尺寸必须夹到竞技场（33x27）以内：
         //   FloorBase 实际是 88x88，直接铺会把墙外草坪一起压黑（第一版截图已证实）。
         float sx = Mathf.Min(gb.size.x, 34f) * 0.995f;
         float sz = Mathf.Min(gb.size.z, 28f) * 0.995f;

@@ -201,6 +201,10 @@ public class LevelDirector : MonoBehaviour
     [System.NonSerialized] public List<string> trace = new List<string>();
     public bool IsRunning { get { return phase != Phase.Idle && phase != Phase.Result; } }
     public Phase CurrentPhase { get { return phase; } }
+    // 【2026-10-28】截图取证用只读状态（不影响任何逻辑）
+    public int WaveLevel { get { return (waves != null && waveIndex >= 0 && waveIndex < waves.Length) ? waves[waveIndex].level : 0; } }
+    public int WaveNo { get { return waveIndex + 1; } }
+    public int WaveTotal { get { return waves != null ? waves.Length : 0; } }
 
     /// <summary>【2026-10-27 · P0】进入 Upgrade 的时间点（-1 = 未进入）。给看门狗用。</summary>
     [System.NonSerialized] float upgradeSince = -1f;
