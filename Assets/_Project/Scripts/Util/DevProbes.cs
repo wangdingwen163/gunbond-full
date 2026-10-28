@@ -33,7 +33,8 @@ public class DevProbes : MonoBehaviour
             && System.Environment.GetEnvironmentVariable("GB_RINGPROBE") == null
             && System.Environment.GetEnvironmentVariable("GB_BURIED") == null
             && System.Environment.GetEnvironmentVariable("GB_GOLDPROBE") == null
-            && System.Environment.GetEnvironmentVariable("GB_ELITEPROBE") == null)
+            && System.Environment.GetEnvironmentVariable("GB_ELITEPROBE") == null
+            && System.Environment.GetEnvironmentVariable("GB_GOLDABLATE") == null)
             return;
         var go = new GameObject("DevProbes");
         go.AddComponent<DevProbes>();
@@ -57,6 +58,7 @@ public class DevProbes : MonoBehaviour
     bool buriedDone;
     bool goldDone;
     int eliteProbeIdx = -1;
+    int goldAblIdx = -1;
     float nextShotAt;
 
     void Update()
@@ -89,6 +91,12 @@ public class DevProbes : MonoBehaviour
             nextShotAt = Time.time + 2f;
             CaptureShot(shotsTaken);
             shotsTaken++;
+        }
+
+        if (System.Environment.GetEnvironmentVariable("GB_GOLDABLATE") != null && t > 28f)
+        {
+            int kk = Mathf.FloorToInt((t - 28f) / 12f);
+            if (kk > goldAblIdx && kk < 3) { goldAblIdx = kk; GoldAblate(); }
         }
 
         if (System.Environment.GetEnvironmentVariable("GB_ELITEPROBE") != null && t > 10f && t < 62f)
@@ -277,6 +285,72 @@ public class DevProbes : MonoBehaviour
         fx.bloomStrength = str0;
         Debug.Log("[BLOOMTEST] 已还原");
     }
+    // ---------------- 金色像素消融测试：到底是哪一类对象画的金色 ----------------
+    int CountGoldPx()
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return -1;
+        int w = 1280, h = 720;
+        RenderTexture rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+        RenderTexture prev = cam.targetTexture;
+        cam.targetTexture = rt; cam.Render(); cam.targetTexture = prev;
+        RenderTexture.active = rt;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply();
+        RenderTexture.active = null;
+        Color32[] px = tex.GetPixels32();
+        int n = 0;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                Color32 c = px[y * w + x];
+                int r = c.r, g = c.g, b = c.b;
+                if (r > 150 && g > 110 && b < 95 && r - b > 60) n++;
+            }
+        Object.Destroy(tex); rt.Release(); Object.Destroy(rt);
+        return n;
+    }
+
+    void GoldAblate()
+    {
+        Renderer[] all = Object.FindObjectsOfType<Renderer>();
+        Debug.Log("[GABL] 基线金色像素=" + CountGoldPx());
+
+        // 分组：名字含 Ring / 粒子 / 名字含 Disc 或 Cylinder / 名字含 Drop 或 Loot
+        TestGroup(all, "名字含 Ring", r => r.gameObject.name.ToLower().Contains("ring"));
+        TestGroup(all, "所有粒子", r => r is ParticleSystemRenderer);
+        TestGroup(all, "名字含 Disc/Cylinder", r =>
+        {
+            string n = r.gameObject.name.ToLower();
+            return n.Contains("disc") || n.Contains("cylinder");
+        });
+        TestGroup(all, "名字含 Drop/Loot/Material", r =>
+        {
+            string n = r.gameObject.name.ToLower();
+            return n.Contains("drop") || n.Contains("loot") || n.Contains("material");
+        });
+        TestGroup(all, "名字含 Ring 或 Disc 或 Drop", r =>
+        {
+            string n = r.gameObject.name.ToLower();
+            return n.Contains("ring") || n.Contains("disc") || n.Contains("drop");
+        });
+        Debug.Log("[GABL] 完成");
+    }
+
+    void TestGroup(Renderer[] all, string label, System.Func<Renderer, bool> pred)
+    {
+        var hid = new System.Collections.Generic.List<Renderer>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null || !r.enabled) continue;
+            if (!pred(r)) continue;
+            r.enabled = false; hid.Add(r);
+        }
+        int n = hid.Count > 0 ? CountGoldPx() : -2;
+        for (int i = 0; i < hid.Count; i++) if (hid[i] != null) hid[i].enabled = true;
+        Debug.Log("[GABL] 隐藏「" + label + "」" + hid.Count + " 个 → 金色像素=" + (n < 0 ? "跳过" : n.ToString()));
+    }
     // ---------------- 精英金环：世界高度 vs 地板顶面 ----------------
     void EliteRingProbe()
     {
@@ -295,7 +369,7 @@ public class DevProbes : MonoBehaviour
                 + " 父=" + (par != null ? par.name : "-")
                 + " 父Y=" + (par != null ? par.position.y.ToString("F3") : "-")
                 + " 父缩放=" + (par != null ? par.lossyScale.x.ToString("F3") : "-")
-                + " 地板顶面=" + floorTop.ToString("F3")
+                + " 地板顶面(圆心)=" + floorTop.ToString("F3") + " 半径内最高=" + GroundLevel.TopWithin(r.transform.position, r.bounds.extents.x).ToString("F3")
                 + " 世界半径=" + (r.bounds.size.x / 2f).ToString("F2")
                 + (r.transform.position.y > floorTop ? "  ✓在面上" : "  ✗在面下")
                 + " mat=" + (r.sharedMaterial != null ? r.sharedMaterial.name : "-"));

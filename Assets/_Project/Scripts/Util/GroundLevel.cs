@@ -46,6 +46,30 @@ public static class GroundLevel
         Debug.Log("[GroundLevel] 地砖 " + tiles.Count + " 块已登记");
     }
 
+    /// <summary>【2026-10-28】圆盘范围内最高的地板顶面。
+    /// 为什么需要：竞技场地砖有 **两种高度**（0.188 和 0.261，实测都有）。只按圆心取高度时，
+    ///   1.1~1.7 米宽的光环会有一半压在更高的那块砖下面 → 被裁成「270° 扇形/月牙」。
+    ///   所以按「半径内所有砖的最高点」来放，环就整圈都在面上。</summary>
+    public static float TopWithin(Vector3 pos, float radius, float fallback = Fallback)
+    {
+        Ensure();
+        float top = float.MinValue;
+        float r2 = radius * radius;
+        for (int i = 0; i < tiles.Count; i++)
+        {
+            Renderer r = tiles[i];
+            if (r == null) continue;
+            Bounds b = r.bounds;
+            float nx = Mathf.Clamp(pos.x, b.min.x, b.max.x);
+            float nz = Mathf.Clamp(pos.z, b.min.z, b.max.z);
+            float dx = pos.x - nx, dz = pos.z - nz;
+            if (dx * dx + dz * dz > r2) continue;
+            if (b.max.y > top) top = b.max.y;
+        }
+        if (top < -1000f) return fallback;
+        return Mathf.Max(0f, top);
+    }
+
     /// <summary>某个 XZ 位置上方「看得见的地板顶面」的世界 y（查不到返回 fallback）。</summary>
     public static float Top(Vector3 pos, float fallback = Fallback)
     {

@@ -104,6 +104,7 @@ public static class RingMesh
         var f = go.AddComponent<RingFollower>();
         f.target = parent;
         f.clearance = clearance;
+        f.radius = outerRadius;
         f.SnapNow();
         return go;
     }
@@ -115,6 +116,7 @@ public class RingFollower : MonoBehaviour
 {
     public Transform target;
     public float clearance = 0.02f;
+    public float radius = 0.55f;
     public float refreshDist = 0.75f;
 
     float cachedY;
@@ -124,7 +126,7 @@ public class RingFollower : MonoBehaviour
     public void SnapNow()
     {
         if (target == null) return;
-        cachedY = GroundLevel.Top(target.position) + clearance;
+        cachedY = GroundLevel.TopWithin(target.position, radius) + clearance;
         cachedAt = target.position;
         hasCache = true;
         transform.position = new Vector3(target.position.x, cachedY, target.position.z);
@@ -139,7 +141,7 @@ public class RingFollower : MonoBehaviour
         float dx = p.x - cachedAt.x, dz = p.z - cachedAt.z;
         if (dx * dx + dz * dz > refreshDist * refreshDist)
         {
-            cachedY = GroundLevel.Top(p) + clearance;
+            cachedY = GroundLevel.TopWithin(p, radius) + clearance;
             cachedAt = p;
         }
         transform.position = new Vector3(p.x, cachedY, p.z);

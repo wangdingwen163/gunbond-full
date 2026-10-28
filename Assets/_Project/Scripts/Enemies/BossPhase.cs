@@ -254,6 +254,7 @@ public class BossPhase : MonoBehaviour
         var rf = ring.AddComponent<RingFollower>();
         rf.target = transform;
         rf.clearance = 0.04f;
+        rf.radius = 2.6f;      // 处决环会扩到 5.0 倍缩放（半径≈2.5m），按最大半径取地板高度
         rf.SnapNow();
         ring.transform.localScale = new Vector3(0.6f / s, 0.02f / s, 0.6f / s);
         ringR = ring.GetComponent<Renderer>();
