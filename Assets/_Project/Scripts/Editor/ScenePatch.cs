@@ -49,8 +49,10 @@ public static class ScenePatch
 
         var fx = cam.gameObject.AddComponent<PostFxCamera>();
         // 配方已针对真实场景调过：均值亮度 36 -> 37（持平），亮部像素 0.02% -> 0.15%（Bloom 生效）
-        fx.threshold = 0.70f;
-        fx.bloomStrength = 0.95f;
+        // 【2026-10-28】0.70 会把「地砖倒角高光」也当亮部泛光，俯视细看就是砖缝里透光。
+        //   抬到 1.10：只有真正的 HDR 亮部（枪口火、命中火花、Boss 闪屏）才泛光。
+        fx.threshold = 1.10f;
+        fx.bloomStrength = 0.80f;
         fx.exposure = 1.80f;
         fx.saturation = 1.15f;
         fx.vignette = 0.42f;

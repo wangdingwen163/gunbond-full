@@ -80,7 +80,9 @@ public class FloorSeamFix : MonoBehaviour
         if (c != null) Destroy(c);                          // 绝不能挡子弹/寻路
         plane.transform.SetParent(transform, false);
         plane.transform.position = new Vector3(gb.center.x, gb.max.y + 0.012f, gb.center.z);
-        plane.transform.rotation = Quaternion.Euler(90f, 0f, 0f);   // 面朝上
+        // 【2026-10-28】Quad 的法线是 +Z；绕 X 轴 +90° 会把法线转到 **-Y（朝下）** → 俯视时被背面剔除，
+        //   面等于不存在（这就是第一版没修好的原因，截图对照实验已证实）。必须用 -90°。
+        plane.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);   // 面朝上
         plane.transform.localScale = new Vector3(sx, sz, 1f);
 
         MeshRenderer mr = plane.GetComponent<MeshRenderer>();

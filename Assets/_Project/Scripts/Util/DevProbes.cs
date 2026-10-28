@@ -21,7 +21,8 @@ public class DevProbes : MonoBehaviour
         if (System.Environment.GetEnvironmentVariable("GB_COLORPROBE") == null
             && System.Environment.GetEnvironmentVariable("GB_PARTICLEDUMP") == null
             && System.Environment.GetEnvironmentVariable("GB_BOSSSKIP") == null
-            && System.Environment.GetEnvironmentVariable("GB_SHOTS") == null)
+            && System.Environment.GetEnvironmentVariable("GB_SHOTS") == null
+            && System.Environment.GetEnvironmentVariable("GB_SEAMTEST") == null)
             return;
         var go = new GameObject("DevProbes");
         go.AddComponent<DevProbes>();
@@ -32,6 +33,7 @@ public class DevProbes : MonoBehaviour
 
     // GB_SHOTS：按间隔抓主相机画面
     int shotsWanted = -1, shotsTaken;
+    bool seamDone;
     float nextShotAt;
 
     void Update()
@@ -64,6 +66,12 @@ public class DevProbes : MonoBehaviour
             nextShotAt = Time.time + 2f;
             CaptureShot(shotsTaken);
             shotsTaken++;
+        }
+
+        if (!seamDone && t > 3f && System.Environment.GetEnvironmentVariable("GB_SEAMTEST") != null)
+        {
+            seamDone = true;
+            StartCoroutine(SeamTest());
         }
 
         if (!bossDone && t > 1.5f)
@@ -148,6 +156,61 @@ public class DevProbes : MonoBehaviour
         }
     }
 
+    // ---------------- 地缝发光对照实验 ----------------
+    /// <summary>拍两张图：A=原样，B=关掉 Fill 光。用来判定「砖缝亮线」是
+    ///   ① 底板颜色透出（A/B 都有）还是 ② 竖直面被 Fill 光照亮（B 会变暗）。</summary>
+    System.Collections.IEnumerator SeamTest()
+    {
+        yield return new WaitForSeconds(0.5f);
+        GameObject fill = GameObject.Find("GUNBOND_FillLight");
+        Light[] lights = Object.FindObjectsOfType<Light>();
+        for (int i = 0; i < lights.Length; i++)
+        {
+            if (lights[i] != null && lights[i].name.ToLower().Contains("fill")) fill = lights[i].gameObject;
+        }
+        Debug.Log("[SEAMTEST] Fill 光对象 = " + (fill != null ? fill.name : "<未找到>")
+            + " | 场景灯光数 = " + lights.Length);
+        CaptureShot(90);                       // A：原样
+        yield return new WaitForSeconds(0.3f);
+
+        // B：关掉「填缝面」——若砖缝亮度不变，说明亮线根本不是从底部透出来的
+        GameObject seam = GameObject.Find("FloorSeamFill");
+        Debug.Log("[SEAMTEST] 填缝面 = " + (seam != null ? seam.name : "<未找到>"));
+        if (seam != null) seam.SetActive(false);
+        yield return new WaitForSeconds(0.15f);
+        CaptureShot(91);
+        yield return new WaitForSeconds(0.15f);
+        if (seam != null) seam.SetActive(true);
+
+        // C：环境光强度归零 —— 判定亮线是不是 ambient 打出来的
+        float amb0 = RenderSettings.ambientIntensity;
+        RenderSettings.ambientIntensity = 0f;
+        yield return new WaitForSeconds(0.15f);
+        CaptureShot(92);
+        yield return new WaitForSeconds(0.15f);
+        RenderSettings.ambientIntensity = amb0;
+
+        // D：关 Fill 光
+        if (fill != null) fill.SetActive(false);
+        yield return new WaitForSeconds(0.15f);
+        CaptureShot(93);
+        yield return new WaitForSeconds(0.15f);
+        if (fill != null) fill.SetActive(true);
+
+        // E：关后处理（Bloom 会把亮部光晕渗进暗缝 → 判「缝隙亮线是不是 bloom」）
+        Camera cam = Camera.main;
+        PostFxCamera fx = cam != null ? cam.GetComponent<PostFxCamera>() : null;
+        Debug.Log("[SEAMTEST] PostFxCamera = " + (fx != null ? ("有 enabled=" + fx.enabled) : "<无>"));
+        if (fx != null)
+        {
+            fx.enabled = false;
+            yield return new WaitForSeconds(0.15f);
+            CaptureShot(94);
+            yield return new WaitForSeconds(0.15f);
+            fx.enabled = true;
+        }
+        Debug.Log("[SEAMTEST] 全部恢复");
+    }
     // ---------------- 抓图 ----------------
     /// <summary>把主相机渲染到 RT 再存 PNG（batchmode 里 ScreenCapture 常拿不到画面）。</summary>
     void CaptureShot(int idx)
