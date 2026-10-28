@@ -10,6 +10,8 @@ using UnityEngine;
 ///     定位「打中怪后地面出现闪光」到底是不是粒子贴地。
 ///   · `GB_BOSSSKIP=1`    → 跳过所有波次直接进首领战（30 秒验三阶段 / 处决窗口），
 ///     验完必须删掉或至少保证默认关闭。
+///   · `GB_SHOTS=N`     → 每 2 秒把主相机渲染成 PNG（默认 20 张，写 <exe 同级>/shots/），
+///     用于「砖缝透光」这类只能靠眼睛看的现场取证。
 /// </summary>
 public class DevProbes : MonoBehaviour
 {
@@ -18,7 +20,8 @@ public class DevProbes : MonoBehaviour
     {
         if (System.Environment.GetEnvironmentVariable("GB_COLORPROBE") == null
             && System.Environment.GetEnvironmentVariable("GB_PARTICLEDUMP") == null
-            && System.Environment.GetEnvironmentVariable("GB_BOSSSKIP") == null)
+            && System.Environment.GetEnvironmentVariable("GB_BOSSSKIP") == null
+            && System.Environment.GetEnvironmentVariable("GB_SHOTS") == null)
             return;
         var go = new GameObject("DevProbes");
         go.AddComponent<DevProbes>();
@@ -27,9 +30,21 @@ public class DevProbes : MonoBehaviour
     float t;
     bool colorDone, particleDone, bossDone;
 
+    // GB_SHOTS：按间隔抓主相机画面
+    int shotsWanted = -1, shotsTaken;
+    float nextShotAt;
+
     void Update()
     {
         t += Time.unscaledDeltaTime;
+
+        if (shotsWanted < 0)
+        {
+            shotsWanted = 0;
+            string envS = System.Environment.GetEnvironmentVariable("GB_SHOTS");
+            int v = 20;
+            if (!string.IsNullOrEmpty(envS) && int.TryParse(envS, out v)) shotsWanted = Mathf.Clamp(v, 1, 200);
+        }
 
         if (!colorDone && t > 2.5f)
         {
@@ -41,6 +56,14 @@ public class DevProbes : MonoBehaviour
         {
             particleDone = true;
             if (System.Environment.GetEnvironmentVariable("GB_PARTICLEDUMP") != null) DumpHitParticles();
+        }
+
+        // GB_SHOTS：战斗开始后每 2 秒抓一张
+        if (shotsWanted > 0 && Time.time > 3f && Time.time >= nextShotAt && shotsTaken < shotsWanted)
+        {
+            nextShotAt = Time.time + 2f;
+            CaptureShot(shotsTaken);
+            shotsTaken++;
         }
 
         if (!bossDone && t > 1.5f)
@@ -125,6 +148,46 @@ public class DevProbes : MonoBehaviour
         }
     }
 
+    // ---------------- 抓图 ----------------
+    /// <summary>把主相机渲染到 RT 再存 PNG（batchmode 里 ScreenCapture 常拿不到画面）。</summary>
+    void CaptureShot(int idx)
+    {
+        try
+        {
+            Camera cam = Camera.main;
+            if (cam == null) { Debug.LogWarning("[SHOT] 没有 Camera.main"); return; }
+
+            int w = 1280, h = 720;
+            RenderTexture rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+            RenderTexture prev = cam.targetTexture;
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.targetTexture = prev;
+
+            RenderTexture.active = rt;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+
+            string dir = System.IO.Path.Combine(
+                System.IO.Directory.GetParent(Application.dataPath).FullName, "shots");
+            System.IO.Directory.CreateDirectory(dir);
+            string path = System.IO.Path.Combine(dir, "shot_" + idx.ToString("00") + ".png");
+            System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.Destroy(tex);
+            rt.Release();
+            Object.Destroy(rt);
+
+            Vector3 p = cam.transform.position;
+            Debug.Log("[SHOT] " + path + "  t=" + Time.time.ToString("F1") + "  敌人="
+                + Object.FindObjectsOfType<EnemyHealth>().Length);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("[SHOT] 抓图失败：" + e.Message);
+        }
+    }
     // ---------------- 直通首领 ----------------
     void JumpToBoss()
     {
