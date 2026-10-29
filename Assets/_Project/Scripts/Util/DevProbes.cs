@@ -642,7 +642,7 @@ public class DevProbes : MonoBehaviour
         {
             var par = new GameObject("AuditParent" + i);
             par.transform.position = new Vector3(spots[i, 0], 0f, spots[i, 1]);
-            var ring = RingMesh.Spawn("AuditRing" + i, par.transform, gold, 0.55f, 0.82f, 0.02f);
+            var ring = RingMesh.Spawn("AuditRing" + i, par.transform, gold, 0.55f, 0.89f, 0.02f, RingMesh.RingMode.Decal);
             made.Add(ring);   // 环已不挂在父物体下，收环本身
         }
         // 3 号：故意把父物体倾斜 20°，看环面会不会扎进地板
@@ -650,7 +650,7 @@ public class DevProbes : MonoBehaviour
             var par = new GameObject("AuditParentTilt");
             par.transform.position = new Vector3(3f, 0f, 6f);
             par.transform.rotation = Quaternion.Euler(20f, 0f, 0f);
-            var ring = RingMesh.Spawn("AuditRingTilt", par.transform, gold, 0.55f, 0.82f, 0.02f);
+            var ring = RingMesh.Spawn("AuditRingTilt", par.transform, gold, 0.55f, 0.89f, 0.02f, RingMesh.RingMode.Decal);
             made.Add(ring);   // 环已不挂在父物体下，收环本身
         }
 
@@ -659,7 +659,7 @@ public class DevProbes : MonoBehaviour
             var par = new GameObject("AuditParentSquash");
             par.transform.position = new Vector3(0f, 0f, 9f);
             par.transform.localScale = new Vector3(1.5f, 0.05f, 1.5f);
-            var ring = RingMesh.Spawn("AuditRingSquash", par.transform, gold, 0.55f, 0.82f, 0.02f);
+            var ring = RingMesh.Spawn("AuditRingSquash", par.transform, gold, 0.55f, 0.89f, 0.02f, RingMesh.RingMode.Decal);
             made.Add(ring);   // 环已不挂在父物体下，收环本身
         }
 
@@ -678,7 +678,7 @@ public class DevProbes : MonoBehaviour
             }
             var par = new GameObject("AuditParentProp");
             par.transform.position = pp;
-            var ring = RingMesh.Spawn("AuditRingProp", par.transform, gold, 0.55f, 0.82f, 0.02f);
+            var ring = RingMesh.Spawn("AuditRingProp", par.transform, gold, 0.55f, 0.89f, 0.02f, RingMesh.RingMode.Decal);
             made.Add(ring);   // 环已不挂在父物体下，收环本身
             Debug.Log("[RINGAUDIT] 道具点=(" + pp.x.ToString("F2") + "," + pp.z.ToString("F2") + ") 高=" + best.ToString("F2"));
         }

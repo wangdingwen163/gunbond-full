@@ -92,7 +92,8 @@ public class EnemyCaptain : MonoBehaviour
     {
         // 【2026-10-27】同 EnemyElite：头顶 2.2m 宽的实心红盘 → 改成**脚下真环**（外径 1.7m / 环宽 0.15m）。
         //   颜色一直保持红色（不再 50% 血变金），避免玩家以为是两种怪。
-        ring = RingMesh.Spawn("CaptainRing", transform, Mat(), 0.85f, 0.82f, 0.03f);
+        // 【2026-10-29】守卫长保持旧行为（不透明红环 + 正常遮挡）—— 鼎文没有要求改它
+        ring = RingMesh.Spawn("CaptainRing", transform, Mat(), 0.85f, 0.82f, 0.03f, RingMesh.RingMode.Legacy);
         ringR = ring.GetComponent<Renderer>();
     }
 

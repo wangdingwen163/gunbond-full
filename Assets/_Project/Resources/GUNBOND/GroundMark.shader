@@ -15,7 +15,7 @@ Shader "GUNBOND/GroundMark"
         Tags { "Queue"="Transparent+10" "RenderType"="Transparent" "IgnoreProjector"="True" "PreviewType"="Plane" }
         Blend SrcAlpha OneMinusSrcAlpha
         ZWrite Off
-        ZTest Always
+        ZTest LEqual
         Cull Off
 
         Pass
