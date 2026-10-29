@@ -84,9 +84,9 @@ public class EnemyEntrance : MonoBehaviour
                 transform.position = new Vector3(groundPos.x, gy - riseDepth, groundPos.z);
                 // A（常驻「地洞」）已经在场上；这里是 B（瞬时）= 洞口张开 + 冲击环 + 土块 + 扬尘
                 EntranceFx.HoleOpen(groundPos, gy, 1.55f, 0.60f);
-                EntranceFx.ShockRing(groundPos, gy, 1.15f,
-                    new Color(0.52f, 0.42f, 0.30f, 0.62f), new Color(0.30f, 0.24f, 0.17f, 0.34f),
-                    3.0f, 0.60f, 28);
+                // 【2026-10-29 · v0.2bd】鼎文：左边刷怪点就是这一套（场景 p1 在 (-20.5,0,12.5)，style=Burst）。
+                //   原来这里有一圈**暖土色冲击环**（28 粒，半径 1.15m），在暗地板上看着就是「脚下冒黄光」。
+                //   已整段删除；破土只剩地洞 + 土块 + 扬尘。其他两个刷怪点（Drop / Mist）不动。
                 EntranceFx.Clods(groundPos, gy, 18, 4.6f, 1.15f,
                     new Color(0.34f, 0.26f, 0.18f, 0.95f), new Color(0.20f, 0.15f, 0.10f, 0.85f));
                 Dust(groundPos, 16, 1.05f,

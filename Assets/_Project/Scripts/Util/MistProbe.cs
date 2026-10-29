@@ -55,8 +55,17 @@ public class MistProbe : MonoBehaviour
         Camera cam = Camera.main;
         if (cam == null) { Debug.LogWarning("[MISTTEST] 没相机"); yield break; }
 
-        Vector3 spawn = new Vector3(-6f, 0f, 2f);
+        // 【2026-10-29】GB_MISTSTYLE 选登场方式：1=Burst 破土（左刷怪点 -20.5,12.5）3=Mist 雾现（后刷怪点 0,32）
+        int styleN = 1;
+        string envStyle = System.Environment.GetEnvironmentVariable("GB_MISTSTYLE");
+        if (!string.IsNullOrEmpty(envStyle)) int.TryParse(envStyle, out styleN);
+        EntranceStyle style = (EntranceStyle)styleN;
+
+        Vector3 spawn = (style == EntranceStyle.Burst)
+            ? new Vector3(-20.5f, 0f, 12.5f)
+            : new Vector3(0f, 0f, 32f);
         spawn.y = GroundLevel.Top(spawn);
+        Debug.Log("[MISTTEST] 登场方式=" + style + " 刷怪点=(" + spawn.x + "," + spawn.z + ")");
 
         Vector3 p0 = cam.transform.position;
         Quaternion q0 = cam.transform.rotation;
@@ -90,7 +99,7 @@ public class MistProbe : MonoBehaviour
         if (en == null) en = mob.AddComponent<EnemyEntrance>();
         en.duration = 0.75f;
         en.riseDepth = 1.0f;
-        en.Begin(EntranceStyle.Mist);
+        en.Begin(style);
 
         float[] marks = { 0.25f, 0.70f, 1.30f, 2.20f };
         string[] names = { "mist_t025", "mist_t070", "mist_t130", "mist_t220" };
