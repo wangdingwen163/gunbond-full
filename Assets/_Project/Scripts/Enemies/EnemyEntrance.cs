@@ -75,7 +75,9 @@ public class EnemyEntrance : MonoBehaviour
         // 【2026-10-28】原来用碰撞面 y(=0)，但看得见的地板顶面在 y≈0.188 →
         //   洞口/冲击环/土块全被埋在砖里，只在砖缝露一条亮线（= 鼎文看到的「地砖缝冒光」）。
         //   这里改成「看得见的地板顶面」，逻辑碰撞面不动。
-        float gy = GroundLevel.Top(groundPos);
+        // 【2026-10-29】洞口/冲击环半径 1.15~1.55m，只取圆心高度会被旁边更高的地砖压住一条边
+        //   （和光环同一个根因）→ 改取半径内最高面。
+        float gy = GroundLevel.TopWithin(groundPos, 1.60f);
 
         switch (style)
         {
@@ -143,7 +145,7 @@ public class EnemyEntrance : MonoBehaviour
                         landed = true;
                         Dust(groundPos, 14, 1.0f,
                             new Color(0.74f, 0.72f, 0.68f, 0.70f), new Color(0.52f, 0.50f, 0.47f, 0.45f));
-                        EntranceFx.ShockRing(groundPos, GroundLevel.Top(groundPos), 0.95f,
+                        EntranceFx.ShockRing(groundPos, GroundLevel.TopWithin(groundPos, 1.00f), 0.95f,
                             new Color(0.74f, 0.72f, 0.68f, 0.55f), new Color(0.52f, 0.50f, 0.47f, 0.30f),
                             2.4f, 0.50f, 20);
                         StartCoroutine(Squash());

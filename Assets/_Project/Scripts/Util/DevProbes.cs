@@ -34,7 +34,8 @@ public class DevProbes : MonoBehaviour
             && System.Environment.GetEnvironmentVariable("GB_BURIED") == null
             && System.Environment.GetEnvironmentVariable("GB_GOLDPROBE") == null
             && System.Environment.GetEnvironmentVariable("GB_ELITEPROBE") == null
-            && System.Environment.GetEnvironmentVariable("GB_GOLDABLATE") == null)
+            && System.Environment.GetEnvironmentVariable("GB_GOLDABLATE") == null
+            && System.Environment.GetEnvironmentVariable("GB_RINGAUDIT") == null)
             return;
         var go = new GameObject("DevProbes");
         go.AddComponent<DevProbes>();
@@ -52,6 +53,7 @@ public class DevProbes : MonoBehaviour
     bool hideDone;
     bool seamRayDone;
     bool floorDumpDone;
+    bool auditDone;
     bool tileCamDone;
     bool ringProbeDone;
     int ringShotIdx = -1;
@@ -142,6 +144,12 @@ public class DevProbes : MonoBehaviour
         {
             floorDumpDone = true;
             FloorDump();
+        }
+
+        if (!auditDone && t > 5.5f && System.Environment.GetEnvironmentVariable("GB_RINGAUDIT") != null)
+        {
+            auditDone = true;
+            StartCoroutine(RingAuditCo());
         }
 
         if (!seamRayDone && t > 6f && System.Environment.GetEnvironmentVariable("GB_SEAMRAY") != null)
@@ -597,6 +605,204 @@ public class DevProbes : MonoBehaviour
         }
         catch (System.Exception e) { Debug.LogWarning("[TILECAM] 失败 " + e.Message); }
     }
+    // ---------------- 【2026-10-29】地面标记审计（只读）：环到底埋没埋、被谁压住 ----------------
+    System.Collections.IEnumerator RingAuditCo()
+    {
+        Debug.Log("===== [RINGAUDIT] 开始 =====");
+        // 造环之前先拍一张：用来和造环之后逐像素对比，验证「运行时新建物体到底进不进图」
+        CaptureShotNamed("audit_pre", 1280, 720);
+        yield return null;
+        // 0) 地板层清单：到底谁在画地面（薄片 + 面积>4 + Y 在 [-0.5..0.5]）
+        Renderer[] all = Object.FindObjectsOfType<Renderer>();
+        int floorN = 0;
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null || r is ParticleSystemRenderer) continue;
+            Bounds b = r.bounds;
+            if (b.size.y > 0.5f) continue;
+            if (b.size.x * b.size.z < 4f) continue;
+            if (b.max.y < -0.5f || b.min.y > 0.5f) continue;
+            Material m = r.sharedMaterial;
+            Debug.Log("[RINGAUDIT-FLOOR] " + r.gameObject.name + " y=[" + b.min.y.ToString("F3") + ".." + b.max.y.ToString("F3")
+                + "] size=(" + b.size.x.ToString("F1") + "," + b.size.z.ToString("F1") + ")"
+                + " ren=" + (r.enabled ? "on" : "OFF")
+                + " mat=" + (m != null ? m.name : "-"));
+            floorN++;
+            if (floorN > 40) { Debug.Log("[RINGAUDIT-FLOOR] …截断"); break; }
+        }
+
+        // 1) 造 4 个测试环（走和游戏内完全同一条 RingMesh.Spawn 路径）
+        Shader sh = Shader.Find("Unlit/Color");
+        Material gold = new Material(sh);
+        if (gold.HasProperty("_Color")) gold.color = new Color(1f, 0.82f, 0.18f, 1f);
+        var made = new List<GameObject>();
+        float[,] spots = { { 0f, 0f }, { -6f, 2f }, { 6f, -2f } };
+        for (int i = 0; i < 3; i++)
+        {
+            var par = new GameObject("AuditParent" + i);
+            par.transform.position = new Vector3(spots[i, 0], 0f, spots[i, 1]);
+            var ring = RingMesh.Spawn("AuditRing" + i, par.transform, gold, 0.55f, 0.82f, 0.02f);
+            made.Add(ring);   // 环已不挂在父物体下，收环本身
+        }
+        // 3 号：故意把父物体倾斜 20°，看环面会不会扎进地板
+        {
+            var par = new GameObject("AuditParentTilt");
+            par.transform.position = new Vector3(3f, 0f, 6f);
+            par.transform.rotation = Quaternion.Euler(20f, 0f, 0f);
+            var ring = RingMesh.Spawn("AuditRingTilt", par.transform, gold, 0.55f, 0.82f, 0.02f);
+            made.Add(ring);   // 环已不挂在父物体下，收环本身
+        }
+
+        // 4 号：父物体被非均匀压扁（入场动画 / 死亡 ×0.5 的极端版）
+        {
+            var par = new GameObject("AuditParentSquash");
+            par.transform.position = new Vector3(0f, 0f, 9f);
+            par.transform.localScale = new Vector3(1.5f, 0.05f, 1.5f);
+            var ring = RingMesh.Spawn("AuditRingSquash", par.transform, gold, 0.55f, 0.82f, 0.02f);
+            made.Add(ring);   // 环已不挂在父物体下，收环本身
+        }
+
+        // 5 号：摆在最高的「地面道具」脚下（桌子/柜子），看会不会被挡
+        {
+            Vector3 pp = new Vector3(-4f, 0f, 4f);
+            float best = 0f;
+            for (int i = 0; i < all.Length; i++)
+            {
+                Renderer r = all[i];
+                if (r == null || r.sharedMaterial == null) continue;
+                if (r.sharedMaterial.name != "texture") continue;
+                if (r.bounds.size.y < best) continue;
+                best = r.bounds.size.y;
+                pp = new Vector3(r.bounds.center.x, 0f, r.bounds.center.z);
+            }
+            var par = new GameObject("AuditParentProp");
+            par.transform.position = pp;
+            var ring = RingMesh.Spawn("AuditRingProp", par.transform, gold, 0.55f, 0.82f, 0.02f);
+            made.Add(ring);   // 环已不挂在父物体下，收环本身
+            Debug.Log("[RINGAUDIT] 道具点=(" + pp.x.ToString("F2") + "," + pp.z.ToString("F2") + ") 高=" + best.ToString("F2"));
+        }
+
+        // 清场前先等两帧，让新建的环真的进入渲染
+        yield return null;
+        yield return null;
+
+        // 2) 逐个审计
+        for (int i = 0; i < made.Count; i++)
+        {
+            if (made[i] == null) continue;
+            Renderer[] rs = made[i].GetComponentsInChildren<Renderer>();
+            for (int k = 0; k < rs.Length; k++) AuditOne(rs[k], all);
+        }
+
+        // 3) 场景里已经存在的真环也审一遍
+        for (int i = 0; i < all.Length; i++)
+        {
+            Renderer r = all[i];
+            if (r == null) continue;
+            if (!r.gameObject.name.ToLowerInvariant().Contains("ring")) continue;
+            if (r.gameObject.name.StartsWith("AuditRing")) continue;
+            AuditOne(r, all);
+        }
+
+        // 5) 出图自证：新建的环必须真的出现在画面里
+        {
+            Camera cam = Camera.main;
+            if (cam != null)
+            {
+                Vector3 p0 = cam.transform.position;
+                Quaternion q0 = cam.transform.rotation;
+                float f0 = cam.fieldOfView;
+
+                cam.transform.position = new Vector3(0f, 6f, -0.001f);
+                cam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                cam.fieldOfView = 40f;
+                yield return null;
+                CaptureShotNamed("audit_top", 900, 900);
+
+                cam.transform.position = new Vector3(0f, 15f, -18f);
+                cam.transform.rotation = Quaternion.Euler(30f, 0f, 0f);
+                cam.fieldOfView = 60f;
+                yield return null;
+                CaptureShotNamed("audit_game", 1280, 720);
+
+                cam.transform.position = p0;
+                cam.transform.rotation = q0;
+                cam.fieldOfView = f0;
+                yield return null;
+                CaptureShotNamed("audit_post", 1280, 720);
+            }
+        }
+
+        // 4) 清场
+        for (int i = 0; i < made.Count; i++) if (made[i] != null) Object.Destroy(made[i]);
+        Object.Destroy(gold);
+        Debug.Log("===== [RINGAUDIT] 结束 =====");
+    }
+
+    void AuditOne(Renderer r, Renderer[] all)
+    {
+        if (r == null) return;
+        MeshFilter mf = r.GetComponent<MeshFilter>();
+        float meshR = (mf != null && mf.sharedMesh != null) ? mf.sharedMesh.bounds.extents.x : 0.5f;
+        float rad = meshR * Mathf.Max(0.0001f, r.transform.lossyScale.x);
+        Transform tr = r.transform;
+        float ry = tr.position.y;
+
+        float minRim = 9999f, maxRim = -9999f;
+        int buried = 0;
+        string firstBad = "-";
+        for (int k = 0; k < 8; k++)
+        {
+            float a = k * Mathf.PI * 0.25f;
+            Vector3 w = tr.TransformPoint(new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * meshR);
+            float top = GroundLevel.Top(new Vector3(w.x, 0f, w.z));
+            if (w.y < minRim) minRim = w.y;
+            if (w.y > maxRim) maxRim = w.y;
+            if (w.y < top + 0.004f)
+            {
+                buried++;
+                if (firstBad == "-") firstBad = "角" + (k * 45) + "° rimY=" + w.y.ToString("F3") + " 地板=" + top.ToString("F3");
+            }
+        }
+        float topWithin = GroundLevel.TopWithin(tr.position, rad);
+
+        // 谁横跨环面（真凶候选）：XZ 覆盖环心 + Y 区间跨越环面
+        int occ = 0;
+        string occTop = "-";
+        float occY = -9999f;
+        for (int j = 0; j < all.Length; j++)
+        {
+            Renderer o = all[j];
+            if (o == null || o == r || o.transform.IsChildOf(tr)) continue;
+            if (o is ParticleSystemRenderer) continue;
+            Bounds b = o.bounds;
+            if (b.size.x * b.size.z > 100f) continue;      // 墙/天花板/整块底板不算遮挡物
+            if (!(b.min.y < ry && b.max.y > ry + 0.015f)) continue;
+            float dx = Mathf.Clamp(tr.position.x, b.min.x, b.max.x) - tr.position.x;
+            float dz = Mathf.Clamp(tr.position.z, b.min.z, b.max.z) - tr.position.z;
+            if (dx * dx + dz * dz > rad * rad) continue;
+            occ++;
+            if (b.max.y > occY)
+            {
+                occY = b.max.y;
+                occTop = o.gameObject.name + "/" + (o.sharedMaterial != null ? o.sharedMaterial.name : "-")
+                    + " y=[" + b.min.y.ToString("F2") + ".." + b.max.y.ToString("F2") + "]";
+            }
+        }
+
+        Debug.Log("[RINGAUDIT] " + r.gameObject.name
+            + " pos=(" + tr.position.x.ToString("F2") + "," + ry.ToString("F3") + "," + tr.position.z.ToString("F2") + ")"
+            + " euler=" + tr.eulerAngles.x.ToString("F1") + "/" + tr.eulerAngles.y.ToString("F1") + "/" + tr.eulerAngles.z.ToString("F1")
+            + " R=" + rad.ToString("F2")
+            + " mat=" + (r.sharedMaterial != null ? r.sharedMaterial.name + "/" + r.sharedMaterial.shader.name : "-")
+            + " | rimY=[" + minRim.ToString("F3") + ".." + maxRim.ToString("F3") + "]"
+            + " 地板TopWithin=" + topWithin.ToString("F3")
+            + " 埋没角=" + buried + "/8"
+            + " | 横跨环面的渲染器=" + occ + (occ > 0 ? " 最高=" + occY.ToString("F2") + "(" + occTop + ")" : "")
+            + (buried > 0 ? " ← " + firstBad : ""));
+    }
+
     // ---------------- 地板清单：到底谁在画地面 ----------------
     void FloorDump()
     {

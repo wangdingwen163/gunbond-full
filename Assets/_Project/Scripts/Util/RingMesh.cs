@@ -54,6 +54,52 @@ public static class RingMesh
         return m;
     }
 
+    /// <summary>【2026-10-29】把「带颜色的占位材质」换成贴花着色器：
+    ///   半透明 + ZTest Always → 不会因为被更高的地砖/道具挡住而缺一圈，
+    ///   也不会像 Unlit/Color 那样满亮度直给（深色地板上那就是「冒光」的观感来源）。
+    /// 按颜色缓存，避免每只怪 new 一个材质。</summary>
+    static readonly Dictionary<int, Material> markCache = new Dictionary<int, Material>();
+    static Material GroundMark(Material src)
+    {
+        Color c = (src != null && src.HasProperty("_Color")) ? src.color : new Color(1f, 0.82f, 0.18f, 1f);
+        // 【2026-10-29】亮度归一化：实测（1280x720 实机抓图）招牌金 (1,0.82,0.18) 在地面上
+        //   比地板亮 2.84 倍 → 看起来就是「地面在冒光」。把任何颜色压到目标亮度 0.38
+        //   （≈地板的 1.5 倍），红色本来就低于这个数所以不受影响。
+        {
+            const float TargetLum = 0.38f;
+            float lum = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+            if (lum > TargetLum && lum > 1e-4f)
+            {
+                float k = TargetLum / lum;
+                c.r *= k; c.g *= k; c.b *= k;
+            }
+        }
+        c.a = Mathf.Clamp(c.a <= 0.01f ? 0.55f : Mathf.Min(c.a, 0.55f), 0.15f, 0.75f);
+        int key = ((Mathf.RoundToInt(c.r * 100f) << 16) | (Mathf.RoundToInt(c.g * 100f) << 8) | Mathf.RoundToInt(c.b * 100f)) * 1000 + Mathf.RoundToInt(c.a * 100f);
+        Material cached;
+        if (markCache.TryGetValue(key, out cached) && cached != null) return cached;
+
+        Shader gm = Shader.Find("GUNBOND/GroundMark");
+        Material m;
+        if (gm != null)
+        {
+            m = new Material(gm);
+            m.name = "M_GroundMark";
+            if (m.HasProperty("_Color")) m.color = c;
+        }
+        else
+        {
+            // 着色器没进包时的兜底：保持可见，只是没有贴花效果
+            Shader u = Shader.Find("Unlit/Color");
+            m = new Material(u != null ? u : Shader.Find("Sprites/Default"));
+            m.name = "M_GroundMark_Fallback";
+            if (m.HasProperty("_Color")) m.color = c;
+            Debug.LogWarning("[RingMesh] 找不到 GUNBOND/GroundMark，退回 " + m.shader.name);
+        }
+        markCache[key] = m;
+        return m;
+    }
+
     /// <summary>建一个挂好的环对象（不带 Collider，不投影）。
     /// 【2026-10-28】clearance = 环面离「看得见的地板顶面」的高度（米），不是离脚底的高度：
     ///   以前传 0.15/0.16 是当作「离脚底 0.15」，但脚底在碰撞面 y=0、地板顶面在 y≈0.188，
@@ -61,7 +107,11 @@ public static class RingMesh
     public static GameObject Spawn(string name, Transform parent, Material mat, float outerRadius, float innerRatio, float clearance)
     {
         GameObject go = new GameObject(name);
-        go.transform.SetParent(parent, false);
+        // 【2026-10-29】不再挂到怪物身上。环是「地面贴花」，不是角色部件：
+        //   挂上去会继承怪物的旋转（怪物一倾斜，半个环就扎进地板 → 只剩两段被切断的弦）
+        //   和非均匀缩放（入场压扁 / 死亡 ×0.5 / 体型倍率）→ 半径乱飘。
+        //   位置由 RingFollower 每帧跟随，父物体已经没用处。
+        go.transform.SetParent(null, false);
 
         var mf = go.AddComponent<MeshFilter>();
         mf.sharedMesh = Get(innerRatio);
@@ -69,32 +119,14 @@ public static class RingMesh
         var mr = go.AddComponent<MeshRenderer>();
         // 【2026-10-28】材质兜底：调用方给的是 Sprites/Default（没有贴图）时，
         //   采样结果是透明/黑 → 环根本看不见。这种情况换成不透明的 Unlit/Color，颜色照抄。
-        Material use = mat;
-        if (use != null)
-        {
-            string shName = use.shader != null ? use.shader.name : "";
-            bool hasTex = use.HasProperty("_MainTex") && use.GetTexture("_MainTex") != null;
-            if (shName != "Unlit/Color" && !hasTex)
-            {
-                Shader u = Shader.Find("Unlit/Color");
-                if (u != null)
-                {
-                    Color c = use.HasProperty("_Color") ? use.color : Color.white;
-                    use = new Material(u);
-                    use.name = (mat != null ? mat.name : "Ring") + "_Opaque";
-                    if (use.HasProperty("_Color")) use.color = c;
-                    Debug.Log("[RingMesh] 材质无贴图(" + shName + ") → 换 Unlit/Color 保证可见 color=("
-                        + c.r.ToString("F2") + "," + c.g.ToString("F2") + "," + c.b.ToString("F2") + ")");
-                }
-            }
-        }
+        Material use = GroundMark(mat);
         if (use != null) mr.sharedMaterial = use;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
 
-        // 父物体可能被非均匀缩放（Golem 根缩放 0.18）→ 按世界尺寸反算
-        float s = Mathf.Max(0.01f, parent.lossyScale.x);
-        go.transform.localScale = new Vector3(outerRadius / s, 1f / s, outerRadius / s);
+        // 现在是根物体：网格半径 1，uniform 缩放 = 外半径（世界单位，不受怪物缩放影响）
+        go.transform.localScale = new Vector3(outerRadius, 1f, outerRadius);
+        go.transform.rotation = Quaternion.identity;
 
         // 【2026-10-28 · 第二次修】不能只在生成那一刻把 y 钉死：怪是从天上掉下来 / 从地下升上来的
         //   （EntranceStyle.Drop 先把它放到 +3.4m，Start 里建环时父物体还在半空），
@@ -130,6 +162,7 @@ public class RingFollower : MonoBehaviour
         cachedAt = target.position;
         hasCache = true;
         transform.position = new Vector3(target.position.x, cachedY, target.position.z);
+        transform.rotation = Quaternion.identity;   // 环面必须水平
     }
 
     void LateUpdate()
@@ -145,5 +178,6 @@ public class RingFollower : MonoBehaviour
             cachedAt = p;
         }
         transform.position = new Vector3(p.x, cachedY, p.z);
+        transform.rotation = Quaternion.identity;   // 怪物转身/倒地都不能带歪环面
     }
 }
