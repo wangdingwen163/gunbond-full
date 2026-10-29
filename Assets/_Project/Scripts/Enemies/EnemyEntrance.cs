@@ -28,10 +28,6 @@ public class EnemyEntrance : MonoBehaviour
     public float dropHeight = 3.4f;    // Drop：从多高落下
     public bool shake = true;          // Burst 时是否给镜头一次极轻震动
 
-    /// <summary>【临时 · 仅 A/B 取证】GB_MISTOLD=1 时走「改前」那一套数值。
-    /// 取证完成后删掉这一段和上面的 oldLook 分支。</summary>
-    static readonly bool MistOldLook = System.Environment.GetEnvironmentVariable("GB_MISTOLD") != null;
-
     NavMeshAgent nav;
     EnemyMovement move;
     EnemyAttack atk;
@@ -112,18 +108,14 @@ public class EnemyEntrance : MonoBehaviour
                 //   点光把直径 13 米的地面照成一片，光源本体又看不见 → 观感就是「地面自己在发光」。
                 //   收成：雾 18 粒、环 1.10m 且改成土色、点光 range 2.2 / 峰值 1.2。
                 //   Mist 只有「召唤出来的兔子」在走（LevelDirector.SummonMinions），不影响其他怪。
-                bool oldLook = MistOldLook;   // 【临时·仅 A/B 取证】GB_MISTOLD=1 走改前那一套
-                EntranceFx.FogBurst(groundPos, gy, oldLook ? 34 : 18, dur + 0.95f, 0.95f,
-                    oldLook ? new Color(0.66f, 0.82f, 0.84f, 0.42f) : new Color(0.60f, 0.70f, 0.68f, 0.30f),
-                    oldLook ? new Color(0.46f, 0.60f, 0.64f, 0.24f) : new Color(0.40f, 0.50f, 0.50f, 0.16f));
-                EntranceFx.ShockRing(groundPos, gy, oldLook ? 1.35f : 1.10f,
-                    oldLook ? new Color(0.62f, 0.78f, 0.80f, 0.42f) : new Color(0.46f, 0.42f, 0.36f, 0.26f),
-                    oldLook ? new Color(0.42f, 0.56f, 0.60f, 0.22f) : new Color(0.30f, 0.27f, 0.22f, 0.14f),
-                    1.3f, 1.15f, oldLook ? 30 : 24);
-                EntranceFx.EntranceLight(groundPos, gy, dur + 0.40f,
-                    oldLook ? new Color(0.55f, 0.78f, 0.82f) : new Color(0.55f, 0.70f, 0.68f),
-                    oldLook ? 3.2f : 1.2f,
-                    oldLook ? 6.5f : 2.2f);
+                // 【2026-10-29 · v0.2bc】鼎文：入场光**直接取消**，不要了。
+                //   Mist 只保留冷雾 + 土色冲击环 + 扬尘，不再有任何点光源 → 地面不会被点亮。
+                //   其他登场方式（Burst 破土 / Drop 跳落）本来就没有 EntranceLight，一行未动。
+                EntranceFx.FogBurst(groundPos, gy, 18, dur + 0.95f, 0.95f,
+                    new Color(0.60f, 0.70f, 0.68f, 0.30f), new Color(0.40f, 0.50f, 0.50f, 0.16f));
+                EntranceFx.ShockRing(groundPos, gy, 1.10f,
+                    new Color(0.46f, 0.42f, 0.36f, 0.26f), new Color(0.30f, 0.27f, 0.22f, 0.14f),
+                    1.3f, 1.15f, 24);
                 Dust(groundPos, 12, 1.40f,
                     new Color(0.62f, 0.72f, 0.74f, 0.55f), new Color(0.34f, 0.42f, 0.46f, 0.35f));
                 break;
