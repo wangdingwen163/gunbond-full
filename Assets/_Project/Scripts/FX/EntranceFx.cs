@@ -378,14 +378,14 @@ public static class EntranceFx
     }
 
     /// <summary>冷色点光：雾现时给出生点一盏"正在生成东西"的光，随后熄灭。</summary>
-    public static void EntranceLight(Vector3 pos, float floorY, float dur, Color c, float peak)
+    public static void EntranceLight(Vector3 pos, float floorY, float dur, Color c, float peak, float range = 6.5f)
     {
         var go = new GameObject("EntranceLight");
         go.transform.position = new Vector3(pos.x, floorY + 1.10f, pos.z);
         var l = go.AddComponent<Light>();
         l.type = LightType.Point;
         l.color = c;
-        l.range = 6.5f;
+        l.range = range;   // 【2026-10-29】由调用方给，默认 6.5 = 老行为
         l.intensity = 0f;
         l.shadows = LightShadows.None;
         go.AddComponent<LightRampFx>().Setup(dur, peak);
