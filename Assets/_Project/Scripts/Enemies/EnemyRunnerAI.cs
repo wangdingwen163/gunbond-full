@@ -78,7 +78,13 @@ public class EnemyRunnerAI : MonoBehaviour
         self = GetComponent<EnemyHealth>();
         GameObject pgo = GameObject.FindGameObjectWithTag("Player");
         if (pgo != null) { pl = pgo.transform; ph = pgo.GetComponent<PlayerHealth>(); }
-        BuildRing();
+        // 【v0.2be · 2026-10-30】不再建「脚下橙环」。
+        // 排查结论：这是 1.59m 直径、0.02 厚的圆盘（M_Tracer 材质，贴地 y=0.16），
+        // 蓄力时出现 0.35s 并涨到 1.5 倍 —— 在俯视镜头里就是「地上一圈圆的黄色」，
+        // 圆盘边缘压在砖缝上又会被看成「地缝里黄」。
+        // 实测：单独隐藏这一个对象，地面暖黄像素 16 -> 0；其余 492 个渲染器都无此效果。
+        // 【自测开关】GB_RUNNERRING=1 时恢复建圈，用于 A/B 对比；默认不建。
+        if (System.Environment.GetEnvironmentVariable("GB_RUNNERRING") == "1") BuildRing();
     }
 
     /// <summary>脚下橙环：只在蓄力那 0.35s 出现，并在这段时间里涨大 —— 这是"要冲了"的唯一提示。</summary>
