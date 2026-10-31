@@ -116,7 +116,8 @@ public class EnemyBehemothAI : MonoBehaviour
         self = GetComponent<EnemyHealth>();
         GameObject pgo = GameObject.FindGameObjectWithTag("Player");
         if (pgo != null) BindPlayer(pgo);
-        BuildRing();
+        // 【P4-11c】不再在 Awake 无条件建环：克隆体会「继承一个 + 再建一个」= 脚下两个光
+        //   ⇒ 改为 SetRing 里按需创建（见下）
     }
 
     void BindPlayer(GameObject pgo)
@@ -425,6 +426,7 @@ public class EnemyBehemothAI : MonoBehaviour
 
     void SetRing(bool on, float diameter)
     {
+        if (ring == null) BuildRing();   // 【P4-11c】惰性创建（分裂剥离后仍能用）
         if (ring == null) return;
         if (ring.activeSelf != on) ring.SetActive(on);
         if (on) ring.transform.localScale = new Vector3(diameter, 0.01f, diameter);

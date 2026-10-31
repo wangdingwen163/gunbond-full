@@ -571,7 +571,9 @@ public class EnemyHealth : MonoBehaviour
             foreach (var t in clone.GetComponentsInChildren<Transform>(true))
             {
                 if (t == null) continue;
-                if (t.name == "BurnFire" || t.name == "RunnerChargeRing" || t.name.StartsWith("EntryFx"))
+                // 【P4-11c】BehemothSlamRing = 巨像砸地环（M_Tracer），分裂时会「继承 1 个 + Awake 再建 1 个」
+                if (t.name == "BurnFire" || t.name == "RunnerChargeRing"
+                    || t.name.StartsWith("BehemothSlamRing") || t.name.StartsWith("EntryFx"))
                     strip.Add(t.gameObject);
             }
             for (int k = 0; k < strip.Count; k++)

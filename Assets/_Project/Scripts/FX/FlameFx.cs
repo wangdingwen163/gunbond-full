@@ -106,22 +106,66 @@ public static class FlameFx
         var main = ps.main;
         main.loop = true;
         main.playOnAwake = false;
-        main.startLifetime = 0.40f;
-        main.startSpeed = 1.10f;
-        // 【P4-11 · 2026-11-01】鼎文「火苗太大太夸张」：0.5 → 0.30。
-        //   P2-C5f 当初从 0.35 调大到 0.5 是为了「看得见」；在俯视 15m 的近景里反而夸张。
-        main.startSize = 0.18f;   // 【P4-11b】鼎文「几乎没变」：0.30 → 0.18，再配合 rate 降密度
-        main.startColor = new Color(1f, 0.5f, 0.12f, 1f);
+        // 【P4-11d · 2026-11-01】「做成真的像火苗」：不再是单色均匀粒子，靠四件事：
+        //   ① 颜色随寿命 白黄 → 橙 → 暗红 → 透明（真假火的差别就在这条渐变）
+        //   ② 尺寸随寿命 小 → 涨 → 收（火舌的形体）
+        //   ③ 噪声扰动（横向摆动，火是活的）
+        //   ④ 出生速度带随机 + 轻微浮力
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.72f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, 0.95f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.26f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        main.startColor = Color.white;              // 真正的颜色交给 colorOverLifetime
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 16;
-        main.gravityModifier = -0.6f;
+        main.maxParticles = 64;
+        main.gravityModifier = -0.30f;              // 轻微上浮
 
         var emission = ps.emission;
-        emission.rateOverTime = 9f;    // 【P4-11b】14 → 9
+        emission.rateOverTime = 26f;
 
         var shape = ps.shape;
-        shape.shapeType = ParticleSystemShapeType.Hemisphere;
-        shape.radius = 0.18f;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 13f;
+        shape.radius = 0.10f;
+
+        // ① 颜色：白黄芯 → 橙 → 暗红 → 淡出
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        var grad = new Gradient();
+        grad.SetKeys(
+            new GradientColorKey[]
+            {
+                new GradientColorKey(new Color(1.00f, 0.96f, 0.72f), 0.00f),
+                new GradientColorKey(new Color(1.00f, 0.62f, 0.16f), 0.22f),
+                new GradientColorKey(new Color(0.92f, 0.26f, 0.04f), 0.60f),
+                new GradientColorKey(new Color(0.30f, 0.06f, 0.01f), 1.00f)
+            },
+            new GradientAlphaKey[]
+            {
+                new GradientAlphaKey(0.00f, 0.00f),
+                new GradientAlphaKey(1.00f, 0.08f),
+                new GradientAlphaKey(0.85f, 0.55f),
+                new GradientAlphaKey(0.00f, 1.00f)
+            });
+        col.color = new ParticleSystem.MinMaxGradient(grad);
+
+        // ② 尺寸：起手小 → 中段涨 → 末端收
+        var sz = ps.sizeOverLifetime;
+        sz.enabled = true;
+        var sizeCurve = new AnimationCurve(
+            new Keyframe(0.00f, 0.55f),
+            new Keyframe(0.25f, 1.00f),
+            new Keyframe(0.70f, 0.80f),
+            new Keyframe(1.00f, 0.10f));
+        sz.size = new ParticleSystem.MinMaxCurve(1f, sizeCurve);
+
+        // ③ 噪声：横向摆动
+        var noise = ps.noise;
+        noise.enabled = true;
+        noise.strength = 0.22f;
+        noise.frequency = 1.7f;
+        noise.scrollSpeed = 0.6f;
+        noise.damping = true;
 
         Tint(ps, new Color(1f, 0.35f, 0.08f, 0.9f));
         // 【P2-C5f】故意**不**这里缩：燃烧是玩法状态标记，不是花哨特效，
