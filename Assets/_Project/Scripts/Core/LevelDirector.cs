@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2bh";
+    public const string RunVersion = "0.2bi";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -155,12 +155,12 @@ public class LevelDirector : MonoBehaviour
             new WaveDef { level = 2, name = "第 2 关 · 波 2", fast = 21, tank = 6,  big = 1, window = 22f },
             new WaveDef { level = 3, name = "第 3 关 · 波 1", fast = 23, tank = 7,  big = 2, window = 24f },
             new WaveDef { level = 3, name = "第 3 关 · 波 2", fast = 25, tank = 8,  big = 2, window = 24f },
-            // ↓ L4 裂谷：原来 1 波 41 只 / 26s → 拆成 2 波，每秒压力持平
-            new WaveDef { level = 4, name = "第 4 关 · 波 1", fast = 19, tank = 7,  big = 2, window = 18f },
-            new WaveDef { level = 4, name = "第 4 关 · 波 2", fast = 21, tank = 8,  big = 2, window = 20f },
-            // ↓ L5 王座：原来 1 波 46 只 / 28s → 拆成 2 波
-            new WaveDef { level = 5, name = "第 5 关 · 波 1", fast = 21, tank = 9,  big = 3, window = 20f },
-            new WaveDef { level = 5, name = "第 5 关 · 波 2", fast = 23, tank = 10, big = 4, window = 22f }
+            // ↓ L4 裂谷：43 只 / 30s（1.43/s）—— v0.2bg 是 41 只 / 26s（1.58/s），**更松**
+            new WaveDef { level = 4, name = "第 4 关 · 波 1", fast = 14, tank = 5,  big = 1, window = 14f },
+            new WaveDef { level = 4, name = "第 4 关 · 波 2", fast = 15, tank = 6,  big = 2, window = 16f },
+            // ↓ L5 王座：48 只 / 32s（1.50/s）—— v0.2bg 是 46 只 / 28s（1.64/s），**更松**
+            new WaveDef { level = 5, name = "第 5 关 · 波 1", fast = 15, tank = 6,  big = 2, window = 15f },
+            new WaveDef { level = 5, name = "第 5 关 · 波 2", fast = 16, tank = 7,  big = 2, window = 17f }
         };
     }
 
@@ -179,13 +179,13 @@ public class LevelDirector : MonoBehaviour
             tint = new Color(0.86f, 1.02f, 0.94f), fogDensity = 0.0145f };   // 春 · 冷青带绿（潮）
         a[2] = new LevelDef { name = "铁墙", subtitle = "盾兵正面减伤：必须绕后或用爆炸",
             emphasis = EnemyRole.Bulwark, captainVariant = 2, captainHp = 420,
-            tint = new Color(1.07f, 1.03f, 0.94f), fogDensity = 0.0110f };   // 夏 · 高亮偏白（正午天光）
+            tint = new Color(1.07f, 1.03f, 0.94f), fogDensity = 0.0105f };   // 铁墙：干燥、通透（薄雾 + 暖色浮尘）
         a[3] = new LevelDef { name = "裂谷", subtitle = "巨像冲锋＋召唤补兵：不能站桩清场",
             emphasis = EnemyRole.Behemoth, captainVariant = 2, captainHp = 420,
             tint = new Color(1.12f, 0.91f, 0.74f), fogDensity = 0.0150f };   // 秋 · 暖橙（落叶）
         a[4] = new LevelDef { name = "王座", subtitle = "全种类混编＋首领：三阶段",
             emphasis = EnemyRole.Behemoth, captainVariant = 2, captainHp = 420,
-            tint = new Color(0.82f, 0.92f, 1.12f), fogDensity = 0.0135f };   // 冬 · 冷蓝（飘雪）
+            tint = new Color(0.82f, 0.92f, 1.12f), fogDensity = 0.0155f };   // 王座：冷蓝 + 较厚的冷雾（雪已删，靠雾做「冷」）
         return a;
     }
 
@@ -526,9 +526,10 @@ public class LevelDirector : MonoBehaviour
         if (vKey != null) vKey.color = Mul(vKeyBase, k);
         if (vFill != null) vFill.color = Mul(vFillBase, k);
 
-        // 【2026-10-31 · 二轮】季节化空气层（水汽 / 光柱+浮尘 / 落叶 / 飘雪）
-        //   只加新渲染对象：不碰材质、不碰贴图、不碰 PostFx、不做任何贴地贴片。
+        // 【2026-10-31 · 二轮】空气层（雨 / 浮尘 / 落叶）。只加新渲染对象，不碰材质贴图。
         SeasonFx.Apply(lv);
+        // 【2026-10-31 · 三轮】分层环境音（雨 / 风+闷雷 / 急风 / 低频空间），音量 = BGM × 0.30
+        AmbientDirector.Apply(lv);
     }
 
     void TraceLevel(int lv)
@@ -811,8 +812,8 @@ public class LevelDirector : MonoBehaviour
         int k = WaveNoInLevel(waveIndex);
         if (lv <= 2) return 0;
         if (lv == 3) return k == 0 ? 1 : 2;
-        if (lv == 4) return k == 0 ? 2 : 3;
-        return 3;                                   // L5
+        if (lv == 4) return 1;
+        return 1;                                   // L5（tank 只有 6~7 只，不能再拆）
     }
 
     /// <summary>【P4-2 · B2】每波术士只数：前两波教学不上，第 3 波 1 只认识威胁，之后逐关递增。</summary>
@@ -822,11 +823,13 @@ public class LevelDirector : MonoBehaviour
     {
         int lv = LevelOfWave(waveIndex);
         int k = WaveNoInLevel(waveIndex);          // 0 = 本层第一波
+        // 【三轮】★ L4/L5 的 tank 只数已经降下来了（5~7），术士/召唤者必须同步降，
+        //   否则 tank 桶被拆空 → 波里一只 Bulwark 都没有 → **一只盾精英都标不上**（实测 L4/L5 精英 0 只）。
         if (lv <= 1) return 0;
         if (lv == 2) return k == 0 ? 1 : 2;
         if (lv == 3) return 3;
-        if (lv == 4) return k == 0 ? 3 : 4;
-        return k == 0 ? 4 : 5;                      // L5
+        if (lv == 4) return 2;
+        return k == 0 ? 2 : 3;                      // L5
     }
 
     int LevelOfWave(int i)
@@ -876,13 +879,17 @@ public class LevelDirector : MonoBehaviour
     void ApplyElites(List<SpawnReq> list, int level)
     {
         if (level < 2) return;
+        bool end = IsLevelEnd(waveIndex);
+        // 【三轮】★ 10 波之后「每波都上 2~3 只精英」等于把精英数从 15 抬到 20，
+        //   叠加总量上涨 → 鼎文实机「L4/L5 比之前难，不太好过」。
+        //   改回：**非末波只上 1 只盾精英，末波维持原样** → 精英总数回到改前的 15 只。
         MarkElite(list, EnemyRole.Bulwark, 2.2f, 1.20f, 3);
-        MarkElite(list, EnemyRole.Caster, 2.0f, 1.15f, 3);
-        if (level >= 3 && IsLevelEnd(waveIndex))
+        if (end) MarkElite(list, EnemyRole.Caster, 2.0f, 1.15f, 3);
+        if (level >= 3 && end)
             MarkElite(list, EnemyRole.Behemoth, 2.5f, 1.35f, 4);
         int ne = 0;
         for (int k = 0; k < list.Count; k++) if (list[k].elite) ne++;
-        Trace("  精英 " + ne + " 只（盾 ×2.2 / 术 ×2.0" + (level >= 3 && IsLevelEnd(waveIndex) ? " / 巨像 ×2.5" : "") + "）");
+        Trace("  精英 " + ne + " 只（盾 ×2.2" + (end ? " / 术 ×2.0" : "") + (level >= 3 && end ? " / 巨像 ×2.5" : "") + "）");
     }
 
     void MarkElite(List<SpawnReq> list, EnemyRole role, float hp, float scale, int loot)

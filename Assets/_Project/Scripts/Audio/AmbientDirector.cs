@@ -1,0 +1,197 @@
+using UnityEngine;
+
+/// <summary>【P4-4 · 三轮】分层环境音（2026-10-31）
+///
+/// 鼎文的判断很对：L5 怪多、画面本来就乱 → **氛围该让位给战斗，改用声音来做「换地方」**。
+///   所以这一版把「季节」的视觉预算砍掉一半，把区分度挪到耳朵上：
+///
+///   L1 石桥 —— 无（基准）
+///   L2 弩廊 —— 雨声
+///   L3 铁墙 —— 风声 + 每 20~40 秒一次闷雷
+///   L4 裂谷 —— 更急的风（呼啸，比 L3 高一个音区）
+///   L5 王座 —— 极低频的「空间呼吸」（几乎听不出是风，只让空间变大变冷）
+///
+/// 音量口径：**总音量 = AudioManager.MusicVolume × 0.30**（鼎文指定 BGM 的 30%）。
+///   逐帧读，所以设置里的滑杆一动，环境音立刻跟着变。
+///
+/// 开关：`GB_AMBOFF=1` 整组关掉（A/B 用）。
+/// </summary>
+public class AmbientDirector : MonoBehaviour
+{
+    static AmbientDirector inst;
+
+    /// <summary>整体音量 = BGM 音量 × 这个系数（鼎文 2026-10-31 指定 0.30）</summary>
+    public const float VolumeVsBgm = 0.30f;
+
+    int cur = -1;
+
+    AudioSource srcA, srcB, thunderSrc;
+    bool useA = true;
+
+    AudioClip rain, windL3, windL4, rumble, thunder;
+
+    float fadeT = 1f;              // 0 → 1 淡入完成
+    const float FadeSec = 1.4f;
+
+    float thunderTimer;
+    float curBase;                 // 当前层的相对音量（1 = 满，雷 0.55）
+
+    static void L(string s) { Debug.Log("[环境音] " + s); }
+
+    public static bool Disabled
+    {
+        get { return System.Environment.GetEnvironmentVariable("GB_AMBOFF") == "1"; }
+    }
+
+    public static void Apply(int lv)
+    {
+        if (Disabled) return;
+        if (inst == null)
+        {
+            var go = new GameObject("GUNBOND_Ambient");
+            DontDestroyOnLoad(go);
+            inst = go.AddComponent<AmbientDirector>();
+            inst.Build();
+        }
+        inst.SetLevel(lv);
+    }
+
+    void Build()
+    {
+        srcA = MakeSource("ambA");
+        srcB = MakeSource("ambB");
+        thunderSrc = MakeSource("ambThunder");
+        thunderSrc.loop = false;
+
+        rain = AmbientSynth.Rain(1101);
+        windL3 = AmbientSynth.Wind(2203, 260f, 0.09f, 9f);   // 干、闷、起伏慢
+        windL4 = AmbientSynth.Wind(3307, 620f, 0.14f, 9f);   // 更急、更高、像从裂口灌进来
+        rumble = AmbientSynth.Rumble(4409);
+        thunder = AmbientSynth.Thunder(5501);
+
+        L("合成完成：雨 " + rain.length.ToString("F1") + "s / 风 " + windL3.length.ToString("F1")
+          + "s ×2 / 低频 " + rumble.length.ToString("F1") + "s / 雷 " + thunder.length.ToString("F1") + "s");
+        // 自证：我听不到成品，只能确认「不是静音」+「没有削顶」
+        L("电平 雨 rms=" + Rms(rain) + " 风rms=" + Rms(windL3) + " 风2rms=" + Rms(windL4)
+          + " 低频rms=" + Rms(rumble) + " 雷rms=" + Rms(thunder));
+    }
+
+    static string Rms(AudioClip c)
+    {
+        if (c == null || c.samples == 0) return "null";
+        var buf = new float[c.samples * c.channels];
+        if (!c.GetData(buf, 0)) return "err";
+        double acc = 0; float peak = 0f;
+        for (int i = 0; i < buf.Length; i++)
+        {
+            acc += buf[i] * (double)buf[i];
+            float a = Mathf.Abs(buf[i]);
+            if (a > peak) peak = a;
+        }
+        return Mathf.Sqrt((float)(acc / buf.Length)).ToString("F3") + "/" + peak.ToString("F2");
+    }
+
+    /// <summary>给探针用：当前层 / 实际音量 / 是否在播</summary>
+    public static string DebugState()
+    {
+        if (inst == null) return "ambient=null";
+        AudioSource on = inst.useA ? inst.srcB : inst.srcA;
+        return "lv=" + inst.cur + " vol=" + (on != null ? on.volume.ToString("F3") : "-")
+             + " playing=" + (on != null && on.isPlaying)
+             + " target=" + (AudioManager.MusicVolume * VolumeVsBgm).ToString("F3");
+    }
+
+    AudioSource MakeSource(string n)
+    {
+        var go = new GameObject(n);
+        go.transform.SetParent(transform, false);
+        var s = go.AddComponent<AudioSource>();
+        s.playOnAwake = false;
+        s.loop = true;
+        s.spatialBlend = 0f;
+        s.volume = 0f;
+        s.priority = 128;
+        return s;
+    }
+
+    void SetLevel(int lv)
+    {
+        if (lv == cur) return;
+        cur = lv;
+
+        AudioClip clip = null;
+        string name = "无（基准）";
+        curBase = 1f;
+
+        switch (lv)
+        {
+            case 2: clip = rain; name = "雨"; break;
+            case 3: clip = windL3; name = "风 + 闷雷"; break;
+            case 4: clip = windL4; name = "急风"; break;
+            case 5: clip = rumble; name = "低频空间"; break;
+        }
+
+        // 交叉淡化：新的一路从 0 起，旧的一路淡到 0
+        AudioSource next = useA ? srcA : srcB;
+        AudioSource prev = useA ? srcB : srcA;
+        useA = !useA;
+
+        if (clip == null)
+        {
+            if (prev.isPlaying) prev.Stop();
+            if (next.isPlaying) next.Stop();
+            fadeT = 1f;
+            L("第 " + lv + " 层 → 停（无环境音）");
+            return;
+        }
+
+        next.clip = clip;
+        next.volume = 0f;
+        next.Play();
+        fadeT = 0f;
+
+        thunderTimer = Random.Range(6f, 12f);   // 切到 L3 后先来一次，确认听得见
+        L("第 " + lv + " 层 → " + name + "（目标音量 " + (AudioManager.MusicVolume * VolumeVsBgm).ToString("F3") + "）");
+    }
+
+    void Update()
+    {
+        float target = AudioManager.MusicVolume * VolumeVsBgm;
+
+        // 结算/暂停时不吵
+        bool quiet = ResultScreenUI.isOpen || PauseMenu.isOpen;
+        float goal = quiet ? 0f : target;
+
+        if (fadeT < 1f) fadeT = Mathf.Min(1f, fadeT + Time.unscaledDeltaTime / FadeSec);
+
+        AudioSource on = useA ? srcB : srcA;    // SetLevel 里交换过，所以「新」的是上一步的 next
+        AudioSource off = useA ? srcA : srcB;
+
+        if (on != null && on.isPlaying) on.volume = Mathf.Lerp(on.volume, goal * curBase, 0.25f);
+        if (off != null && off.isPlaying)
+        {
+            off.volume = Mathf.Lerp(off.volume, 0f, 0.25f);
+            if (off.volume < 0.002f) off.Stop();
+        }
+
+        // L3 闷雷
+        if (cur == 3 && !quiet && thunder != null && thunderSrc != null)
+        {
+            thunderTimer -= Time.unscaledDeltaTime;
+            if (thunderTimer <= 0f)
+            {
+                thunderSrc.PlayOneShot(thunder, Mathf.Clamp01(goal * 0.55f));
+                thunderTimer = Random.Range(20f, 40f);
+            }
+        }
+    }
+
+    /// <summary>回主菜单 / 重开时调用</summary>
+    public static void StopAll()
+    {
+        if (inst == null) return;
+        if (inst.srcA != null) inst.srcA.Stop();
+        if (inst.srcB != null) inst.srcB.Stop();
+        inst.cur = -1;
+    }
+}

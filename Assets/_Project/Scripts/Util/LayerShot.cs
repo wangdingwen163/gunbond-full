@@ -55,6 +55,7 @@ public class LayerShot : MonoBehaviour
             + " density=" + RenderSettings.fogDensity.ToString("F4"));
         var ehs = Object.FindObjectsOfType<EnemyHealth>();
         L("场上敌人 " + ehs.Length + " 只 ｜ fps " + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("F1"));
+        L("环境音 " + AmbientDirector.DebugState());
     }
 
     void Shot(string name)

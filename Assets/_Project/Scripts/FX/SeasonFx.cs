@@ -352,16 +352,16 @@ public class SeasonFx : MonoBehaviour
     {
         if (dust != null) return;
         // 夏 · 天光里的浮尘（亮、慢、密一点，但在光柱里才显眼）
-        dust = NewPs("m_Dust", true, texDot, new Color(1.00f, 0.97f, 0.86f, 1f), 6);
+        dust = NewPs("m_Dust", true, texDot, new Color(1.00f, 0.93f, 0.76f, 1f), 6);
         var m = dust.main;
         m.startLifetime = new ParticleSystem.MinMaxCurve(5f, 8f);
         m.startSpeed = new ParticleSystem.MinMaxCurve(0.10f, 0.35f);
-        m.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.075f);
-        m.maxParticles = 160;
+        m.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.080f);
+        m.maxParticles = 260;
         m.gravityModifier = -0.008f;
 
         var em = dust.emission;
-        em.rateOverTime = 25f;
+        em.rateOverTime = 42f;
 
         var vel = dust.velocityOverLifetime;
         vel.enabled = true;
@@ -473,6 +473,13 @@ public class SeasonFx : MonoBehaviour
         shafts = new GameObject("m_Shafts");
         shafts.transform.SetParent(null, false);   // 世界固定，不跟玩家滑
 
+        // 【三轮】★ 鼎文实机反馈「L3 夏只有发光的柱子，很不好看，需要去掉」→ 默认不建。
+        //   代码留着（`GB_SHAFTS=1` 可复现），方便以后想复用「天光」这个手段时直接开关。
+        if (System.Environment.GetEnvironmentVariable("GB_SHAFTS") != "1")
+        {
+            L("光柱已停用（鼎文反馈：发光柱子不好看）");
+            return;
+        }
         Shader sh = shShaft != null ? shShaft : Shader.Find("GUNBOND/FxShaft");
         if (sh == null) { L("!! 光柱没有着色器"); return; }
         var mat = new Material(sh);
@@ -540,7 +547,8 @@ public class SeasonFx : MonoBehaviour
         if (lv == cur) return;
         cur = lv;
 
-        BuildMist(); BuildDrift(); BuildRain(); BuildDust(); BuildLeaf(); BuildSnow(); BuildShafts();
+        // 【三轮】飘雪与光柱都不再建（见各自方法里的说明）；留方法体方便以后一键恢复
+        BuildMist(); BuildDrift(); BuildRain(); BuildDust(); BuildLeaf();
 
         int n = 0;
         n += On(mist, lv == 2);
@@ -548,13 +556,11 @@ public class SeasonFx : MonoBehaviour
         n += On(rain, lv == 2);
         n += On(dust, lv == 3);
         n += On(leaf, lv == 4);
-        n += On(snow, lv == 5);
-        bool sh = lv == 3;
-        if (shafts != null && shafts.activeSelf != sh) shafts.SetActive(sh);
-        if (sh) n++;
+        // 【三轮】★ 鼎文实机反馈「L5 飘雪太影响视线，空中的子弹和地下的奖励物分不清」→ **全删**。
+        //   L5 改成「只靠冷蓝光 + 薄冷雾 + 低频环境音」做区分，把画面让给战斗。
 
-        string tag = lv == 2 ? "春（细雨+水汽+飘絮）" : lv == 3 ? "夏（光柱+浮尘）"
-                   : lv == 4 ? "秋（落叶）" : lv == 5 ? "冬（飘雪）" : "无（基准）";
+        string tag = lv == 2 ? "细雨+水汽+飘絮" : lv == 3 ? "暖色干燥浮尘"
+                   : lv == 4 ? "落叶" : lv == 5 ? "无粒子（只靠冷光+薄雾+低频音）" : "无（基准）";
         L("第 " + lv + " 层 → " + tag + " ｜ 启用 " + n + " 组");
     }
 
