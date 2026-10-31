@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2bg";
+    public const string RunVersion = "0.2bh";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -87,7 +87,10 @@ public class LevelDirector : MonoBehaviour
     public int waveSupply = 10;         // 每波开始补的「料」（材料 = 子弹）—— 【P3-12】现在当「每波最少补给」
     public float supplyPerEnemy = 1.0f; // 【P3-12】每波补给 = max(waveSupply, 怪数 × 本值)：怪多了弹药跟着涨
     // 【B6】补给补偿乘区：单独一个 non-serialized 字段，避免场景里烘死的 1.0 把新默认值盖掉（B6 实测踩过）
-    [System.NonSerialized] public float supplyB6Mul = 2.00f;   // 【P4-4 · A2】1.66 -> 2.00：5 层多 2 守卫长 + 2 巨像精英（+960 血），约补 +84 料保持 1.96×
+    // 【2026-10-31 · 二轮】10 波后：1.66 -> 2.00 -> **2.05**
+    //   波表总量 241 只 / 3340 血 → 283 只 / 4000 血（+17.4% 只数、+19.8% 血）
+    //   按 B1 以来的口径「改总量必须补料」：料/血 比从 492/3340 = 0.1473 对齐到 591/4000 = 0.1478
+    [System.NonSerialized] public float supplyB6Mul = 2.05f;
     // 【P3-7 治根】波内枯竭交给 FamineGuard 的「危机窗口」（A）；
     //   原先的「饥荒救援 +5/10s」与 A 语义打架，已删除 —— 波间补给是节奏，波内枯竭是张力。
     [Tooltip("枯竭期刷怪提速倍数，由 FamineGuard 运行时改写")]
@@ -127,19 +130,39 @@ public class LevelDirector : MonoBehaviour
         EnemyMovement.difficultySpeedMul = TierEnemySpeed[difficultyTier] * (1f + levelSpeedStep * (lv - 1));
     }
 
-    [Header("波次（P3-12：一关 = 2~3 波；level 决定它属于第几关）")]
-    public WaveDef[] waves = new WaveDef[]
+    [Header("波次（level 决定它属于第几层；一层的最后一波才开休整面板）")]
+    public WaveDef[] waves;
+
+    /// <summary>【2026-10-31 · 二轮】10 波 / 5 层 = 2/2/2/2/2。
+    ///
+    /// 为什么不用场景里烘的那张 8 波表：`waves` 是场景序列化字段，C# 默认值管不到已存场景
+    ///   （实测场景里是 13/2,16/4,18/5/1,21/6/1,23/7/2,25/8/2,28/10/3,30/12/4 = 241 只）。
+    ///   所以这里改成 **开局按代码整表重建**，代码是唯一真源（与 `levels` 同一套做法）。
+    ///
+    /// 改动取向（鼎文反馈「L4/L5 只有 1 波不够」）：
+    ///   · 只拆 L4 / L5，L1~L3 的每波只数与窗口**逐字不动**；
+    ///   · 拆的时候**保持每秒压力不变**（旧 L4 = 41 只 / 26s = 1.58 只/s；新 = 28/18 + 31/20 = 1.56 + 1.55）；
+    ///   · 于是「一层的总时长翻倍」但「同一时刻的压力不变」——是两段战斗，不是两倍强度。
+    ///   · 总量 241 → 283（+42，+17%）。
+    /// </summary>
+    static WaveDef[] BuildDefaultWaves()
     {
-        // 【P4-4 · 2a】5 层分组 = 2/2/2/1/1；只数和窗口逐字未动（只改 level 与名字）
-        new WaveDef { level = 1, name = "第 1 关 · 波 1", fast = 14, tank = 0,  big = 0, window = 14f },
-        new WaveDef { level = 1, name = "第 1 关 · 波 2", fast = 18, tank = 2,  big = 0, window = 18f },
-        new WaveDef { level = 2, name = "第 2 关 · 波 1", fast = 20, tank = 3,  big = 0, window = 20f },
-        new WaveDef { level = 2, name = "第 2 关 · 波 2", fast = 24, tank = 4,  big = 0, window = 22f },
-        new WaveDef { level = 3, name = "第 3 关 · 波 1", fast = 28, tank = 5,  big = 0, window = 24f },
-        new WaveDef { level = 3, name = "第 3 关 · 波 2", fast = 30, tank = 6,  big = 1, window = 24f },
-        new WaveDef { level = 4, name = "第 4 关 · 波 1", fast = 34, tank = 8,  big = 1, window = 26f },
-        new WaveDef { level = 5, name = "第 5 关 · 波 1", fast = 38, tank = 10, big = 2, window = 28f }
-    };
+        return new WaveDef[]
+        {
+            new WaveDef { level = 1, name = "第 1 关 · 波 1", fast = 13, tank = 2,  big = 0, window = 14f },
+            new WaveDef { level = 1, name = "第 1 关 · 波 2", fast = 16, tank = 4,  big = 0, window = 18f },
+            new WaveDef { level = 2, name = "第 2 关 · 波 1", fast = 18, tank = 5,  big = 1, window = 20f },
+            new WaveDef { level = 2, name = "第 2 关 · 波 2", fast = 21, tank = 6,  big = 1, window = 22f },
+            new WaveDef { level = 3, name = "第 3 关 · 波 1", fast = 23, tank = 7,  big = 2, window = 24f },
+            new WaveDef { level = 3, name = "第 3 关 · 波 2", fast = 25, tank = 8,  big = 2, window = 24f },
+            // ↓ L4 裂谷：原来 1 波 41 只 / 26s → 拆成 2 波，每秒压力持平
+            new WaveDef { level = 4, name = "第 4 关 · 波 1", fast = 19, tank = 7,  big = 2, window = 18f },
+            new WaveDef { level = 4, name = "第 4 关 · 波 2", fast = 21, tank = 8,  big = 2, window = 20f },
+            // ↓ L5 王座：原来 1 波 46 只 / 28s → 拆成 2 波
+            new WaveDef { level = 5, name = "第 5 关 · 波 1", fast = 21, tank = 9,  big = 3, window = 20f },
+            new WaveDef { level = 5, name = "第 5 关 · 波 2", fast = 23, tank = 10, big = 4, window = 22f }
+        };
+    }
 
     [Header("【P4-4 · 2a】分层")]
     /// <summary>【P4-4】5 层定义。★ 场景里可能被序列化成空数组 → 启动时 EnsureLevels() 兜底重建。</summary>
@@ -150,28 +173,29 @@ public class LevelDirector : MonoBehaviour
         var a = new LevelDef[5];
         a[0] = new LevelDef { name = "石桥", subtitle = "只有近战：先把走位和补弹练熟",
             emphasis = EnemyRole.Grunt, captainVariant = 0, captainHp = 220, tint = Color.white };
+        // 【2026-10-31 · 二轮】L2~L5 改「春夏秋冬」：光色 + 空气层（SeasonFx）配套
         a[1] = new LevelDef { name = "弩廊", subtitle = "术士在后排抛弹：不推进就会被耗死",
             emphasis = EnemyRole.Caster, captainVariant = 1, captainHp = 320,
-            tint = new Color(0.82f, 0.95f, 1.12f), fogDensity = 0.0125f };
+            tint = new Color(0.86f, 1.02f, 0.94f), fogDensity = 0.0145f };   // 春 · 冷青带绿（潮）
         a[2] = new LevelDef { name = "铁墙", subtitle = "盾兵正面减伤：必须绕后或用爆炸",
             emphasis = EnemyRole.Bulwark, captainVariant = 2, captainHp = 420,
-            tint = new Color(1.06f, 1.00f, 0.93f), fogDensity = 0.0120f };
+            tint = new Color(1.07f, 1.03f, 0.94f), fogDensity = 0.0110f };   // 夏 · 高亮偏白（正午天光）
         a[3] = new LevelDef { name = "裂谷", subtitle = "巨像冲锋＋召唤补兵：不能站桩清场",
             emphasis = EnemyRole.Behemoth, captainVariant = 2, captainHp = 420,
-            tint = new Color(1.05f, 0.86f, 1.15f), fogDensity = 0.0155f };
+            tint = new Color(1.12f, 0.91f, 0.74f), fogDensity = 0.0150f };   // 秋 · 暖橙（落叶）
         a[4] = new LevelDef { name = "王座", subtitle = "全种类混编＋首领：三阶段",
             emphasis = EnemyRole.Behemoth, captainVariant = 2, captainHp = 420,
-            tint = new Color(1.12f, 0.93f, 0.93f), fogDensity = 0.0135f };
+            tint = new Color(0.82f, 0.92f, 1.12f), fogDensity = 0.0135f };   // 冬 · 冷蓝（飘雪）
         return a;
     }
 
     void EnsureLevels()
     {
-        if (levels == null || levels.Length < 5)
-        {
-            levels = BuildDefaultLevels();
-            Trace("【P4-4】levels 为空 → 已重建 5 层默认表");
-        }
+        // 【2026-10-31 · 二轮】★ 教训复用：`levels` 是场景序列化字段，改 C# 默认值动不了已存场景。
+        //   五层的名字/副标题/色温/雾全部只写在代码里 → **每次开局都按代码重建**，代码才是唯一真源。
+        int before = levels != null ? levels.Length : 0;
+        levels = BuildDefaultLevels();
+        Trace("【P4-4】levels 按代码重建（原 " + before + " 层）");
     }
 
     public LevelDef DefOf(int lv)
@@ -181,26 +205,15 @@ public class LevelDirector : MonoBehaviour
         return levels[i];
     }
 
-    /// <summary>【P4-4】场景里烘的还是旧 3 层分组（waves 是场景序列化数据，改 C# 默认值动不了已存场景）。
-    ///   这里按索引就地改写 level 与名字，只在确实不一致时动手，且**只改动分组、不改只数/窗口**。</summary>
+    /// <summary>【2026-10-31 · 二轮】把波表**整表按代码重建**。
+    ///   场景里烘的是旧 8 波（241 只）；这里是 10 波（283 只）。
+    ///   ★ 老坑：`waves` 是场景序列化数据，改 C# 默认值动不了已存场景；
+    ///     上一版只「就地改 level/名字」，这次连只数/窗口一起按代码走 —— 代码才是唯一真源。</summary>
     void EnsureWavePlan()
     {
-        if (waves == null || waves.Length != 8)
-        {
-            Trace("!! [P4-4] 波表长度 " + (waves == null ? 0 : waves.Length) + " ≠ 8，五层分组未生效");
-            return;
-        }
-        int[] lv = { 1, 1, 2, 2, 3, 3, 4, 5 };
-        string[] nm = { "第 1 关 · 波 1", "第 1 关 · 波 2", "第 2 关 · 波 1", "第 2 关 · 波 2",
-                        "第 3 关 · 波 1", "第 3 关 · 波 2", "第 4 关 · 波 1", "第 5 关 · 波 1" };
-        bool changed = false;
-        for (int i = 0; i < 8; i++)
-        {
-            if (waves[i] == null) continue;
-            if (waves[i].level != lv[i]) { waves[i].level = lv[i]; changed = true; }
-            if (waves[i].name != nm[i]) waves[i].name = nm[i];
-        }
-        if (changed) Trace("【P4-4】波表分组已就地改写为 5 层（2/2/2/1/1）");
+        int before = waves != null ? waves.Length : 0;
+        waves = BuildDefaultWaves();
+        Trace("【P4-4】波表按代码重建：" + before + " 波 → " + waves.Length + " 波（5 层 × 2 波）");
     }
 
     [Header("小 Boss")]
@@ -433,7 +446,11 @@ public class LevelDirector : MonoBehaviour
         fusionAtStart = FusionCodex.Count;
         waveIndex = 0;
         roleSeen.Clear();
-        EnsureWavePlan();     // 【P4-4】把场景里烘的旧 3 层分组就地改成 5 层
+        EnsureWavePlan();     // 【二轮】波表整表按代码重建（8 波 → 10 波）
+        // ★ 必须在这里重填一次 roster：ApplyDefaultRosters 在 Awake 跑过一次，
+        //   那时填的是场景里的旧 8 波；上面刚把 waves 换成一整张新表 → roster 全空。
+        //   不补这一行的后果（已实测）：所有怪 `hasRole=false` → **一格精英都没有**（日志「精英 0 只」）、术士/召唤者也全没了。
+        ApplyDefaultRosters();
         EnsureLevels();       // 【P4-4】levels 兜底
         if (System.Environment.GetEnvironmentVariable("GB_LAYERDUMP") == "1") DumpLayerPlan();
         // 【P4-4 · 自测】GB_STARTLAYER=N 直接从那层第一波开局（验收 5 层色温与休整面板，不用真打通）
@@ -508,6 +525,10 @@ public class LevelDirector : MonoBehaviour
         if (vKey == null || vFill == null) CacheLights();
         if (vKey != null) vKey.color = Mul(vKeyBase, k);
         if (vFill != null) vFill.color = Mul(vFillBase, k);
+
+        // 【2026-10-31 · 二轮】季节化空气层（水汽 / 光柱+浮尘 / 落叶 / 飘雪）
+        //   只加新渲染对象：不碰材质、不碰贴图、不碰 PostFx、不做任何贴地贴片。
+        SeasonFx.Apply(lv);
     }
 
     void TraceLevel(int lv)
@@ -784,30 +805,43 @@ public class LevelDirector : MonoBehaviour
     }
 
     /// <summary>【P4-2 · B3】每波召唤者只数：第 3 关才上（前两关先让玩家熟悉术士）。</summary>
-    static int SummonerCountForWave(int waveIndex)
+    int SummonerCountForWave(int waveIndex)
     {
-        switch (waveIndex)
-        {
-            case 5: return 1;    // 第 3 关 · 波 1
-            case 6: return 2;    // 第 3 关 · 波 2
-            case 7: return 2;    // 第 3 关 · 波 3
-            default: return 0;
-        }
+        int lv = LevelOfWave(waveIndex);
+        int k = WaveNoInLevel(waveIndex);
+        if (lv <= 2) return 0;
+        if (lv == 3) return k == 0 ? 1 : 2;
+        if (lv == 4) return k == 0 ? 2 : 3;
+        return 3;                                   // L5
     }
 
     /// <summary>【P4-2 · B2】每波术士只数：前两波教学不上，第 3 波 1 只认识威胁，之后逐关递增。</summary>
-    static int CasterCountForWave(int waveIndex)
+    /// <summary>【2026-10-31】改按「层 + 层内第几波」算 —— 原来的 switch 是按老的 8 波下标写死的，
+    ///   波表一旦改长度，术士就会上错层。术士从 tank 桶里拆，**不加只数、不加血量**。</summary>
+    int CasterCountForWave(int waveIndex)
     {
-        switch (waveIndex)
-        {
-            case 2: return 1;    // 第 2 关 · 波 1
-            case 3: return 2;    // 第 2 关 · 波 2
-            case 4: return 2;    // 第 2 关 · 波 3
-            case 5: return 3;    // 第 3 关 · 波 1
-            case 6: return 3;    // 第 3 关 · 波 2
-            case 7: return 3;    // 第 3 关 · 波 3
-            default: return 0;
-        }
+        int lv = LevelOfWave(waveIndex);
+        int k = WaveNoInLevel(waveIndex);          // 0 = 本层第一波
+        if (lv <= 1) return 0;
+        if (lv == 2) return k == 0 ? 1 : 2;
+        if (lv == 3) return 3;
+        if (lv == 4) return k == 0 ? 3 : 4;
+        return k == 0 ? 4 : 5;                      // L5
+    }
+
+    int LevelOfWave(int i)
+    {
+        if (waves == null || i < 0 || i >= waves.Length || waves[i] == null) return 1;
+        return Mathf.Max(1, waves[i].level);
+    }
+
+    /// <summary>本波是本层的第几波（0 基）</summary>
+    int WaveNoInLevel(int i)
+    {
+        int lv = LevelOfWave(i), n = 0;
+        for (int j = 0; j < i && waves != null && j < waves.Length; j++)
+            if (waves[j] != null && waves[j].level == lv) n++;
+        return n;
     }
 
     static EnemyRole[] DefaultFastRoles()
