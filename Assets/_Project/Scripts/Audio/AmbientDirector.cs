@@ -67,16 +67,20 @@ public class AmbientDirector : MonoBehaviour
         thunderSrc.loop = false;
 
         rain = AmbientSynth.Rain(1101);
-        windL3 = AmbientSynth.Wind(2203, 260f, 0.09f, 9f);   // 干、闷、起伏慢
-        windL4 = AmbientSynth.Wind(3307, 620f, 0.14f, 9f);   // 更急、更高、像从裂口灌进来
+        // 【五轮】baseCut 抬高（260→420 / 620→900）+ 空气层 0.26/0.34
+        windL3 = AmbientSynth.Wind(2203, 420f, 0.09f, 9f);   // 干、闷、起伏慢
+        windL4 = AmbientSynth.Wind(3307, 900f, 0.14f, 9f, 0.95f, 450f, 2000f);   // 更急、更高、像从裂口灌进来
         rumble = AmbientSynth.Rumble(4409);
         thunder = AmbientSynth.Thunder(5501);
 
         L("合成完成：雨 " + rain.length.ToString("F1") + "s / 风 " + windL3.length.ToString("F1")
           + "s ×2 / 低频 " + rumble.length.ToString("F1") + "s / 雷 " + thunder.length.ToString("F1") + "s");
-        // 自证：我听不到成品，只能确认「不是静音」+「没有削顶」
-        L("电平 雨 rms=" + Rms(rain) + " 风rms=" + Rms(windL3) + " 风2rms=" + Rms(windL4)
-          + " 低频rms=" + Rms(rumble) + " 雷rms=" + Rms(thunder));
+        // 【五轮】自证换成「分频段」：只看 RMS 会得出「都够响」的错误结论
+        L("频段 雨   " + AmbientSynth.Bands(rain));
+        L("频段 风L3 " + AmbientSynth.Bands(windL3));
+        L("频段 风L4 " + AmbientSynth.Bands(windL4));
+        L("频段 低频 " + AmbientSynth.Bands(rumble));
+        L("频段 雷   " + AmbientSynth.Bands(thunder));
     }
 
     static string Rms(AudioClip c)
@@ -161,7 +165,7 @@ public class AmbientDirector : MonoBehaviour
         next.Play();
         fadeT = 0f;
 
-        thunderTimer = Random.Range(6f, 12f);   // 切到 L3 后先来一次，确认听得见
+        thunderTimer = Random.Range(4f, 8f);    // 【五轮】切到 L3 后先来一次，确认听得见
         L("第 " + lv + " 层 → " + name + "（目标音量 " + (AudioManager.MusicVolume * VolumeVsBgm * curBase).ToString("F3")
           + " = 音乐 " + AudioManager.MusicVolume.ToString("F2") + " × " + VolumeVsBgm.ToString("F2")
           + " × 层增益 " + curBase.ToString("F2") + "）");
@@ -193,8 +197,8 @@ public class AmbientDirector : MonoBehaviour
             thunderTimer -= Time.unscaledDeltaTime;
             if (thunderTimer <= 0f)
             {
-                thunderSrc.PlayOneShot(thunder, Mathf.Clamp01(goal * 0.70f));
-                thunderTimer = Random.Range(20f, 40f);
+                thunderSrc.PlayOneShot(thunder, Mathf.Clamp01(goal * 0.85f));
+                thunderTimer = Random.Range(12f, 24f);   // 【五轮】20~40s 在 L3 里可能一次都等不到
             }
         }
     }
