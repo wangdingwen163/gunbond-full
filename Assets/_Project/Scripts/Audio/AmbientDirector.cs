@@ -186,7 +186,8 @@ public class AmbientDirector : MonoBehaviour
     {
         AudioClip c = lv == 3 ? entryL3 : (lv == 4 ? entryL4 : null);
         if (c == null || cueSrc == null) return;
-        float v = Mathf.Clamp01(AudioManager.MusicVolume * 0.95f);
+        // 【P4-11b】不走 MusicVolume：换层提示是「事件音」，要压得过枪声
+        float v = Mathf.Clamp01(AudioManager.SfxVolume * 0.95f);
         cueSrc.PlayOneShot(c, v);
         L("进场音：第 " + lv + " 层（" + v.ToString("F2") + "）");
     }

@@ -256,7 +256,7 @@ public static class AmbientSynth
     /// 写法：噪声渐强→渐弱（风感）+ 一个下滑的低频「咚」（空间感）。</summary>
     public static AudioClip EntryCue(int lv)
     {
-        int n = (int)(SR * 2.8f);
+        int n = (int)(SR * 3.4f);
         var d = new float[n];
         var rnd = new System.Random(9100 + lv);
         float z1 = 0f, z2 = 0f;
@@ -271,9 +271,14 @@ public static class AmbientSynth
             s = LP(ref z1, s, f0 * 3.0f);
             float thump = Mathf.Sin(2f * Mathf.PI * (72f - 20f * Mathf.Min(t, 1f)) * t)
                         * Mathf.Exp(-t * 3.0f) * Mathf.Clamp01(t * 40f);
-            d[i] = s * env * 1.15f + thump * 0.60f;
+            // 【P4-11b】两记「敲门」：0.25s 与 1.05s，用来在枪声间隙里一耳朵认出换层
+            float knock = 0f;
+            float k1 = t - 0.25f, k2 = t - 1.05f;
+            if (k1 > 0f) knock += Mathf.Sin(2f * Mathf.PI * 132f * k1) * Mathf.Exp(-k1 * 13f);
+            if (k2 > 0f) knock += Mathf.Sin(2f * Mathf.PI * 176f * k2) * Mathf.Exp(-k2 * 9f) * 0.8f;
+            d[i] = s * env * 1.35f + thump * 0.75f + knock * 0.55f;
         }
-        return Make("amb_entry" + lv, d, false, 0.90f);
+        return Make("amb_entry" + lv, d, false, 0.98f);
     }
 
     // ---------------------------------------------------------------- 自证（P4-4 五轮）

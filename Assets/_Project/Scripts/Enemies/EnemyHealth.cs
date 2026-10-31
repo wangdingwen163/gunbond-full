@@ -432,6 +432,25 @@ public class EnemyHealth : MonoBehaviour
     ///   * 都没有        -> 白（原色）
     /// 用 MaterialPropertyBlock，不改共享材质（因此多个同类敌人可各自不同色）。
     /// </summary>
+    /// <summary>【P4-11b】分裂体专用：把从父体复制过来的 MaterialPropertyBlock 清掉。
+    /// MaterialPropertyBlock 会跟着 Instantiate 复制 ⇒ 被烧过的巨像分裂出的小怪会永久橙红发光。</summary>
+    public void ClearInheritedTint()
+    {
+        var rends = GetComponentsInChildren<Renderer>(true);
+        var mpb = new MaterialPropertyBlock();
+        for (int i = 0; i < rends.Length; i++)
+        {
+            if (rends[i] == null || rends[i] is ParticleSystemRenderer) continue;
+            rends[i].SetPropertyBlock(mpb);   // 空 block = 回到材质本色
+        }
+        markerColor = new Color(-1f, -1f, -1f, -1f);
+        markerMpb = null;
+        markerRends = null;
+        burning = false;
+        frozen = false;
+        RefreshTint();
+    }
+
     public void RefreshTint()
     {
         int layers = BuffRuntime.Get(kind).buffLayers;
@@ -528,6 +547,26 @@ public class EnemyHealth : MonoBehaviour
             }
             var cb = clone.GetComponent<EnemyBurn>();
             if (cb != null) Destroy(cb);
+            if (ceh != null) ceh.ClearInheritedTint();   // 【P4-11b】MPB 会被 Instantiate 复制
+
+            // 【P4-11b】诊断：分裂体身上所有带 Renderer 的子对象（下次日志直接看有没有「光」）
+            {
+                var diag = new System.Text.StringBuilder("[分裂] 克隆体渲染件：");
+                foreach (var rr in clone.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (rr == null) continue;
+                    var mm = rr.sharedMaterial;
+                    diag.Append(" ").Append(rr.name).Append("(")
+                        .Append(mm != null ? mm.name : "-");
+                    if (mm != null && mm.HasProperty("_EmissionColor"))
+                    {
+                        Color e = mm.GetColor("_EmissionColor");
+                        diag.Append(",em=").Append(e.r.ToString("F2")).Append("/").Append(e.g.ToString("F2"));
+                    }
+                    diag.Append(")");
+                }
+                Debug.Log(diag.ToString());
+            }
             var strip = new System.Collections.Generic.List<GameObject>();
             foreach (var t in clone.GetComponentsInChildren<Transform>(true))
             {
@@ -552,7 +591,9 @@ public class EnemyHealth : MonoBehaviour
     private float hitFxWindow = -999f;
     private int hitFxCount;
 
-    public void takedamage(int amount, Vector3 hitpoint, float mergeWindow = 0f, bool explosion = false)
+    /// <summary>【P4-11b】第 5 个参数 silentFx：只扣血不放命中火花/音效。
+    /// 灼烧每秒跳伤一次，若每次都放命中火花，头部会一直闪一坨橙白 —— 那才是「火苗太大」的真身。</summary>
+    public void takedamage(int amount, Vector3 hitpoint, float mergeWindow = 0f, bool explosion = false, bool silentFx = false)
     {
         if (isdead == true)
             return;
@@ -562,7 +603,7 @@ public class EnemyHealth : MonoBehaviour
             hitFxWindow = Time.time;
             hitFxCount = 0;
         }
-        if (hitFxCount < 2)
+        if (hitFxCount < 2 && !silentFx)
         {
             hitFxCount++;
             // 【P2.5·S5-5】库优先；库里没有（如「敌人受伤」有机音待补）则回退旧 clip

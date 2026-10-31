@@ -64,7 +64,7 @@ public class EnemyBurn : MonoBehaviour
         int amount = CombatUtil.PlayerDamage(dps);
         bool lethal = enemy.starth <= amount;
         Vector3 p = transform.position + Vector3.up * 0.8f;
-        enemy.takedamage(amount, p);
+        enemy.takedamage(amount, p, 0f, false, true);   // 【P4-11b】静默：不放命中火花
         enemy.SetBurning(1.5f);   // 【P2-C5f】每次跳伤续上视觉
 
         if (lethal && explodeOnKill)
