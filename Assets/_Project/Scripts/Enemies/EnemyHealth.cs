@@ -514,6 +514,33 @@ public class EnemyHealth : MonoBehaviour
             float ang = extraCopies == 1 ? 90f : (360f / extraCopies) * i;
             Vector3 pos = transform.position + Quaternion.Euler(0f, ang, 0f) * Vector3.forward * 1.4f;
             GameObject clone = Instantiate(gameObject, pos, transform.rotation);
+
+            // 【P4-11 · 2026-11-01】分裂体不继承「临时视觉」，也不允许再分裂。
+            //   Instantiate 连子对象一起复制 ⇒ 运行时挂上去的 BurnFire / 蓄力圆盘
+            //   会被复制成第二份（火苗翻倍、脚下多一个发光圆盘）。
+            //   同时 isClone/hasSplit 是非序列化字段，克隆体拿的是默认值 false
+            //   ⇒ 克隆体还能再分裂一次。这里显式写死。
+            var ceh = clone.GetComponent<EnemyHealth>();
+            if (ceh != null)
+            {
+                ceh.isClone = true;
+                ceh.hasSplit = true;
+            }
+            var cb = clone.GetComponent<EnemyBurn>();
+            if (cb != null) Destroy(cb);
+            var strip = new System.Collections.Generic.List<GameObject>();
+            foreach (var t in clone.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == null) continue;
+                if (t.name == "BurnFire" || t.name == "RunnerChargeRing" || t.name.StartsWith("EntryFx"))
+                    strip.Add(t.gameObject);
+            }
+            for (int k = 0; k < strip.Count; k++)
+            {
+                Debug.Log("[分裂] 剥离克隆体继承的临时视觉：" + strip[k].name);
+                Destroy(strip[k]);
+            }
+
             NavMeshAgent cloneNav = clone.GetComponent<NavMeshAgent>();
             if (cloneNav != null)
             {

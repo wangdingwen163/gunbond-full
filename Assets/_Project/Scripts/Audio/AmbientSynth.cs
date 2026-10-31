@@ -248,6 +248,34 @@ public static class AmbientSynth
         return MakeRaw("amb_rumble", Loopify(raw, n, fade), true);
     }
 
+    // ---------------------------------------------------------------- 进场音（L3 / L4）
+
+    /// <summary>【P4-4 六轮 · 2026-11-01】换层的「3 秒记忆点」。
+    /// 为什么需要：全程背景音是宽频低能量，被枪声/命中音掩蔽，抬音量只会「安静时吵、开打时没有」。
+    /// 进层时有准备时间、没有枪声 ⇒ 这 2.8 秒一定听得到，「换了地方」就记在这一刻。
+    /// 写法：噪声渐强→渐弱（风感）+ 一个下滑的低频「咚」（空间感）。</summary>
+    public static AudioClip EntryCue(int lv)
+    {
+        int n = (int)(SR * 2.8f);
+        var d = new float[n];
+        var rnd = new System.Random(9100 + lv);
+        float z1 = 0f, z2 = 0f;
+        // L3 闷、L4 尖、L5 深
+        float f0 = lv == 4 ? 700f : (lv == 5 ? 220f : 340f);
+        for (int i = 0; i < n; i++)
+        {
+            float t = (float)i / SR;
+            float w = (float)(rnd.NextDouble() * 2.0 - 1.0);
+            float env = Mathf.Clamp01(t / 0.60f) * Mathf.Exp(-Mathf.Max(0f, t - 0.60f) * 1.5f);
+            float s = HP(ref z2, w, f0 * 0.55f);
+            s = LP(ref z1, s, f0 * 3.0f);
+            float thump = Mathf.Sin(2f * Mathf.PI * (72f - 20f * Mathf.Min(t, 1f)) * t)
+                        * Mathf.Exp(-t * 3.0f) * Mathf.Clamp01(t * 40f);
+            d[i] = s * env * 1.15f + thump * 0.60f;
+        }
+        return Make("amb_entry" + lv, d, false, 0.90f);
+    }
+
     // ---------------------------------------------------------------- 自证（P4-4 五轮）
 
     public static float[] Samples(AudioClip c)

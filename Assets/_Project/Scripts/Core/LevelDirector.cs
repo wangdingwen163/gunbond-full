@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2bk";
+    public const string RunVersion = "0.2bl";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -456,6 +456,10 @@ public class LevelDirector : MonoBehaviour
         fusionAtStart = FusionCodex.Count;
         waveIndex = 0;
         roleSeen.Clear();
+        // 【P4-11 · 2026-11-01】开局先把上一局的环境音停掉。
+        //   AmbientDirector 是 DontDestroyOnLoad，StopAll 又从来没被调用过
+        //   ⇒ 上一局停在 L2 的雨会跨局、跨菜单一直播（鼎文「开局就有雨声」）。
+        AmbientDirector.StopAll();
         EnsureWavePlan();     // 【二轮】波表整表按代码重建（8 波 → 10 波）
         // ★ 必须在这里重填一次 roster：ApplyDefaultRosters 在 Awake 跑过一次，
         //   那时填的是场景里的旧 8 波；上面刚把 waves 换成一整张新表 → roster 全空。

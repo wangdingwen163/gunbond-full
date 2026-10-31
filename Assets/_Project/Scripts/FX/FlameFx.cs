@@ -106,16 +106,18 @@ public static class FlameFx
         var main = ps.main;
         main.loop = true;
         main.playOnAwake = false;
-        main.startLifetime = 0.45f;
-        main.startSpeed = 1.4f;
-        main.startSize = 0.5f;    // 【P2-C5f】0.35 → 0.5：燃烧是状态标记，要看得见
+        main.startLifetime = 0.40f;
+        main.startSpeed = 1.10f;
+        // 【P4-11 · 2026-11-01】鼎文「火苗太大太夸张」：0.5 → 0.30。
+        //   P2-C5f 当初从 0.35 调大到 0.5 是为了「看得见」；在俯视 15m 的近景里反而夸张。
+        main.startSize = 0.30f;
         main.startColor = new Color(1f, 0.5f, 0.12f, 1f);
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 40;
+        main.maxParticles = 24;
         main.gravityModifier = -0.6f;
 
         var emission = ps.emission;
-        emission.rateOverTime = 24f;   // 【P2-C5f】18 → 24，让头顶的火更成规模
+        emission.rateOverTime = 14f;   // 【P4-11】24 → 14：降密度，别再像一把火把
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Hemisphere;

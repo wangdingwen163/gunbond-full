@@ -28,10 +28,10 @@ public class AmbientDirector : MonoBehaviour
 
     int cur = -1;
 
-    AudioSource srcA, srcB, thunderSrc;
+    AudioSource srcA, srcB, thunderSrc, cueSrc;
     bool useA = true;
 
-    AudioClip rain, windL3, windL4, rumble, thunder;
+    AudioClip rain, windL3, windL4, rumble, thunder, entryL3, entryL4;
 
     float fadeT = 1f;              // 0 → 1 淡入完成
     const float FadeSec = 1.4f;
@@ -49,6 +49,7 @@ public class AmbientDirector : MonoBehaviour
     public static void Apply(int lv)
     {
         if (Disabled) return;
+        Debug.Log("[环境音] Apply(lv=" + lv + ") cur=" + (inst == null ? -2 : inst.cur));
         if (inst == null)
         {
             var go = new GameObject("GUNBOND_Ambient");
@@ -65,6 +66,9 @@ public class AmbientDirector : MonoBehaviour
         srcB = MakeSource("ambB");
         thunderSrc = MakeSource("ambThunder");
         thunderSrc.loop = false;
+        // 【P4-4 六轮】换层记忆音：一次性，不受 loop 影响
+        cueSrc = MakeSource("ambCue");
+        cueSrc.loop = false;
 
         rain = AmbientSynth.Rain(1101);
         // 【五轮】baseCut 抬高（260→420 / 620→900）+ 空气层 0.26/0.34
@@ -72,6 +76,8 @@ public class AmbientDirector : MonoBehaviour
         windL4 = AmbientSynth.Wind(3307, 900f, 0.14f, 9f, 0.95f, 450f, 2000f);   // 更急、更高、像从裂口灌进来
         rumble = AmbientSynth.Rumble(4409);
         thunder = AmbientSynth.Thunder(5501);
+        entryL3 = AmbientSynth.EntryCue(3);
+        entryL4 = AmbientSynth.EntryCue(4);
 
         L("合成完成：雨 " + rain.length.ToString("F1") + "s / 风 " + windL3.length.ToString("F1")
           + "s ×2 / 低频 " + rumble.length.ToString("F1") + "s / 雷 " + thunder.length.ToString("F1") + "s");
@@ -135,7 +141,8 @@ public class AmbientDirector : MonoBehaviour
             case 2: clip = rain; name = "雨"; break;
             case 3: clip = windL3; name = "风 + 闷雷"; break;
             case 4: clip = windL4; name = "急风"; break;
-            case 5: clip = rumble; name = "低频空间"; break;
+            // 【P4-4 六轮 · 鼎文决定】L5 不要环境音（画面已经够乱，安静反而更压）
+            case 5: clip = null; name = "静音（L5 不放环境音）"; break;
         }
 
         // 【四轮】各层 trim：低频（L5）在窄带小喇叭上最不显，给 +35%；急风略抬；雨/闷风保持 1.0
@@ -165,10 +172,23 @@ public class AmbientDirector : MonoBehaviour
         next.Play();
         fadeT = 0f;
 
+        // 【P4-4 六轮】进层记忆音：放在「没有枪声」的准备时间里，一定听得到
+        PlayEntryCue(lv);
+
         thunderTimer = Random.Range(4f, 8f);    // 【五轮】切到 L3 后先来一次，确认听得见
         L("第 " + lv + " 层 → " + name + "（目标音量 " + (AudioManager.MusicVolume * VolumeVsBgm * curBase).ToString("F3")
           + " = 音乐 " + AudioManager.MusicVolume.ToString("F2") + " × " + VolumeVsBgm.ToString("F2")
           + " × 层增益 " + curBase.ToString("F2") + "）");
+    }
+
+    /// <summary>换层 3 秒记忆点：风/雷这类宽频背景会被枪声掩蔽，这一声不会。</summary>
+    void PlayEntryCue(int lv)
+    {
+        AudioClip c = lv == 3 ? entryL3 : (lv == 4 ? entryL4 : null);
+        if (c == null || cueSrc == null) return;
+        float v = Mathf.Clamp01(AudioManager.MusicVolume * 0.95f);
+        cueSrc.PlayOneShot(c, v);
+        L("进场音：第 " + lv + " 层（" + v.ToString("F2") + "）");
     }
 
     void Update()
