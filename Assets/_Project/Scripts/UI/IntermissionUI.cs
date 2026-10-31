@@ -111,9 +111,17 @@ public class IntermissionUI : MonoBehaviour
             return;
         }
 
-        if (titleText != null) titleText.text = "第 " + (no + 1) + " 关 · 完成";
+        // 【P4-4 · 2a】过场文案：标题带层名，副标题带该层一句话主题
+        LevelDirector.LevelDef lvdef = (LevelDirector.instance != null) ? LevelDirector.instance.DefOf(no + 1) : null;
+        string lvName = (lvdef != null && !string.IsNullOrEmpty(lvdef.name)) ? lvdef.name : "";
+        if (titleText != null)
+            titleText.text = "第 " + (no + 1) + " 层" + (lvName.Length > 0 ? " · " + lvName : "") + " 完成";
         if (subText != null)
-            subText.text = "休整：挑一样再上路　（" + (no + 1) + " / " + total + " 关）";
+        {
+            string theme = (lvdef != null && !string.IsNullOrEmpty(lvdef.subtitle)) ? lvdef.subtitle : "";
+            subText.text = (theme.Length > 0 ? theme + "　｜　" : "")
+                + "休整：挑一样再上路（" + (no + 1) + " / " + total + "）";
+        }
 
         // 【P3-12】修补选项动态文案：满血时明说「会折算成料」，避免死选项
         Transform rep = panel.transform.Find("Card/Opt2/N");
@@ -137,7 +145,7 @@ public class IntermissionUI : MonoBehaviour
         UiSfx.Open();
         probePending = true;
         probeAt = Time.unscaledTime + 0.25f;   // 等布版落定再探
-        Debug.Log("[P3-11] 关间休整打开：第 " + (no + 1) + " 关（autoPick=" + autoPickOption + "）");
+        Debug.Log("[P3-11] 关间休整打开：第 " + (no + 1) + " 层" + (lvName.Length > 0 ? " · " + lvName : "") + "（autoPick=" + autoPickOption + "）");
     }
 
     public void Close()

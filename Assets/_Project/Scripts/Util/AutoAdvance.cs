@@ -1,0 +1,98 @@
+using System.Collections;
+using UnityEngine;
+
+/// <summary>【2026-10-31 · P4-4 自测】`GB_AUTOADV=1`：一局自动打通 5 层 + 首领，用来验收结构。
+///
+/// 做法：自动开局 → 把每波窗口压到 2.5s、波间隔 0.1s → 每 0.2s 把所有敌人打到 9999 伤害
+///      → 休整面板自动选「补给」→ 直到结算。
+/// 目的**只验结构**（5 层是否都在跑 / 守卫长是否每层一只 / 精英几只 / 首领有没有到），
+/// 不验手感与难度。所有改动都在内存里，不写盘、不影响正常游玩。
+/// </summary>
+public class AutoAdvance : MonoBehaviour
+{
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        if (System.Environment.GetEnvironmentVariable("GB_AUTOADV") == null) return;
+        var go = new GameObject("AutoAdvance");
+        go.AddComponent<AutoAdvance>();
+    }
+
+    static void L(string s) { Debug.Log("[AUTOADV] " + s); }
+
+    IEnumerator Start()
+    {
+        yield return new WaitForSecondsRealtime(3f);
+        var cover = Object.FindObjectOfType<CoverUI>(true);
+        if (cover != null) cover.StartGameSkipTutorial();
+        yield return new WaitForSecondsRealtime(1f);
+        var gs = Object.FindObjectOfType<GunSelectUI>(true);
+        if (gs != null) gs.Hide();
+        if (UpgradeManager.instance != null) UpgradeManager.instance.ChooseGun(0);
+        Time.timeScale = 1f;
+
+        var ld = LevelDirector.instance;
+        if (ld == null) { L("LevelDirector 为空"); yield break; }
+
+        yield return new WaitForSecondsRealtime(0.5f);
+        if (ld.waves != null)
+        {
+            for (int i = 0; i < ld.waves.Length; i++)
+                if (ld.waves[i] != null) ld.waves[i].window = 2.5f;
+            L("已把 " + ld.waves.Length + " 波窗口压到 2.5s");
+        }
+        ld.betweenWaveGap = 0.1f;
+        ld.prepareTime = 0.1f;
+        ld.waveClearDelay = 0.1f;
+
+        bool shotInter = false;
+        string shotsDir = System.IO.Path.Combine(System.IO.Directory.GetParent(Application.dataPath).FullName, "shots");
+        int killedWaves = 0;
+        int lastWave = -1;
+        float t0 = Time.realtimeSinceStartup;
+
+        while (Time.realtimeSinceStartup - t0 < 200f)
+        {
+            yield return new WaitForSecondsRealtime(0.2f);
+
+            // 休整 / 强化面板：一律选「补给」，避免卡住；首次打开先抓一张图（验收过场文案）
+            if (IntermissionUI.IsOpen && ld != null)
+            {
+                if (!shotInter)
+                {
+                    shotInter = true;
+                    System.IO.Directory.CreateDirectory(shotsDir);
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(shotsDir, "inter_L" + (ld.WaveIndexNow < 0 ? 1 : 1) + ".png"));
+                    L("出图 休整面板");
+                }
+                ld.ChooseIntermission(1);
+            }
+            if (BuffChoiceUI.instance != null && BuffRuntime.uiOpen) BuffChoiceUI.instance.AutoChoose(0);
+
+            // 把场上所有敌人打掉
+            foreach (var eh in Object.FindObjectsOfType<EnemyHealth>())
+            {
+                if (eh == null) continue;
+                eh.takedamage(9999, eh.transform.position, 0f, false);
+            }
+
+            // 别死：每 0.2s 回满
+            var ph = Object.FindObjectOfType<PlayerHealth>();
+            if (ph != null && ph.starthealth < ph.OverhealHpMax) ph.starthealth = ph.OverhealHpMax;
+
+            int wi = ld.WaveIndexNow;
+            if (wi != lastWave)
+            {
+                lastWave = wi;
+                killedWaves++;
+            }
+
+            if (ResultScreenUI.isOpen)
+            {
+                L("到达结算（用时 " + (Time.realtimeSinceStartup - t0).ToString("F1") + "s，经过 " + killedWaves + " 个波位）");
+                yield break;
+            }
+        }
+        L("超时 200s 未结算（经过 " + killedWaves + " 个波位）");
+    }
+}

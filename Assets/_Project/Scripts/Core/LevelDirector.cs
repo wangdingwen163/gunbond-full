@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2bf";
+    public const string RunVersion = "0.2bg";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -465,6 +465,19 @@ public class LevelDirector : MonoBehaviour
     static Color vSky, vEq, vGround, vFog;
     static float vFogDensity;
 
+    static Light vKey, vFill;
+    static Color vKeyBase = Color.white, vFillBase = Color.white;
+
+    void CacheLights()
+    {
+        var go = GameObject.Find("GUNBOND_KeyLight");
+        if (go != null) { vKey = go.GetComponent<Light>(); if (vKey != null) vKeyBase = vKey.color; }
+        go = GameObject.Find("GUNBOND_FillLight");
+        if (go != null) { vFill = go.GetComponent<Light>(); if (vFill != null) vFillBase = vFill.color; }
+        Trace("[P4-4] 层色温：已接管 KeyLight/FillLight 颜色（基准 "
+            + vKeyBase.ToString("F2") + " / " + vFillBase.ToString("F2") + "）");
+    }
+
     static Color Mul(Color c, Color k)
     {
         return new Color(Mathf.Clamp01(c.r * k.r), Mathf.Clamp01(c.g * k.g), Mathf.Clamp01(c.b * k.b), c.a);
@@ -490,8 +503,11 @@ public class LevelDirector : MonoBehaviour
         RenderSettings.fogDensity = (d != null && d.fogDensity > 0f) ? d.fogDensity : vFogDensity;
         // 【P4-4 · 2b】环境光乘色在实测里几乎看不见（地面亮度由 KeyLight 主导）→ 再叠一层极淡的全屏滤镜。
         //   不碰材质 / 灯光 / PostFx；alpha 很低，只做「这一层偏冷/偏暖」的读感。
-        if (d != null) LevelTintUI.Apply(d.tint, 0.13f);
-        else LevelTintUI.Clear();
+        // 【2026-10-31 改法】★ 不再用「全屏淡色遮罩」——那等于给整屏蒙一层雾，黑位被抬高、画面发灰。
+        //   改为**直接乘主光颜色**：黑还是黑，对比度不损失，色温一样能读出来。
+        if (vKey == null || vFill == null) CacheLights();
+        if (vKey != null) vKey.color = Mul(vKeyBase, k);
+        if (vFill != null) vFill.color = Mul(vFillBase, k);
     }
 
     void TraceLevel(int lv)
@@ -830,6 +846,9 @@ public class LevelDirector : MonoBehaviour
         MarkElite(list, EnemyRole.Caster, 2.0f, 1.15f, 3);
         if (level >= 3 && IsLevelEnd(waveIndex))
             MarkElite(list, EnemyRole.Behemoth, 2.5f, 1.35f, 4);
+        int ne = 0;
+        for (int k = 0; k < list.Count; k++) if (list[k].elite) ne++;
+        Trace("  精英 " + ne + " 只（盾 ×2.2 / 术 ×2.0" + (level >= 3 && IsLevelEnd(waveIndex) ? " / 巨像 ×2.5" : "") + "）");
     }
 
     void MarkElite(List<SpawnReq> list, EnemyRole role, float hp, float scale, int loot)
@@ -859,6 +878,7 @@ public class LevelDirector : MonoBehaviour
         r.captain = true;
         r.captainVariant = v;
         r.captainHp = (d != null && d.captainHp > 0) ? d.captainHp : (v == 0 ? 220 : v == 1 ? 320 : 420);
+        Trace("[B6] 守卫长：第 " + level + " 层 · 变体 " + v + " · " + r.captainHp + " 血");
         list.Add(r);
     }
 
@@ -1329,6 +1349,9 @@ public class LevelDirector : MonoBehaviour
     }
 
     /// <summary>一共几关（= waves[].level 的最大值）。</summary>
+    /// <summary>【P4-4】只读：当前波索引（探针用）。</summary>
+    public int WaveIndexNow { get { return waveIndex; } }
+
     public int LevelCount()
     {
         int m = 1;
