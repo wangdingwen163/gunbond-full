@@ -47,11 +47,30 @@ public class LevelDirector : MonoBehaviour
         public int summoner;
     }
 
+    /// <summary>【P4-4 · 2a】一层的定义。
+    ///   此前「3 关」的差异只有 levelSpeedStep（每关移速 +8%），玩家感知不到「换了一层」。
+    ///   现在把「名字 / 副标题 / 守卫长 / 色温」收到这里；波的分组仍由 WaveDef.level 决定。</summary>
+    [System.Serializable]
+    public class LevelDef
+    {
+        public string name = "第 1 关";
+        public string subtitle = "";
+        public EnemyRole emphasis = EnemyRole.Grunt;
+        /// <summary>本层末是否出守卫长（A2：5 层全出）。</summary>
+        public bool hasCaptain = true;
+        public int captainVariant = 0;      // 0 盾兵 / 1 术士 / 2 巨像
+        public int captainHp = 220;         // 绝对血，不吃乘区
+        /// <summary>【2b 色温】环境光与雾的乘色，(1,1,1) = 不动。</summary>
+        public Color tint = Color.white;
+        /// <summary>本层雾密度；<= 0 表示不改。</summary>
+        public float fogDensity = -1f;
+    }
+
     public static LevelDirector instance;
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2n";
+    public const string RunVersion = "0.2bf";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -68,7 +87,7 @@ public class LevelDirector : MonoBehaviour
     public int waveSupply = 10;         // 每波开始补的「料」（材料 = 子弹）—— 【P3-12】现在当「每波最少补给」
     public float supplyPerEnemy = 1.0f; // 【P3-12】每波补给 = max(waveSupply, 怪数 × 本值)：怪多了弹药跟着涨
     // 【B6】补给补偿乘区：单独一个 non-serialized 字段，避免场景里烘死的 1.0 把新默认值盖掉（B6 实测踩过）
-    [System.NonSerialized] public float supplyB6Mul = 1.66f;
+    [System.NonSerialized] public float supplyB6Mul = 2.00f;   // 【P4-4 · A2】1.66 -> 2.00：5 层多 2 守卫长 + 2 巨像精英（+960 血），约补 +84 料保持 1.96×
     // 【P3-7 治根】波内枯竭交给 FamineGuard 的「危机窗口」（A）；
     //   原先的「饥荒救援 +5/10s」与 A 语义打架，已删除 —— 波间补给是节奏，波内枯竭是张力。
     [Tooltip("枯竭期刷怪提速倍数，由 FamineGuard 运行时改写")]
@@ -111,15 +130,78 @@ public class LevelDirector : MonoBehaviour
     [Header("波次（P3-12：一关 = 2~3 波；level 决定它属于第几关）")]
     public WaveDef[] waves = new WaveDef[]
     {
+        // 【P4-4 · 2a】5 层分组 = 2/2/2/1/1；只数和窗口逐字未动（只改 level 与名字）
         new WaveDef { level = 1, name = "第 1 关 · 波 1", fast = 14, tank = 0,  big = 0, window = 14f },
         new WaveDef { level = 1, name = "第 1 关 · 波 2", fast = 18, tank = 2,  big = 0, window = 18f },
         new WaveDef { level = 2, name = "第 2 关 · 波 1", fast = 20, tank = 3,  big = 0, window = 20f },
         new WaveDef { level = 2, name = "第 2 关 · 波 2", fast = 24, tank = 4,  big = 0, window = 22f },
-        new WaveDef { level = 2, name = "第 2 关 · 波 3", fast = 28, tank = 5,  big = 0, window = 24f },
-        new WaveDef { level = 3, name = "第 3 关 · 波 1", fast = 30, tank = 6,  big = 1, window = 24f },
-        new WaveDef { level = 3, name = "第 3 关 · 波 2", fast = 34, tank = 8,  big = 1, window = 26f },
-        new WaveDef { level = 3, name = "第 3 关 · 波 3", fast = 38, tank = 10, big = 2, window = 28f }
+        new WaveDef { level = 3, name = "第 3 关 · 波 1", fast = 28, tank = 5,  big = 0, window = 24f },
+        new WaveDef { level = 3, name = "第 3 关 · 波 2", fast = 30, tank = 6,  big = 1, window = 24f },
+        new WaveDef { level = 4, name = "第 4 关 · 波 1", fast = 34, tank = 8,  big = 1, window = 26f },
+        new WaveDef { level = 5, name = "第 5 关 · 波 1", fast = 38, tank = 10, big = 2, window = 28f }
     };
+
+    [Header("【P4-4 · 2a】分层")]
+    /// <summary>【P4-4】5 层定义。★ 场景里可能被序列化成空数组 → 启动时 EnsureLevels() 兜底重建。</summary>
+    public LevelDef[] levels;
+
+    static LevelDef[] BuildDefaultLevels()
+    {
+        var a = new LevelDef[5];
+        a[0] = new LevelDef { name = "石桥", subtitle = "只有近战：先把走位和补弹练熟",
+            emphasis = EnemyRole.Grunt, captainVariant = 0, captainHp = 220, tint = Color.white };
+        a[1] = new LevelDef { name = "弩廊", subtitle = "术士在后排抛弹：不推进就会被耗死",
+            emphasis = EnemyRole.Caster, captainVariant = 1, captainHp = 320,
+            tint = new Color(0.82f, 0.95f, 1.12f), fogDensity = 0.0125f };
+        a[2] = new LevelDef { name = "铁墙", subtitle = "盾兵正面减伤：必须绕后或用爆炸",
+            emphasis = EnemyRole.Bulwark, captainVariant = 2, captainHp = 420,
+            tint = new Color(1.06f, 1.00f, 0.93f), fogDensity = 0.0120f };
+        a[3] = new LevelDef { name = "裂谷", subtitle = "巨像冲锋＋召唤补兵：不能站桩清场",
+            emphasis = EnemyRole.Behemoth, captainVariant = 2, captainHp = 420,
+            tint = new Color(1.05f, 0.86f, 1.15f), fogDensity = 0.0155f };
+        a[4] = new LevelDef { name = "王座", subtitle = "全种类混编＋首领：三阶段",
+            emphasis = EnemyRole.Behemoth, captainVariant = 2, captainHp = 420,
+            tint = new Color(1.12f, 0.93f, 0.93f), fogDensity = 0.0135f };
+        return a;
+    }
+
+    void EnsureLevels()
+    {
+        if (levels == null || levels.Length < 5)
+        {
+            levels = BuildDefaultLevels();
+            Trace("【P4-4】levels 为空 → 已重建 5 层默认表");
+        }
+    }
+
+    public LevelDef DefOf(int lv)
+    {
+        if (levels == null || levels.Length == 0) return null;
+        int i = Mathf.Clamp(lv - 1, 0, levels.Length - 1);
+        return levels[i];
+    }
+
+    /// <summary>【P4-4】场景里烘的还是旧 3 层分组（waves 是场景序列化数据，改 C# 默认值动不了已存场景）。
+    ///   这里按索引就地改写 level 与名字，只在确实不一致时动手，且**只改动分组、不改只数/窗口**。</summary>
+    void EnsureWavePlan()
+    {
+        if (waves == null || waves.Length != 8)
+        {
+            Trace("!! [P4-4] 波表长度 " + (waves == null ? 0 : waves.Length) + " ≠ 8，五层分组未生效");
+            return;
+        }
+        int[] lv = { 1, 1, 2, 2, 3, 3, 4, 5 };
+        string[] nm = { "第 1 关 · 波 1", "第 1 关 · 波 2", "第 2 关 · 波 1", "第 2 关 · 波 2",
+                        "第 3 关 · 波 1", "第 3 关 · 波 2", "第 4 关 · 波 1", "第 5 关 · 波 1" };
+        bool changed = false;
+        for (int i = 0; i < 8; i++)
+        {
+            if (waves[i] == null) continue;
+            if (waves[i].level != lv[i]) { waves[i].level = lv[i]; changed = true; }
+            if (waves[i].name != nm[i]) waves[i].name = nm[i];
+        }
+        if (changed) Trace("【P4-4】波表分组已就地改写为 5 层（2/2/2/1/1）");
+    }
 
     [Header("小 Boss")]
     public string bossName = "骷髅巨像";
@@ -351,6 +433,25 @@ public class LevelDirector : MonoBehaviour
         fusionAtStart = FusionCodex.Count;
         waveIndex = 0;
         roleSeen.Clear();
+        EnsureWavePlan();     // 【P4-4】把场景里烘的旧 3 层分组就地改成 5 层
+        EnsureLevels();       // 【P4-4】levels 兜底
+        if (System.Environment.GetEnvironmentVariable("GB_LAYERDUMP") == "1") DumpLayerPlan();
+        // 【P4-4 · 自测】GB_STARTLAYER=N 直接从那层第一波开局（验收 5 层色温与休整面板，不用真打通）
+        string sl = System.Environment.GetEnvironmentVariable("GB_STARTLAYER");
+        if (!string.IsNullOrEmpty(sl))
+        {
+            int want = 0;
+            if (int.TryParse(sl, out want) && want >= 1)
+            {
+                for (int i = 0; i < waves.Length; i++)
+                {
+                    if (waves[i].level != want) continue;
+                    waveIndex = i;
+                    break;
+                }
+                Trace("[P4-4] GB_STARTLAYER=" + want + " → 从波 " + (waveIndex + 1) + " 开局");
+            }
+        }
         Debug.Log("[ROLE] 波表 HP 合计 = " + TotalWaveHp()
             + "（B1 只改出场构成、不改 starth，应与改动前完全一致）");
         Debug.Log("[RUN] start tier=" + difficultyTier + " waves=" + (waves != null ? waves.Length : 0) + " levels=" + LevelCount() + " ver=" + RunVersion);
@@ -359,12 +460,96 @@ public class LevelDirector : MonoBehaviour
         StartPrepare();
     }
 
+    // ============ 【P4-4 · 2b】层间色温（只动环境光与雾，不动材质/曝光/Bloom） ============
+    static bool vBaseSaved;
+    static Color vSky, vEq, vGround, vFog;
+    static float vFogDensity;
+
+    static Color Mul(Color c, Color k)
+    {
+        return new Color(Mathf.Clamp01(c.r * k.r), Mathf.Clamp01(c.g * k.g), Mathf.Clamp01(c.b * k.b), c.a);
+    }
+
+    void ApplyLevelVisual(int lv)
+    {
+        if (!vBaseSaved)
+        {
+            vSky = RenderSettings.ambientSkyColor;
+            vEq = RenderSettings.ambientEquatorColor;
+            vGround = RenderSettings.ambientGroundColor;
+            vFog = RenderSettings.fogColor;
+            vFogDensity = RenderSettings.fogDensity;
+            vBaseSaved = true;
+        }
+        LevelDef d = DefOf(lv);
+        Color k = d != null ? d.tint : Color.white;
+        RenderSettings.ambientSkyColor = Mul(vSky, k);
+        RenderSettings.ambientEquatorColor = Mul(vEq, k);
+        RenderSettings.ambientGroundColor = Mul(vGround, k);
+        RenderSettings.fogColor = Mul(vFog, k);
+        RenderSettings.fogDensity = (d != null && d.fogDensity > 0f) ? d.fogDensity : vFogDensity;
+        // 【P4-4 · 2b】环境光乘色在实测里几乎看不见（地面亮度由 KeyLight 主导）→ 再叠一层极淡的全屏滤镜。
+        //   不碰材质 / 灯光 / PostFx；alpha 很低，只做「这一层偏冷/偏暖」的读感。
+        if (d != null) LevelTintUI.Apply(d.tint, 0.13f);
+        else LevelTintUI.Clear();
+    }
+
+    void TraceLevel(int lv)
+    {
+        LevelDef d = DefOf(lv);
+        int first = -1, last = -1;
+        for (int i = 0; i < waves.Length; i++)
+        {
+            if (waves[i].level != lv) continue;
+            if (first < 0) first = i;
+            last = i;
+        }
+        int cnt = 0, hp = 0;
+        for (int i = 0; i < waves.Length; i++)
+        {
+            if (waves[i].level != lv) continue;
+            cnt += waves[i].fast + waves[i].tank + waves[i].big;
+            hp += waves[i].fast * BucketHp(EnemyKind.Bunny) + waves[i].tank * BucketHp(EnemyKind.Bear)
+                + waves[i].big * BucketHp(EnemyKind.Elephant);
+        }
+        Trace("[层] " + lv + "/" + LevelCount() + " " + (d != null ? d.name : "?")
+            + "（" + (d != null ? d.subtitle : "") + "）"
+            + " ｜ 波 " + (first + 1) + "~" + (last + 1) + " ｜ 只数 " + cnt + " ｜ 总血 " + hp
+            + " ｜ 守卫长 " + (d != null && d.hasCaptain ? (d.captainHp + " 血") : "无")
+            + " ｜ 色温 (" + (d != null ? d.tint.r.ToString("F2") + "," + d.tint.g.ToString("F2") + "," + d.tint.b.ToString("F2") : "-") + ")");
+    }
+
+    /// <summary>【P4-4 · 自测】`GB_LAYERDUMP=1` 时开局直接把 5 层的表打出来（不用真打通）。</summary>
+    public void DumpLayerPlan()
+    {
+        if (waves == null || waves.Length == 0) { Trace("[层dump] waves 为空"); return; }
+        int sup = 0;
+        for (int lv = 1; lv <= LevelCount(); lv++)
+        {
+            TraceLevel(lv);
+            for (int i = 0; i < waves.Length; i++)
+            {
+                if (waves[i].level != lv) continue;
+                int n = waves[i].fast + waves[i].tank + waves[i].big;
+                LevelDef d = DefOf(lv);
+                if (IsLevelEnd(i) && (d == null || d.hasCaptain)) n += 1;
+                int gs = Mathf.Max(waveSupply, Mathf.RoundToInt(n * supplyPerEnemy * supplyB6Mul));
+                sup += gs;
+                Trace("    波 " + (i + 1) + "（层内第 " + WaveIndexInLevel(i) + "/" + WaveCountInLevel(i)
+                    + "）只数含守卫长 " + n + " → 补给 +" + gs);
+            }
+        }
+        Trace("[层dump] 波内补给合计 " + sup + " ｜ 波表总怪 " + TotalEnemies()
+            + " ｜ 波表总血 " + TotalWaveHp() + " ｜ 层数 " + LevelCount());
+    }
+
     void StartPrepare()
     {
         phase = Phase.Prepare;
         ApplyLevelSpeed();   // 【P3-12】进入新关 -> 敌人移速乘区跟着关卡递进
         int lv = waves[waveIndex].level;
         bool sameLevel = waveIndex > 0 && waves[waveIndex - 1].level == lv;
+        if (!sameLevel) { ApplyLevelVisual(lv); TraceLevel(lv); }   // 【P4-4 · 2b】换层才改色温
         float t = sameLevel ? betweenWaveGap : prepareTime;
         phaseEnd = Time.time + t;
         Trace("准备 " + (waveIndex + 1) + "/" + waves.Length + "：" + waves[waveIndex].name
@@ -665,13 +850,15 @@ public class LevelDirector : MonoBehaviour
     /// <summary>【B6】关末压轴：守卫长跟着最后一波一起出（不切 Boss 相位）。</summary>
     void AddCaptain(List<SpawnReq> list, int level)
     {
-        int v = level >= 3 ? 2 : level == 2 ? 1 : 0;
+        LevelDef d = DefOf(level);
+        if (d != null && !d.hasCaptain) return;
+        int v = d != null ? d.captainVariant : (level >= 3 ? 2 : level == 2 ? 1 : 0);
         EnemyRole role = v == 0 ? EnemyRole.Bulwark : v == 1 ? EnemyRole.Caster : EnemyRole.Behemoth;
         EnemyKind kind = v == 2 ? EnemyKind.Elephant : EnemyKind.Bear;
         SpawnReq r = ReqRole(kind, role, false);
         r.captain = true;
         r.captainVariant = v;
-        r.captainHp = v == 0 ? 220 : v == 1 ? 320 : 420;
+        r.captainHp = (d != null && d.captainHp > 0) ? d.captainHp : (v == 0 ? 220 : v == 1 ? 320 : 420);
         list.Add(r);
     }
 
