@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2bi";
+    public const string RunVersion = "0.2bj";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -127,7 +127,14 @@ public class LevelDirector : MonoBehaviour
         int lv = 1;
         if (waves != null && waves.Length > 0)
             lv = Mathf.Max(1, waves[Mathf.Clamp(waveIndex, 0, waves.Length - 1)].level);
-        EnemyMovement.difficultySpeedMul = TierEnemySpeed[difficultyTier] * (1f + levelSpeedStep * (lv - 1));
+        // 【四轮 · 2026-10-31】关号移速步进**封顶到第 3 关**。
+        //   原式 5 层时 L5 = 1.20×(1+0.08×4) = 1.584 → 兔 6.97 m/s，玩家只有 4.8（+45%）：
+        //   等于“永远跑不掉”，玩家怎么打都是“不好过”。3 关时代 L3 就是 1.392（+27%）且已被接受。
+        //   封顶后 L4/L5 沿用 L3 的速度（≈6.12），不再随层数线性失控。
+        int stepLv = Mathf.Min(Mathf.Max(1, lv), 3);
+        EnemyMovement.difficultySpeedMul = TierEnemySpeed[difficultyTier] * (1f + levelSpeedStep * (stepLv - 1));
+        Trace("分层移速：第 " + lv + " 层 → 乘区 x" + EnemyMovement.difficultySpeedMul.ToString("F3")
+            + "（Fast " + (4.4f * EnemyMovement.difficultySpeedMul).ToString("F2") + " / 玩家 4.8）");
     }
 
     [Header("波次（level 决定它属于第几层；一层的最后一波才开休整面板）")]
@@ -143,7 +150,9 @@ public class LevelDirector : MonoBehaviour
     ///   · 只拆 L4 / L5，L1~L3 的每波只数与窗口**逐字不动**；
     ///   · 拆的时候**保持每秒压力不变**（旧 L4 = 41 只 / 26s = 1.58 只/s；新 = 28/18 + 31/20 = 1.56 + 1.55）；
     ///   · 于是「一层的总时长翻倍」但「同一时刻的压力不变」——是两段战斗，不是两倍强度。
-    ///   · 总量 241 → 283（+42，+17%）。
+    ///   · 总量 241 → 283（+42，+17%）；【四轮】再回落到 **233**（L4/L5 只砍 fast 桶）。
+    ///   · 【四轮】L4/L5 “不好过”的双主因：① 关号移速步进在 5 层下失控到 +45%（已在
+    ///     ApplyLevelSpeed 里封顶到第 3 关）；② 每秒压力仍偏高 → L4 1.43→1.23、L5 1.50→1.31。
     /// </summary>
     static WaveDef[] BuildDefaultWaves()
     {
@@ -155,12 +164,13 @@ public class LevelDirector : MonoBehaviour
             new WaveDef { level = 2, name = "第 2 关 · 波 2", fast = 21, tank = 6,  big = 1, window = 22f },
             new WaveDef { level = 3, name = "第 3 关 · 波 1", fast = 23, tank = 7,  big = 2, window = 24f },
             new WaveDef { level = 3, name = "第 3 关 · 波 2", fast = 25, tank = 8,  big = 2, window = 24f },
-            // ↓ L4 裂谷：43 只 / 30s（1.43/s）—— v0.2bg 是 41 只 / 26s（1.58/s），**更松**
-            new WaveDef { level = 4, name = "第 4 关 · 波 1", fast = 14, tank = 5,  big = 1, window = 14f },
-            new WaveDef { level = 4, name = "第 4 关 · 波 2", fast = 15, tank = 6,  big = 2, window = 16f },
-            // ↓ L5 王座：48 只 / 32s（1.50/s）—— v0.2bg 是 46 只 / 28s（1.64/s），**更松**
-            new WaveDef { level = 5, name = "第 5 关 · 波 1", fast = 15, tank = 6,  big = 2, window = 15f },
-            new WaveDef { level = 5, name = "第 5 关 · 波 2", fast = 16, tank = 7,  big = 2, window = 17f }
+            // ↓ L4 裂谷【四轮】37 只 / 30s（1.23/s）—— v0.2bi 是 43 只（1.43/s），鼎文仍判“不好过”。
+            //   只砍 fast 桶，tank/big 不动 → 盾精英与巨像精英的只数、后缀都不变（精英仍 15 只）。
+            new WaveDef { level = 4, name = "第 4 关 · 波 1", fast = 11, tank = 5,  big = 1, window = 14f },
+            new WaveDef { level = 4, name = "第 4 关 · 波 2", fast = 12, tank = 6,  big = 2, window = 16f },
+            // ↓ L5 王座【四轮】42 只 / 32s（1.31/s）—— v0.2bi 是 48 只（1.50/s）
+            new WaveDef { level = 5, name = "第 5 关 · 波 1", fast = 12, tank = 6,  big = 2, window = 15f },
+            new WaveDef { level = 5, name = "第 5 关 · 波 2", fast = 13, tank = 7,  big = 2, window = 17f }
         };
     }
 

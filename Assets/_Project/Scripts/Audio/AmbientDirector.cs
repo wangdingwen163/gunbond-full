@@ -11,8 +11,11 @@ using UnityEngine;
 ///   L4 裂谷 —— 更急的风（呼啸，比 L3 高一个音区）
 ///   L5 王座 —— 极低频的「空间呼吸」（几乎听不出是风，只让空间变大变冷）
 ///
-/// 音量口径：**总音量 = AudioManager.MusicVolume × 0.30**（鼎文指定 BGM 的 30%）。
-///   逐帧读，所以设置里的滑杆一动，环境音立刻跟着变。
+/// 音量口径：**总音量 = AudioManager.MusicVolume × 0.65**。
+///   【四轮 · 2026-10-31】鼎文实机反馈「30% BGM 完全听不出来」→ 0.30 抬到 0.65（约 +6.7 dB），
+///   并给各层不同 trim（低频最吃增益，雨风接近 1.0）。逐帧读，滑杆一动立刻跟。
+///   ★ 教训：**0.30 是「算出来的合理值」，不是「听得到的值」**。环境音是宽频低能量噪声，
+///   被枪声/爆炸一掩就没了；这类「背景层」要按**能听出来**定，不是按比例定。
 ///
 /// 开关：`GB_AMBOFF=1` 整组关掉（A/B 用）。
 /// </summary>
@@ -20,8 +23,8 @@ public class AmbientDirector : MonoBehaviour
 {
     static AmbientDirector inst;
 
-    /// <summary>整体音量 = BGM 音量 × 这个系数（鼎文 2026-10-31 指定 0.30）</summary>
-    public const float VolumeVsBgm = 0.30f;
+    /// <summary>整体音量 = BGM 音量 × 这个系数（四轮实测 0.30 听不见 → 0.65）</summary>
+    public const float VolumeVsBgm = 0.65f;
 
     int cur = -1;
 
@@ -131,6 +134,14 @@ public class AmbientDirector : MonoBehaviour
             case 5: clip = rumble; name = "低频空间"; break;
         }
 
+        // 【四轮】各层 trim：低频（L5）在窄带小喇叭上最不显，给 +35%；急风略抬；雨/闷风保持 1.0
+        switch (lv)
+        {
+            case 4: curBase = 1.15f; break;
+            case 5: curBase = 1.35f; break;
+            default: curBase = 1f; break;
+        }
+
         // 交叉淡化：新的一路从 0 起，旧的一路淡到 0
         AudioSource next = useA ? srcA : srcB;
         AudioSource prev = useA ? srcB : srcA;
@@ -151,7 +162,9 @@ public class AmbientDirector : MonoBehaviour
         fadeT = 0f;
 
         thunderTimer = Random.Range(6f, 12f);   // 切到 L3 后先来一次，确认听得见
-        L("第 " + lv + " 层 → " + name + "（目标音量 " + (AudioManager.MusicVolume * VolumeVsBgm).ToString("F3") + "）");
+        L("第 " + lv + " 层 → " + name + "（目标音量 " + (AudioManager.MusicVolume * VolumeVsBgm * curBase).ToString("F3")
+          + " = 音乐 " + AudioManager.MusicVolume.ToString("F2") + " × " + VolumeVsBgm.ToString("F2")
+          + " × 层增益 " + curBase.ToString("F2") + "）");
     }
 
     void Update()
@@ -180,7 +193,7 @@ public class AmbientDirector : MonoBehaviour
             thunderTimer -= Time.unscaledDeltaTime;
             if (thunderTimer <= 0f)
             {
-                thunderSrc.PlayOneShot(thunder, Mathf.Clamp01(goal * 0.55f));
+                thunderSrc.PlayOneShot(thunder, Mathf.Clamp01(goal * 0.70f));
                 thunderTimer = Random.Range(20f, 40f);
             }
         }
