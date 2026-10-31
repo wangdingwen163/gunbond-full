@@ -435,18 +435,18 @@ public class SeasonFx : MonoBehaviour
     {
         if (snow != null) return;
         // 冬 · 飘雪（斜向、细密、柔）
-        snow = NewPs("m_Snow", false, texBlob, new Color(0.93f, 0.97f, 1.00f, 1f), 6);
+        snow = NewPs("m_Snow", false, texBlob, new Color(0.86f, 0.91f, 0.97f, 1f), 6);
         var m = snow.main;
         m.startLifetime = new ParticleSystem.MinMaxCurve(7f, 11f);
         m.startSpeed = new ParticleSystem.MinMaxCurve(0.55f, 1.10f);
         // 【2026-10-31 二轮实测】420 粒小点 → 6px 的硬白点，读起来像「屏幕噪点」而不是雪。
         //   改：**数量降、单粒变大变柔**（近景大团 + 远景小点，靠 startSize 的随机区间拉开）
-        m.startSize = new ParticleSystem.MinMaxCurve(0.13f, 0.34f);
-        m.maxParticles = 240;
+        m.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.36f);
+        m.maxParticles = 310;
         m.gravityModifier = 0.02f;
 
         var em = snow.emission;
-        em.rateOverTime = 240f / 9f;
+        em.rateOverTime = 310f / 9f;
 
         var vel = snow.velocityOverLifetime;
         vel.enabled = true;
@@ -461,7 +461,7 @@ public class SeasonFx : MonoBehaviour
         nz.frequency = 0.45f;
         nz.scrollSpeed = 0.15f;
 
-        Fade(snow, new Vector4(0f, 0.62f, 0.48f, 0f));
+        Fade(snow, new Vector4(0f, 0.54f, 0.42f, 0f));
         Box(snow, new Vector3(46f, 9f, 40f), new Vector3(0f, 7.5f, 0f));
     }
 
