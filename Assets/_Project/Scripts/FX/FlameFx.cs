@@ -111,17 +111,18 @@ public static class FlameFx
         //   ② 尺寸随寿命 小 → 涨 → 收（火舌的形体）
         //   ③ 噪声扰动（横向摆动，火是活的）
         //   ④ 出生速度带随机 + 轻微浮力
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.72f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, 0.95f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.26f);
+        // 【P4-11e】鼎文「偏大 + 尾巴太大」：寿命砍短（尾巴就是寿命长 + 尺寸还在涨造出来的）
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.40f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.18f, 0.52f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.15f);
         main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         main.startColor = Color.white;              // 真正的颜色交给 colorOverLifetime
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 64;
-        main.gravityModifier = -0.30f;              // 轻微上浮
+        main.maxParticles = 36;
+        main.gravityModifier = -0.12f;              // 上浮很轻，别把火拉成长条
 
         var emission = ps.emission;
-        emission.rateOverTime = 26f;
+        emission.rateOverTime = 16f;
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Cone;
@@ -153,10 +154,10 @@ public static class FlameFx
         var sz = ps.sizeOverLifetime;
         sz.enabled = true;
         var sizeCurve = new AnimationCurve(
-            new Keyframe(0.00f, 0.55f),
-            new Keyframe(0.25f, 1.00f),
-            new Keyframe(0.70f, 0.80f),
-            new Keyframe(1.00f, 0.10f));
+            new Keyframe(0.00f, 0.45f),
+            new Keyframe(0.22f, 0.85f),
+            new Keyframe(0.60f, 0.50f),
+            new Keyframe(1.00f, 0.05f));
         sz.size = new ParticleSystem.MinMaxCurve(1f, sizeCurve);
 
         // ③ 噪声：横向摆动

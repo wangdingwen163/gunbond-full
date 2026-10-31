@@ -38,6 +38,11 @@ public class EnemyBurn : MonoBehaviour
     {
         if (fire != null)
             return;
+        // 【P4-11d · 2026-11-01】巨像不点头顶火。
+        //   体型大 + 俯视 15m ⇒ 头火在画面上就是一团糊光；而且它本来也没有这个表现。
+        //   燃烧仍然看得见：身体橙红呼吸染色（RefreshTint）照旧。
+        if (enemy != null && enemy.kind == EnemyKind.Elephant)
+            return;
         fire = FlameFx.CreateHeadFire(transform);
     }
 
