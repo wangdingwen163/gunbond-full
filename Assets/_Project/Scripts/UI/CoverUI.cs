@@ -258,18 +258,23 @@ public class CoverUI : MonoBehaviour
         // 【A 包】6 -> 5 个按钮：进入教程并入「开始」；档案并进图鉴；去掉并排挤压
         //   行距 72、按钮高 56 ⇒ 最后一个落在 -380~-436，面板底是 -450，留 14px 余量
         //   （旧版「退出」中心 -470、按钮 -436~-504，只有 14px 在屏内）
-        // 【A 包】主次顺序：开始游戏（主）在最上，其次图鉴、军械库
-        CreateMenuButton(panel.transform, "开始游戏", new Vector2(0f, -116f),
-            new Color(0.72f, 0.28f, 0.08f, 0.95f), StartPressed, center, 56f);
-        CreateMenuButton(panel.transform, "图鉴", new Vector2(0f, -182f),
-            new Color(0.26f, 0.34f, 0.40f, 0.95f), OpenCodex, center, 56f);
-        Button armoryBtn = CreateMenuButton(panel.transform, "军械库", new Vector2(0f, -248f),
-            new Color(0.72f, 0.55f, 0.16f, 0.95f), OpenArmory, center, 56f);
+        // 【A 包·2】4 个按钮：删掉「设置」（它只有音量，且暂停菜单已有；分辨率/全屏/语言
+        //   还没做进面板）。行距 72、高 60 ⇒ 最后一个下沿距屏底 72px。
+        CreateMenuButton(panel.transform, "开始游戏", new Vector2(0f, -132f),
+            new Color(0.72f, 0.28f, 0.08f, 0.95f), StartPressed, center, 60f);
+        CreateMenuButton(panel.transform, "图鉴", new Vector2(0f, -204f),
+            new Color(0.26f, 0.34f, 0.40f, 0.95f), OpenCodex, center, 60f);
+        Button armoryBtn = CreateMenuButton(panel.transform, "军械库", new Vector2(0f, -276f),
+            new Color(0.72f, 0.55f, 0.16f, 0.95f), OpenArmory, center, 60f);
         armoryBtnText = armoryBtn.GetComponentInChildren<Text>();
-        CreateMenuButton(panel.transform, "设置", new Vector2(0f, -314f),
-            new Color(0.22f, 0.22f, 0.24f, 0.95f), OpenSettings, center, 56f);
-        CreateMenuButton(panel.transform, "退出游戏", new Vector2(0f, -380f),
-            new Color(0.34f, 0.16f, 0.16f, 0.95f), QuitGame, center, 56f);
+        CreateMenuButton(panel.transform, "退出游戏", new Vector2(0f, -348f),
+            new Color(0.34f, 0.16f, 0.16f, 0.95f), QuitGame, center, 60f);
+
+        // 【A 包·2】教程入口挪到右下角小按钮：一次性需求不该占主按钮位，
+        //   但回头复习的人得有一条路（第一次点「开始游戏」仍会自动给教程）。
+        CreateMenuButton(panel.transform, "操作说明", new Vector2(-120f, 40f),
+            new Color(0.20f, 0.20f, 0.23f, 0.85f), EnterTutorial,
+            new Vector2(1f, 0f), 44f, 170f);
 
         BuildSettings(panel.transform);
         BuildTutorial(panel.transform);
@@ -800,8 +805,14 @@ public class CoverUI : MonoBehaviour
     Button CreateMenuButton(Transform parent, string label, Vector2 anchored, Color color,
         UnityEngine.Events.UnityAction onClick, Vector2 anchor, float h)
     {
+        return CreateMenuButton(parent, label, anchored, color, onClick, anchor, h, 360f);
+    }
+
+    Button CreateMenuButton(Transform parent, string label, Vector2 anchored, Color color,
+        UnityEngine.Events.UnityAction onClick, Vector2 anchor, float h, float w)
+    {
         var go = CreateUI(label, parent, anchor, anchor,
-            anchored, new Vector2(360f, h));
+            anchored, new Vector2(w, h));
         var img = go.AddComponent<Image>();
         img.sprite = whiteSprite;
         img.color = color;
