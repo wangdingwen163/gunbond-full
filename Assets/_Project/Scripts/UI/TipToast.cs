@@ -13,6 +13,18 @@ public class TipToast : MonoBehaviour
 {
     public static TipToast instance;
 
+    // 【修·2026-11-01】"第一次遇到"必须按**每局**算。
+    //   上一版用的是存档级 MetaProgress.EnemySeen()，老档早就记过兔/熊/象 ⇒ 一次都不弹。
+    static readonly System.Collections.Generic.HashSet<EnemyKind> seenThisRun =
+        new System.Collections.Generic.HashSet<EnemyKind>();
+
+    /// <summary>新一局开始：清空本局的"已提示"记录（`LevelDirector.StartRun` 调）。</summary>
+    public static void ResetRun()
+    {
+        seenThisRun.Clear();
+        Debug.Log("[提示条] 本局记录已清空（每局第一次遇敌才会提示）");
+    }
+
     GameObject root;
     Text label;
     Image bg;
@@ -26,6 +38,13 @@ public class TipToast : MonoBehaviour
         if (instance != null) return;
         var go = new GameObject("TipToast");
         instance = go.AddComponent<TipToast>();
+    }
+
+    /// <summary>每局第一次遇到该类敌人才提示。</summary>
+    public static void ShowEnemyTipOnce(EnemyKind k)
+    {
+        if (!seenThisRun.Add(k)) return;
+        ShowEnemyTip(k);
     }
 
     public static void ShowEnemyTip(EnemyKind k)

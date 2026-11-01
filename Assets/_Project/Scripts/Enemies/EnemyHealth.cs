@@ -248,9 +248,8 @@ public class EnemyHealth : MonoBehaviour
         if (enecollider == null) enecollider = gameObject.AddComponent<CapsuleCollider>();
 
         kind = BuffRuntime.DetectKind(gameObject);
-        bool firstSeen = !MetaProgress.EnemySeen(kind);
-        MetaProgress.NoteEnemySeen(kind);   // 【P4-5c】图鉴「敌人」页用
-        if (firstSeen) TipToast.ShowEnemyTip(kind);   // 【F】打法就地给，不等玩家去查图鉴
+        MetaProgress.NoteEnemySeen(kind);        // 【P4-5c】图鉴「敌人」页用（存档级，只记一次）
+        TipToast.ShowEnemyTipOnce(kind);         // 【修】每局第一次才提示（运行时判重，不落档）
         baseHp = starth;
         maxHp = starth;                     // 【P2-A2】默认最大生命 = 当前生命
         baseScale = transform.localScale;
