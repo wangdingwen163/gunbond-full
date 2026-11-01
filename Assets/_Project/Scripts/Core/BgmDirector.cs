@@ -15,6 +15,9 @@ public class BgmDirector : MonoBehaviour
 
     const string MenuPath = "GUNBOND/BGM_Menu";
     const string BattlePath = "GUNBOND/BGM_Battle";
+    /// <summary>【P4-7】首领战曲：140BPM / A 小调 + 和声小调，27.43s 无缝循环。
+    ///   原来打首领还在放普通战斗曲，紧张感没有升级。</summary>
+    const string BossPath = "GUNBOND/BGM_Boss";
     /// <summary>【P2.5-79】BGM 响度补偿。
     ///   实测：BGM_Battle 整体 RMS = −19.0 dBFS、BGM_Menu = −23.0 dBFS；MusicVolume 默认 0.55(−5.2 dB)
     ///   ⇒ 有效 −24.2 / −28.2 dBFS，比开火(−13)/爆炸(−11) 低太多 ⇒ 鼎文反馈「BGM 音量小」。
@@ -25,11 +28,11 @@ public class BgmDirector : MonoBehaviour
     const float FadeOutSec = 0.45f;
     const float FadeInSec = 0.9f;
 
-    AudioClip menuClip, battleClip;
+    AudioClip menuClip, battleClip, bossClip;
     AudioSource src;
     bool inited;
-    bool usingBattle;
-    bool wantBattle;
+    int curTrack;        // 0 菜单 / 1 战斗 / 2 首领
+    int wantTrack;
     float fade;
     int phase;          // 0 稳态 / 1 淡出 / 2 淡入
 
@@ -53,8 +56,10 @@ public class BgmDirector : MonoBehaviour
         instance = this;
         menuClip = Resources.Load<AudioClip>(MenuPath);
         battleClip = Resources.Load<AudioClip>(BattlePath);
+        bossClip = Resources.Load<AudioClip>(BossPath);
         Debug.Log("[BgmDirector] menu=" + (menuClip != null ? menuClip.name : "null")
-                  + " battle=" + (battleClip != null ? battleClip.name : "null"));
+                  + " battle=" + (battleClip != null ? battleClip.name : "null")
+                  + " boss=" + (bossClip != null ? bossClip.name : "null"));
     }
 
     /// <summary>优先复用 AudioManager 绑定的 music 音源；没有就用场景里 loop 的 music；再没有才自建</summary>
@@ -80,6 +85,18 @@ public class BgmDirector : MonoBehaviour
         return src;
     }
 
+    AudioClip ClipOf(int t)
+    {
+        if (t == 2) return bossClip;
+        if (t == 1) return battleClip;
+        return menuClip;
+    }
+
+    static string TrackName(int t)
+    {
+        return t == 2 ? "首领" : (t == 1 ? "战斗" : "菜单");
+    }
+
     void Update()
     {
         AudioSource s = Resolve();
@@ -91,18 +108,23 @@ public class BgmDirector : MonoBehaviour
             s.loop = true;
             if (s.isPlaying && s.clip != menuClip) s.Stop();
             if (menuClip != null) { s.clip = menuClip; s.volume = 0f; s.Play(); }
-            usingBattle = false; wantBattle = false; fade = 0f; phase = 2;
+            curTrack = 0; wantTrack = 0; fade = 0f; phase = 2;
             Debug.Log("[BgmDirector] 起始曲目 = " + (menuClip != null ? menuClip.name : "null"));
         }
         if (s.clip == null) return;
 
+        // 【P4-7】三态：菜单 / 战斗 / 首领。首领判定看 LevelDirector 的 Phase.Boss
         GameState st = GameManager.State;
-        if (st == GameState.Playing) wantBattle = true;
-        else if (st == GameState.Menu || st == GameState.Boot || st == GameState.GameOver) wantBattle = false;
-        // Paused：保持当前曲目，不切
+        if (st == GameState.Playing)
+        {
+            LevelDirector ld = LevelDirector.instance;
+            wantTrack = (ld != null && ld.CurrentPhase == LevelDirector.Phase.Boss) ? 2 : 1;
+        }
+        else if (st == GameState.Menu || st == GameState.Boot || st == GameState.GameOver) wantTrack = 0;
+        else wantTrack = curTrack;     // Paused：保持当前曲目，不切
 
         float dt = Time.unscaledDeltaTime;
-        if (phase == 0 && wantBattle != usingBattle) phase = 1;
+        if (phase == 0 && wantTrack != curTrack) phase = 1;
 
         if (phase == 1)
         {
@@ -110,10 +132,10 @@ public class BgmDirector : MonoBehaviour
             if (fade <= 0f)
             {
                 fade = 0f; phase = 2;
-                usingBattle = wantBattle;
-                AudioClip c = usingBattle ? battleClip : menuClip;
+                curTrack = wantTrack;
+                AudioClip c = ClipOf(curTrack);
                 if (c != null) { s.clip = c; s.Play(); }
-                Debug.Log("[BgmDirector] 切到 " + (usingBattle ? "战斗" : "菜单") + " 曲目");
+                Debug.Log("[BgmDirector] 切到 " + TrackName(curTrack) + " 曲目");
             }
         }
         else if (phase == 2)
