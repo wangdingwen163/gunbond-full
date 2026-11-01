@@ -424,8 +424,20 @@ public class EnemyBehemothAI : MonoBehaviour
         pm.ApplyKnockback(dir, distance, duration);
     }
 
+    /// <summary>【2026-11-01】分裂出来的小巨像不画砸地光环（鼎文：分裂后脚下还有光环并漏光）。
+    ///   由 EnemyHealth 在分裂时置 true。</summary>
+    public bool suppressRing;
+
+    /// <summary>供外部强制关环（分裂瞬间调用）。</summary>
+    public void SetRingPublic(bool on) { SetRing(on, 1.2f); }
+
     void SetRing(bool on, float diameter)
     {
+        if (suppressRing)
+        {
+            if (ring != null && ring.activeSelf) ring.SetActive(false);
+            return;
+        }
         if (ring == null) BuildRing();   // 【P4-11c】惰性创建（分裂剥离后仍能用）
         if (ring == null) return;
         if (ring.activeSelf != on) ring.SetActive(on);

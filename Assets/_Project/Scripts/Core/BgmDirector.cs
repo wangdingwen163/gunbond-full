@@ -34,7 +34,10 @@ public class BgmDirector : MonoBehaviour
     AudioClip menuClip, battleClip, bossClip, deepClip;
     AudioSource src;
     bool inited;
-    int curTrack;        // 0 菜单 / 1 战斗 / 2 首领
+    int curTrack;        // 0 菜单 / 1 战斗 / 2 首领 / 3 深层
+    int loggedWant = -1;                  // 诊断：上次记录的目标轨
+    GameState loggedState = GameState.Boot;
+    bool loggedLdNull;
     int wantTrack;
     float fade;
     int phase;          // 0 稳态 / 1 淡出 / 2 淡入
@@ -133,6 +136,16 @@ public class BgmDirector : MonoBehaviour
         else if (st == GameState.Menu || st == GameState.Boot || st == GameState.GameOver) wantTrack = 0;
         else wantTrack = curTrack;     // Paused：保持当前曲目，不切
 
+        // 【诊断·2026-11-01】决策变了就打一行：能直接看出是 ld 为空、还是 waveLevel 不对
+        bool ldNull = LevelDirector.instance == null;
+        int wl = ldNull ? -1 : LevelDirector.instance.WaveLevel;
+        if (wantTrack != loggedWant || st != loggedState || ldNull != loggedLdNull)
+        {
+            loggedWant = wantTrack; loggedState = st; loggedLdNull = ldNull;
+            Debug.Log("[BgmDirector] 目标=" + TrackName(wantTrack) + " state=" + st
+                      + " waveLevel=" + wl + " ldNull=" + ldNull);
+        }
+
         float dt = Time.unscaledDeltaTime;
         if (phase == 0 && wantTrack != curTrack) phase = 1;
 
@@ -155,5 +168,18 @@ public class BgmDirector : MonoBehaviour
         }
 
         s.volume = AudioManager.MusicVolume * fade * MusicBoost;   // 【P2.5-79】+5.1 dB
+
+        // 【自愈·2026-11-01】外部把音乐停掉了（切场景 / 别的系统 Stop）→ 重播当前轨。
+        //   否则 BgmDirector 以为还在放，一直静音到下一次换轨（实测：L4/L5 没音乐）。
+        if (phase == 0 && !s.isPlaying)
+        {
+            AudioClip again = ClipOf(curTrack);
+            if (again != null)
+            {
+                s.clip = again;
+                s.Play();
+                Debug.Log("[BgmDirector] 音乐被打断，重播 " + TrackName(curTrack));
+            }
+        }
     }
 }

@@ -279,6 +279,7 @@ public class ResultScreenUI : MonoBehaviour
         ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
         Time.timeScale = 1f;
+        AmbientDirector.StopAll();   // 【2026-11-01】回封面停环境音（同 PauseMenu 那条）
         SceneManager.LoadScene(0);
     }
 

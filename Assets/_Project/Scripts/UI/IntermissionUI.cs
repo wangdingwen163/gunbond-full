@@ -189,6 +189,9 @@ public class IntermissionUI : MonoBehaviour
 
         panel.SetActive(true);
         IsOpen = true;
+        // 【2026-11-01】休整面板必须冻结时间：以前清波后才开面板（场上没活怪）看不出问题，
+        //   现在超时也开面板 → 剩 1~3 只怪会在面板后面继续追着打（鼎文：三选一时敌人还在进攻）。
+        Time.timeScale = 0f;
         openedAt = Time.unscaledTime;
         autoPicked = false;
         BuffRuntime.uiOpen = true;
@@ -203,6 +206,7 @@ public class IntermissionUI : MonoBehaviour
         if (panel != null) panel.SetActive(false);
         IsOpen = false;
         BuffRuntime.uiOpen = false;
+        Time.timeScale = 1f;      // 与 Open 的暂停配对
     }
 
     /// <summary>【2026-10-27】对象随场景销毁时把门闩也放下，否则重开一局会卡死。

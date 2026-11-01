@@ -547,6 +547,9 @@ public class EnemyHealth : MonoBehaviour
                 ceh.isClone = true;
                 ceh.hasSplit = true;
             }
+            // 【2026-11-01】分裂体不画砸地光环（剥离只能删掉"继承的那个"，SetRing 还会再建）
+            var cbai = clone.GetComponent<EnemyBehemothAI>();
+            if (cbai != null) { cbai.suppressRing = true; cbai.SetRingPublic(false); }
             var cb = clone.GetComponent<EnemyBurn>();
             if (cb != null) Destroy(cb);
             if (ceh != null) ceh.ClearInheritedTint();   // 【P4-11b】MPB 会被 Instantiate 复制

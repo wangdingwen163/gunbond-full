@@ -419,6 +419,9 @@ public class PauseMenu : MonoBehaviour
         ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
         Time.timeScale = 1f;
+        // 【2026-11-01】回封面必须停环境音：AmbientDirector 是 DontDestroyOnLoad，
+        //   以前只在开局停 → 退回封面后雨声还在响（鼎文：串音、有时来回串）
+        AmbientDirector.StopAll();
         SceneManager.LoadScene(0);
     }
 
