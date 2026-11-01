@@ -58,6 +58,13 @@ public class CodexUI : MonoBehaviour
     Text[] matName, matStat, matDesc;
     Image[] matAccent;
     Text[] statLabels, statValues, statRunRows;
+    Image[] statBars;                 // 最近 5 局行首的层数竖条
+    Text[] kpiValues;                 // 顶部三块大数字
+    Text collectText;                 // 底部收集行
+    Text[] matRoutes;                 // 「可用 N 条路线 · 已发现 a/b」
+    readonly List<Text> matIconTxt = new List<Text>();
+    Image[] matBarFill;               // 收集进度条填充
+    const float MatBarW = 436f;
     Text progressText;
     Button[] tabBtns;
     Image[] tabImgs;
@@ -427,18 +434,20 @@ public class CodexUI : MonoBehaviour
         matPanel.SetActive(false);
         statsPanel.SetActive(false);
 
-        // ---- 底部详情：紧贴卡片下沿（不是贴着格子）
+        // ---- 底部详情：紧贴卡片下沿，**两行居中**（鼎文：靠左不好看）
         detailText = CreateLabel(root.transform, "Detail", "点任意格子查看详情", 21, FontStyle.Normal,
-            ColGray, TextAnchor.MiddleLeft);
+            ColGray, TextAnchor.MiddleCenter);
         SetRect(detailText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -341f), new Vector2(1240f, 30f));
+            new Vector2(0f, -352f), new Vector2(1240f, 58f));
         detailText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        detailText.verticalOverflow = VerticalWrapMode.Overflow;
+        detailText.lineSpacing = 1.15f;
         detailText.supportRichText = true;
 
-        var close = CreateLabel(root.transform, "Close", "点空白处 / Esc 关闭", 18, FontStyle.Normal,
+        var close = CreateLabel(root.transform, "Close", "点空白处 / Esc 关闭", 17, FontStyle.Normal,
             Hex("#6E6A62"), TextAnchor.MiddleRight);
         SetRect(close.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -380f), new Vector2(1240f, 26f));
+            new Vector2(0f, -404f), new Vector2(1240f, 24f));
 
         root.SetActive(false);
         built = true;
@@ -496,6 +505,8 @@ public class CodexUI : MonoBehaviour
         matStat = new Text[n];
         matDesc = new Text[n];
         matAccent = new Image[n];
+        matRoutes = new Text[n];      // 【修】上一版漏了这两行 new -> 一写就 NRE，图鉴整块构建崩掉
+        matBarFill = new Image[n];
 
         float colX = 300f;      // ±300
         float rowY = 150f;      // 150 / 0 / -150
@@ -521,35 +532,116 @@ public class CodexUI : MonoBehaviour
             barImg.raycastTarget = false;
             matAccent[i] = barImg;
 
+            // 【2026-11-01 · 三轮】格子太空 → 加「材料色块 + 可用路线 + 收集进度条」。
+            //   判断：不再堆文字（会变说明书），改成给格子视觉重量。
+            var icon = CreateUI("Icon", cell.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-214f, 18f), new Vector2(56f, 56f));
+            var iconBg = icon.AddComponent<Image>();
+            iconBg.sprite = white;
+            iconBg.color = ColCell;
+            iconBg.raycastTarget = false;
+            var iconTxt = CreateLabel(icon.transform, "I", "", 26, FontStyle.Bold, ColGold, TextAnchor.MiddleCenter);
+            SetRect(iconTxt.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            matIconTxt.Add(iconTxt);
+
             matName[i] = CreateLabel(cell.transform, "N", "", 21, FontStyle.Bold, ColInk, TextAnchor.MiddleLeft);
             SetRect(matName[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-30f, 34f), new Vector2(480f, 30f));
+                new Vector2(-166f, 40f), new Vector2(232f, 28f));
 
-            matStat[i] = CreateLabel(cell.transform, "S", "", 17, FontStyle.Bold, ColRed, TextAnchor.MiddleLeft);
+            matStat[i] = CreateLabel(cell.transform, "S", "", 16, FontStyle.Bold, ColRed, TextAnchor.MiddleRight);
             SetRect(matStat[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-30f, 6f), new Vector2(480f, 26f));
+                new Vector2(122f, 40f), new Vector2(220f, 26f));
 
-            matDesc[i] = CreateLabel(cell.transform, "D", "", 15, FontStyle.Normal, ColGray, TextAnchor.UpperLeft);
+            matDesc[i] = CreateLabel(cell.transform, "D", "", 14, FontStyle.Normal, Hex("#A9A59C"), TextAnchor.UpperLeft);
             SetRect(matDesc[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-30f, -30f), new Vector2(480f, 44f));
+                new Vector2(-38f, 10f), new Vector2(436f, 24f));
             matDesc[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+
+            matRoutes[i] = CreateLabel(cell.transform, "R", "", 14, FontStyle.Normal, ColGold, TextAnchor.MiddleLeft);
+            SetRect(matRoutes[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-38f, -20f), new Vector2(436f, 22f));
+
+            // 进度条：底槽 + 金色填充
+            var barBg = CreateUI("BarBg", cell.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-38f, -46f), new Vector2(436f, 5f));
+            var bbImg = barBg.AddComponent<Image>();
+            bbImg.sprite = white;
+            bbImg.color = Hex("#0E141C");
+            bbImg.raycastTarget = false;
+
+            var barFill = CreateUI("BarFill", barBg.transform, new Vector2(0f, 0f), new Vector2(0f, 1f),
+                new Vector2(0f, 0f), new Vector2(436f, 0f));
+            var bfImg = barFill.AddComponent<Image>();
+            bfImg.sprite = white;
+            bfImg.color = ColGold;
+            bfImg.raycastTarget = false;
+            var bfRt = barFill.GetComponent<RectTransform>();
+            bfRt.pivot = new Vector2(0f, 0.5f);
+            bfRt.anchoredPosition = Vector2.zero;
+            bfRt.offsetMin = new Vector2(0f, 0f);
+            bfRt.offsetMax = new Vector2(0f, 0f);
+            matBarFill[i] = bfImg;
         }
     }
 
     void RefreshMatTab()
     {
         if (matName == null) return;
+        WeaponDatabase db = DB;
         for (int i = 0; i < matName.Length; i++)
         {
             var m = mats[i];
             if (m == null) continue;
             bool unlocked = MetaUnlock.IsMaterialUnlocked(m.id);
+
             matName[i].text = m.displayName;
             matName[i].color = unlocked ? ColInk : Hex("#8E8A82");
             matStat[i].text = unlocked ? "已解锁" : "未解锁 · 军械库";
             matStat[i].color = unlocked ? ColGreen : ColRed;
             matAccent[i].color = unlocked ? ColGold : ColRed;
             matDesc[i].text = string.IsNullOrEmpty(m.description) ? "" : m.description;
+
+            // 材料色块：用材料自己的 cardColor 压暗，中间放首字
+            if (i < matIconTxt.Count && matIconTxt[i] != null && matName[i].transform.parent != null)
+            {
+                var iconImg = matName[i].transform.parent.Find("Icon");
+                if (iconImg != null)
+                {
+                    var im = iconImg.GetComponent<Image>();
+                    if (im != null)
+                    {
+                        Color mc = m.cardColor;
+                        im.color = unlocked
+                            ? new Color(mc.r * 0.55f, mc.g * 0.55f, mc.b * 0.55f, 1f)
+                            : Hex("#161C24");
+                    }
+                }
+                matIconTxt[i].text = string.IsNullOrEmpty(m.displayName) ? "?" : m.displayName.Substring(0, 1);
+                matIconTxt[i].color = unlocked ? ColGold : Hex("#5E6670");
+            }
+
+            // 可用路线 / 已发现
+            int total = 0, found = 0;
+            if (db != null && db.recipes != null)
+            {
+                for (int k = 0; k < db.recipes.Count; k++)
+                {
+                    FusionRecipe rec = db.recipes[k];
+                    if (rec == null || rec.materialId != m.id) continue;
+                    total++;
+                    if (FusionCodex.Has(rec.resultId)) found++;
+                }
+            }
+            matRoutes[i].text = total > 0
+                ? "可用 " + total + " 条路线 · 已发现 <color=#F5D98F><b>" + found + "</b></color> / " + total
+                : "暂无配方";
+            matRoutes[i].color = ColGold;
+
+            if (matBarFill[i] != null)
+            {
+                float ratio = total > 0 ? (float)found / total : 0f;
+                matBarFill[i].rectTransform.sizeDelta = new Vector2(Mathf.Max(0f, MatBarW * ratio), 0f);
+            }
         }
     }
 
@@ -559,40 +651,82 @@ public class CodexUI : MonoBehaviour
 
     void BuildStatsPanel()
     {
-        var leftHead = CreateLabel(statsPanel.transform, "LH", "【记录】", 20, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft);
-        SetRect(leftHead.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-480f, 205f), new Vector2(240f, 30f));
+        // ---- 顶部三块大数字（鼎文：太简约，上方要加内容）
+        string[] kpiNames = { "最高层", "通关次数", "累计击杀" };
+        kpiValues = new Text[3];
+        for (int i = 0; i < 3; i++)
+        {
+            float x = -380f + i * 380f;
+            kpiValues[i] = CreateLabel(statsPanel.transform, "K" + i, "-", 34, FontStyle.Bold,
+                i == 0 ? ColBlue : (i == 1 ? Hex("#E8C87A") : ColInk), TextAnchor.MiddleCenter);
+            SetRect(kpiValues[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(x, 180f), new Vector2(340f, 44f));
 
-        string[] labels = { "总局数", "通关", "最高层", "累计击杀", "融合图鉴", "当前残响" };
+            var lab = CreateLabel(statsPanel.transform, "KL" + i, kpiNames[i], 15, FontStyle.Normal,
+                ColGray, TextAnchor.MiddleCenter);
+            SetRect(lab.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(x, 145f), new Vector2(340f, 24f));
+        }
+
+        // 分隔线
+        var div = CreateUI("Div", statsPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 120f), new Vector2(1120f, 1f));
+        var divImg = div.AddComponent<Image>();
+        divImg.sprite = white;
+        divImg.color = Hex("#2A3644");
+        divImg.raycastTarget = false;
+
+        var leftHead = CreateLabel(statsPanel.transform, "LH", "【记录】", 19, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft);
+        SetRect(leftHead.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(-484f, 88f), new Vector2(232f, 28f));
+
+        string[] labels = { "总局数", "通关率", "最高分", "当前残响", "每局平均击杀" };
         statLabels = new Text[labels.Length];
         statValues = new Text[labels.Length];
         for (int i = 0; i < labels.Length; i++)
         {
-            float y = 150f - i * 52f;
-            statLabels[i] = CreateLabel(statsPanel.transform, "SL" + i, labels[i], 19, FontStyle.Normal,
+            float y = 44f - i * 42f;
+            statLabels[i] = CreateLabel(statsPanel.transform, "SL" + i, labels[i], 17, FontStyle.Normal,
                 ColGray, TextAnchor.MiddleLeft);
             SetRect(statLabels[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-484f, y), new Vector2(232f, 32f));
+                new Vector2(-484f, y), new Vector2(232f, 28f));
 
-            statValues[i] = CreateLabel(statsPanel.transform, "SV" + i, "-", 21, FontStyle.Bold,
+            statValues[i] = CreateLabel(statsPanel.transform, "SV" + i, "-", 19, FontStyle.Bold,
                 ColInk, TextAnchor.MiddleLeft);
             SetRect(statValues[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-240f, y), new Vector2(256f, 32f));
+                new Vector2(-240f, y), new Vector2(256f, 28f));
         }
 
-        var rightHead = CreateLabel(statsPanel.transform, "RH", "【最近 5 局】", 20, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft);
+        var rightHead = CreateLabel(statsPanel.transform, "RH", "【最近 5 局】", 19, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft);
         SetRect(rightHead.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(340f, 205f), new Vector2(520f, 30f));
+            new Vector2(340f, 88f), new Vector2(520f, 28f));
 
         statRunRows = new Text[5];
+        statBars = new Image[5];
         for (int i = 0; i < 5; i++)
         {
-            float y = 150f - i * 50f;
-            statRunRows[i] = CreateLabel(statsPanel.transform, "SR" + i, "", 18, FontStyle.Normal,
+            float y = 44f - i * 42f;
+
+            // 行首竖条：高度按层数（1~5 层 -> 8~38px），底对齐
+            var bar = CreateUI("SB" + i, statsPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(88f, y), new Vector2(5f, 20f));
+            var bimg = bar.AddComponent<Image>();
+            bimg.sprite = white;
+            bimg.color = Hex("#E8C87A");
+            bimg.raycastTarget = false;
+            statBars[i] = bimg;
+
+            statRunRows[i] = CreateLabel(statsPanel.transform, "SR" + i, "", 17, FontStyle.Normal,
                 ColInk, TextAnchor.MiddleLeft);
             SetRect(statRunRows[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(340f, y), new Vector2(520f, 30f));
+                new Vector2(350f, y), new Vector2(500f, 28f));
         }
+
+        // 底部收集行
+        collectText = CreateLabel(statsPanel.transform, "Collect", "", 16, FontStyle.Normal,
+            ColGray, TextAnchor.MiddleCenter);
+        SetRect(collectText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, -196f), new Vector2(1120f, 26f));
     }
 
     void RefreshStatsTab()
@@ -607,12 +741,22 @@ public class CodexUI : MonoBehaviour
         for (int i = 0; i < MetaUnlock.Nodes.Length; i++)
             if (MetaUnlock.IsUnlocked(MetaUnlock.Nodes[i].node)) unlocked++;
 
+        if (kpiValues != null)
+        {
+            kpiValues[0].text = "<color=#8FB8E8>" + d.bestLevel + "</color><size=18><color=#6E7A88> / 5</color></size>";
+            kpiValues[1].text = d.totalWins.ToString();
+            kpiValues[2].text = d.totalKills.ToString("N0");
+        }
+
         statValues[0].text = total.ToString();
-        statValues[1].text = "<color=#E8C87A>" + d.totalWins + "</color> <size=15><color=#9A968E>" + rate.ToString("F0") + "%</color></size>";
-        statValues[2].text = "<color=#8FB8E8>" + d.bestLevel + "</color> <size=15><color=#9A968E>/ 5</color></size>";
-        statValues[3].text = d.totalKills.ToString("N0");
-        statValues[4].text = FusionCodex.Count + " <size=15><color=#9A968E>种</color></size>";
-        statValues[5].text = "<color=#E8C87A>" + d.echo + "</color>";
+        statValues[1].text = "<color=#E8C87A>" + rate.ToString("F0") + "%</color>";
+        statValues[2].text = d.bestScore.ToString("N0");
+        statValues[3].text = "<color=#E8C87A>" + d.echo + "</color>";
+        statValues[4].text = (total > 0 ? (d.totalKills / Mathf.Max(1, total)).ToString("N0") : "0");
+
+        if (collectText != null)
+            collectText.text = "军械库 <color=#D9B36A>" + unlocked + "</color> / " + MetaUnlock.Nodes.Length
+                + "　·　融合图鉴 <color=#D9B36A>" + FusionCodex.Count + "</color> / " + FusionCodex.Total(DB);
 
         if (statRunRows == null) return;
         int shown = 0;
@@ -629,6 +773,13 @@ public class CodexUI : MonoBehaviour
                     + "　<size=16><color=#8FD18F>+" + r.echo + "</color></size>";
                 statRunRows[shown].text = line;
                 statRunRows[shown].gameObject.SetActive(true);
+                if (statBars != null && statBars[shown] != null)
+                {
+                    statBars[shown].gameObject.SetActive(true);
+                    float h = 8f + Mathf.Clamp(r.level, 1, 5) * 6f;
+                    statBars[shown].rectTransform.sizeDelta = new Vector2(5f, h);
+                    statBars[shown].color = r.win ? Hex("#E8C87A") : Hex("#54606E");
+                }
                 shown++;
             }
         }
@@ -636,6 +787,7 @@ public class CodexUI : MonoBehaviour
         {
             statRunRows[i].text = i == 0 ? "<color=#6E6A62>（还没有记录）</color>" : "";
             statRunRows[i].gameObject.SetActive(i == 0);
+            if (statBars != null && statBars[i] != null) statBars[i].gameObject.SetActive(false);
         }
     }
 
@@ -720,16 +872,18 @@ public class CodexUI : MonoBehaviour
             return;
         }
 
-        string head = "<color=#D8D2C4>" + bases[r].displayName + "</color>"
-            + "<color=#6E6A62>　＋　</color>"
-            + "<color=#D8D2C4>" + mats[c].displayName + "</color>"
-            + "<color=#6E6A62>　→　</color>";
+        // 【2026-11-01 · 三轮】两行居中：第一行配方与结果，第二行效果说明。
+        //   配色全部提亮一档（深蓝灰底上原来的灰压不住）。
+        string head = "<color=#EDE7DA>" + bases[r].displayName + "</color>"
+            + "<color=#7C8794>　＋　</color>"
+            + "<color=#EDE7DA>" + mats[c].displayName + "</color>"
+            + "<color=#7C8794>　→　</color>";
         if (FusionCodex.Has(w.id))
-            detailText.text = head + "<size=24><b><color=#F2E6C8>" + w.displayName + "</color></b></size>"
-                + "<color=#6E6A62>　　　</color><color=#B9B6AE>" + w.description.Replace("\n", "　") + "</color>";
+            detailText.text = head + "<size=26><b><color=#F5D98F>" + w.displayName + "</color></b></size>"
+                + "\n<size=18><color=#C6C2B8>" + w.description.Replace("\n", "　") + "</color></size>";
         else
-            detailText.text = head + "<size=24><b><color=#7A7670>？？？</color></b></size>"
-                + "<color=#6E6A62>　　　</color><color=#7A7670>还没解锁这条路线</color>";
+            detailText.text = head + "<size=26><b><color=#8A857C>？？？</color></b></size>"
+                + "\n<size=18><color=#8A857C>还没解锁这条路线 —— 拿到材料后在局内融合一次即可记录</color></size>";
 
         Debug.Log("[图鉴·点击] r=" + r + " c=" + c + " → " + bases[r].displayName + "+" + mats[c].displayName
             + " = " + (FusionCodex.Has(w.id) ? w.displayName : "？"));
