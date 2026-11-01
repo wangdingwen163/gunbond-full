@@ -29,10 +29,11 @@ public class EnemyBuffBoardUI : MonoBehaviour
     public KeyCode toggleKey = KeyCode.Tab;
 
     const int RowCount = 3;
-    const float WidthCompact = 468f;
-    const float WidthDetail = 486f;
-    const float TitleH = 30f;
-    const float RowHCompact = 28f;
+    // 【B 包】缩版：框变小 + 行高压低（字号在上面的 Build 里同步降），整体透明度 0.6
+    const float WidthCompact = 404f;
+    const float WidthDetail = 430f;
+    const float TitleH = 26f;
+    const float RowHCompact = 24f;
     const float DetailNameH = 24f;   // 展开态的"名字行"高
     const float DetailLineH = 26f;   // 展开态每项占一行
     const float PadTop = 8f;
@@ -81,6 +82,11 @@ public class EnemyBuffBoardUI : MonoBehaviour
             return;
         }
         instance = this;
+        // 【B 包】整块半透明：常驻元素压到 0.6，别抢视线（不缩到看不见 —— 它仍是
+        //   "敌人在变强"的唯一持续证据）
+        var cg = gameObject.GetComponent<CanvasGroup>();
+        if (cg == null) cg = gameObject.AddComponent<CanvasGroup>();
+        cg.alpha = 0.6f;
         for (int i = 0; i < RowCount; i++)
         {
             lastLayers[i] = -1;

@@ -226,13 +226,13 @@ public class PauseMenu : MonoBehaviour
         CreateMenuButton(card.transform, "继续", new Vector2(0f, 392f),
             new Color(0.72f, 0.28f, 0.08f, 0.95f), Resume);
         // 【P2-C3】入口（D10）：暂停菜单里给一个完整图鉴
-        CreateMenuButton(card.transform, "融合图鉴", new Vector2(0f, 314f),
-            new Color(0.20f, 0.34f, 0.30f, 0.95f), OpenCodex);
-        CreateMenuButton(card.transform, "重新开始", new Vector2(0f, 236f),
+        // 【B 包】融合图鉴已挪出暂停菜单（出口：封面「图鉴」+ 死亡结算屏链接）
+        //   腾出的位置让剩下 4 项均匀排开：392 / 314 / 236 / 158
+        CreateMenuButton(card.transform, "重新开始", new Vector2(0f, 314f),
             new Color(0.28f, 0.28f, 0.3f, 0.95f), Restart);
-        CreateMenuButton(card.transform, "返回初始界面", new Vector2(0f, 158f),
+        CreateMenuButton(card.transform, "返回初始界面", new Vector2(0f, 236f),
             new Color(0.22f, 0.22f, 0.24f, 0.95f), ReturnToCover);
-        CreateMenuButton(card.transform, "退出游戏", new Vector2(0f, 80f),
+        CreateMenuButton(card.transform, "退出游戏", new Vector2(0f, 158f),
             new Color(0.34f, 0.16f, 0.16f, 0.95f), QuitGame);
 
         hotkeyBtn = CreateHotkeyButton();

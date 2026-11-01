@@ -36,6 +36,8 @@ public class ResultScreenUI : MonoBehaviour
     Text titleText;
     Text subText;
     Text[] rowValues = new Text[6];
+    Text echoNote, unlockText, codexLink;   // 【B 包】
+    Button unlockBtn;
     static readonly string[] RowNames = new string[]
     { "击杀数", "存活用时", "强化次数", "新发现融合", "材料峰值", "本局残响" };
 
@@ -101,7 +103,7 @@ public class ResultScreenUI : MonoBehaviour
         dim.raycastTarget = true;
 
         var card = CreateUI("ResultCard", panel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(640f, 680f));
+            Vector2.zero, new Vector2(640f, 760f));
         Image cardImg = card.AddComponent<Image>();
         cardImg.sprite = whiteSprite;
         cardImg.color = new Color(0.13f, 0.13f, 0.15f, 0.99f);
@@ -134,10 +136,65 @@ public class ResultScreenUI : MonoBehaviour
                 new Vector2(-250f, y), new Vector2(260f, 34f));
         }
 
-        CreateMenuButton(card.transform, "再战一局", new Vector2(0f, 168f),
+        // 【B 包】残响一句话解释（第一次看到 +120 的地方就在这）
+        echoNote = CreateLabel(card.transform, "EchoNote",
+            "残响 = 每局按进度折算，只能用来解锁（不会消失）", 16, FontStyle.Normal,
+            new Color(0.62f, 0.60f, 0.56f), TextAnchor.MiddleCenter);
+        SetRect(echoNote.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -500f), new Vector2(560f, 24f));
+
+        // 【B 包】可解锁提示（可点 -> 直达军械库，不用先回封面）
+        unlockText = CreateLabel(card.transform, "Unlock", "", 20, FontStyle.Bold,
+            new Color(0.98f, 0.84f, 0.42f), TextAnchor.MiddleCenter);
+        SetRect(unlockText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -532f), new Vector2(580f, 30f));
+        unlockBtn = unlockText.gameObject.AddComponent<Button>();
+        unlockBtn.targetGraphic = null;
+        unlockBtn.transition = Selectable.Transition.None;
+        unlockBtn.onClick.AddListener(OpenArmory);
+
+        // 【B 包】图鉴入口：死亡后才是最有动机回查的时刻（不用记快捷键）
+        codexLink = CreateLabel(card.transform, "CodexLink", "打不过？看看它怎么打 → 图鉴",
+            18, FontStyle.Normal, new Color(0.66f, 0.74f, 0.82f), TextAnchor.MiddleCenter);
+        SetRect(codexLink.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -562f), new Vector2(520f, 26f));
+        var cbtn = codexLink.gameObject.AddComponent<Button>();
+        cbtn.targetGraphic = null;
+        cbtn.transition = Selectable.Transition.None;
+        cbtn.onClick.AddListener(OpenCodex);
+
+        // 主：再战（真的跳过封面直接进选枪）；次：返回封面
+        ResultButton(card.transform, "再战一局", new Vector2(0f, 158f), 360f, 64f,
             new Color(0.72f, 0.28f, 0.08f, 0.95f), Restart);
-        CreateMenuButton(card.transform, "返回初始界面", new Vector2(0f, 88f),
+        ResultButton(card.transform, "返回封面", new Vector2(0f, 90f), 240f, 46f,
             new Color(0.22f, 0.22f, 0.24f, 0.95f), ReturnToCover);
+    }
+
+    Button ResultButton(Transform parent, string label, Vector2 anchored, float w, float h, Color color,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        var go = CreateUI(label, parent, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), anchored, new Vector2(w, h));
+        Image img = go.AddComponent<Image>();
+        img.sprite = whiteSprite;
+        img.color = color;
+        var btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        btn.onClick.AddListener(onClick);
+        var t = CreateLabel(go.transform, "T", label, 24, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+        SetRect(t.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        return btn;
+    }
+
+    void OpenArmory()
+    {
+        ArmoryUI.EnsureExists();
+        if (ArmoryUI.instance != null) ArmoryUI.instance.Show();
+    }
+
+    void OpenCodex()
+    {
+        CodexUI.EnsureExists();
+        if (CodexUI.instance != null) CodexUI.instance.Show();
     }
 
     public void Show(RunStats st)
@@ -158,6 +215,27 @@ public class ResultScreenUI : MonoBehaviour
         rowValues[5].text = "+" + st.echo + "   （累计 " + SaveSystem.Data.echo + "）";
         rowValues[5].color = new Color(1f, 0.82f, 0.35f);
 
+        // 【B 包】「还差 N」只在差值 <= 150（约 2 局收益）时才喊 —— 差 400 是打击不是激励
+        if (unlockText != null)
+        {
+            bool has = false;
+            MetaUnlock.NodeInfo best = default(MetaUnlock.NodeInfo);
+            for (int i = 0; i < MetaUnlock.Nodes.Length; i++)
+            {
+                if (MetaUnlock.IsUnlocked(MetaUnlock.Nodes[i].node)) continue;
+                if (!has || MetaUnlock.Nodes[i].cost < best.cost) { best = MetaUnlock.Nodes[i]; has = true; }
+            }
+            if (has)
+            {
+                int diff = best.cost - SaveSystem.Data.echo;
+                unlockText.text = diff <= 150
+                    ? ("▸ 可解锁：" + best.title + (diff > 0 ? "（还差 " + diff + "）" : "（现在就能买）") + "　点这里去军械库")
+                    : ("▸ 下一个解锁项：" + best.title + "（还差 " + diff + "）");
+                unlockText.gameObject.SetActive(true);
+            }
+            else unlockText.gameObject.SetActive(false);
+        }
+
         rowValues[3].fontSize = 24;
 
         isOpen = true;
@@ -177,11 +255,10 @@ public class ResultScreenUI : MonoBehaviour
 
     void Restart()
     {
-        Debug.Log("[RUN] again src=result");
+        // 【B 包】真的"再战"：跳过封面，直接进选枪（旧版和「返回封面」行为完全一样）
         GameAudio.Save();
         isOpen = false;
-        if (panel != null) panel.SetActive(false);
-        CoverUI.skipToGunSelect = false;
+        CoverUI.skipToGunSelect = true;
         MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
@@ -191,11 +268,8 @@ public class ResultScreenUI : MonoBehaviour
 
     void ReturnToCover()
     {
-        Debug.Log("[RUN] back");
         GameAudio.Save();
-        UiSfx.Back();
         isOpen = false;
-        if (panel != null) panel.SetActive(false);
         CoverUI.skipToGunSelect = false;
         MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;

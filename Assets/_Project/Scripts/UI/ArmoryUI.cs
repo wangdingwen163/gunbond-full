@@ -26,7 +26,7 @@ public class ArmoryUI : MonoBehaviour
     const float RowW = 960f, RowH = 58f, RowGap = 8f, RowTop = -176f;
 
     GameObject root;
-    Text echoText, hintText;
+    Text echoText, hintText, confirmText;
     Text[] titleTexts, descTexts, midTexts, btnTexts, tagTexts;
     Image[] rowImgs, btnImgs;
     Button[] btnS;
@@ -58,7 +58,7 @@ public class ArmoryUI : MonoBehaviour
         if (canvas == null) canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.overrideSorting = true;
-        canvas.sortingOrder = 5500;
+        canvas.sortingOrder = 6500;   // 压过结算屏(6000)：结算里点「去军械库」要盖在上面
 
         var sc = gameObject.GetComponent<CanvasScaler>();
         if (sc == null) sc = gameObject.AddComponent<CanvasScaler>();
@@ -150,6 +150,12 @@ public class ArmoryUI : MonoBehaviour
             Rect(btnTexts[i].rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }
 
+        // 【B 包】解锁确认行：买完立刻告诉玩家「东西去哪了」
+        confirmText = Lab(card.transform, "Confirm", "", 20, FontStyle.Bold,
+            new Color(0.60f, 0.92f, 0.60f), TextAnchor.MiddleCenter);
+        Rect(confirmText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 118f), new Vector2(900f, 26f));
+
         // 底部 96px 安全带
         var back = NewUI("Back", card.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
             new Vector2(0f, 52f), new Vector2(320f, 56f));
@@ -196,6 +202,17 @@ public class ArmoryUI : MonoBehaviour
         Debug.Log("[军械库] " + order[idx].title + " -> " + msg);
         if (!ok) UiSfx.Click();
         Refresh();
+
+        // 【B 包】说清"去哪找"：解锁只给选择权，玩家得知道下一局能看到
+        if (ok && confirmText != null)
+        {
+            string where = TagOf(order[idx].node) == "难度"
+                ? "已加入：军械库上方「难度」行（下次开局生效）"
+                : (TagOf(order[idx].node) == "枪"
+                    ? "已加入：开局选枪（下次开局就能选到）"
+                    : "已加入：合成界面（下次开局可用）");
+            confirmText.text = "✓ " + order[idx].title + "　" + where;
+        }
     }
 
     void Refresh()

@@ -241,7 +241,7 @@ public class CodexUI : MonoBehaviour
         root = CreateUI("CodexRoot", canvas.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         var nested = root.AddComponent<Canvas>();
         nested.overrideSorting = true;
-        nested.sortingOrder = 6000;          // 盖在暂停面板（5000）之上
+        nested.sortingOrder = 6600;          // 盖在暂停(5000)/结算(6000)/军械库(6500)之上
         root.AddComponent<GraphicRaycaster>();
 
         var dim = root.AddComponent<Image>();
