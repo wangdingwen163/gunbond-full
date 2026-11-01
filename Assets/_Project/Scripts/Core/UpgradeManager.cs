@@ -135,6 +135,8 @@ public class UpgradeManager : MonoBehaviour
     public void ChooseGun(int id)
     {
         selectedGun = id;
+        // 【P4-5a】记录使用率（统计页「武器使用率 Top3」）
+        MetaProgress.NoteGunUse(id);
         GunManager.instance?.EquipSlot(id);
 
         if (chooseGunPanel != null)

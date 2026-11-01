@@ -24,6 +24,25 @@ public class SaveData
     public int totalRuns;
     public int totalKills;
     public int unlockedGunMask;
+
+    // ---- 元进度 v2（P4-5a · 2026-11-01）----
+    // 铁律：字段只加不改名（改名=丢档）
+    public int echo;              // 残响：局外唯一货币，结算时一次性入账
+    public int totalWins;         // 通关次数（用于通关率）
+    public int bestLevel;         // 最高到达层（1~5）
+    public int[] runsAtLevel = new int[5];   // 每层到达次数（统计页 5 根横条）
+    public int[] gunUseCount = new int[5];   // 每把枪使用局数（武器使用率 Top3）
+    public RecentRun[] recentRuns = new RecentRun[0];
+
+    [Serializable]
+    public class RecentRun
+    {
+        public int level;
+        public int kills;
+        public float seconds;
+        public bool win;
+        public int echo;
+    }
 }
 
 /// <summary>
@@ -33,7 +52,7 @@ public class SaveData
 /// </summary>
 public static class SaveSystem
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;   // 【P4-5a】v1 -> v2：残响 + 统计 + 最近对局
     const string FileName = "gunbond_save.json";
 
     static SaveData data;
@@ -97,7 +116,7 @@ public static class SaveSystem
         }
     }
 
-    /// <summary>版本迁移（目前只有 v1）</summary>
+    /// <summary>版本迁移：v1 -> v2 只补新字段默认值，不动任何旧字段（不丢档）</summary>
     static void Migrate(SaveData d)
     {
         if (d.version < 1)
@@ -105,8 +124,27 @@ public static class SaveSystem
             d.version = 1;
             dirty = true;
         }
+        if (d.version < 2)
+        {
+            // v1 没有这些字段；FromJson 会给 null/空，统一补齐
+            EnsureMetaDefaults(d);
+            d.version = 2;
+            dirty = true;
+            Debug.Log("[SaveSystem] 迁移 v1 -> v2（补残响/统计字段）");
+        }
+        EnsureMetaDefaults(d);   // 防止 json 里字段缺失导致 null
         if (d.version > CurrentVersion)
             Debug.LogWarning("[SaveSystem] 存档版本 " + d.version + " 比程序 " + CurrentVersion + " 还新，可能有字段读不到");
+    }
+
+    /// <summary>把 v2 新增的数组补成合法长度（json 缺字段时会是 null）</summary>
+    public static void EnsureMetaDefaults(SaveData d)
+    {
+        if (d == null) return;
+        if (d.runsAtLevel == null || d.runsAtLevel.Length != 5) d.runsAtLevel = new int[5];
+        if (d.gunUseCount == null || d.gunUseCount.Length != 5) d.gunUseCount = new int[5];
+        if (d.recentRuns == null) d.recentRuns = new SaveData.RecentRun[0];
+        if (d.unlockedGunMask == 0) d.unlockedGunMask = 1 | 2;   // 默认 AR | SG
     }
 
     public static void Save()

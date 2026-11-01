@@ -28,6 +28,8 @@ public class ResultScreenUI : MonoBehaviour
         public int codexFound;
         public int codexTotal;
         public int peakMaterial;
+        // 【P4-5a】本局残响（结算屏展示用；P4-5c 再排版）
+        public int echo;
     }
 
     GameObject panel;

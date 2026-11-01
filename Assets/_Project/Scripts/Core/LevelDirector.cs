@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2bo";
+    public const string RunVersion = "0.2bq";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -1495,6 +1495,9 @@ public class LevelDirector : MonoBehaviour
 
         Debug.Log("[RUN] result win=" + (win ? 1 : 0) + " level=" + deadLevel + " waveIdx=" + waveIndex + " time=" + st.seconds.ToString("F1") + " kills=" + st.kills + " upgrades=" + st.upgrades + " fusions=" + st.newFusions + " peak=" + st.peakMaterial);
         GameManager.ReportScore(st.kills * 10);
+
+        // 【P4-5a】局外进度入账（残响 + 总统计 + 最近对局）
+        st.echo = MetaProgress.OnRunEnd(win, deadLevel, st.kills, st.seconds);
 
         ResultScreenUI.EnsureExists();
         if (ResultScreenUI.instance != null) ResultScreenUI.instance.Show(st);
