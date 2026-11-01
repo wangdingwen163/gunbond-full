@@ -31,6 +31,7 @@ public class SaveData
     public int unlockMask;        // 【P4-5b】解锁树位掩码（第 n 个节点 = 1 << (n-1)）
     public int preferredTier;     // 【P4-5b】玩家选的难度（会被 MaxTier 夹住）
     public int seenTutorial;      // 【A 包】看过教程了（「开始」第一次点开教程，之后直接开局）
+    public int newGunMask;        // 【F】解锁后还没被选过的枪：1=GL 2=SR 4=FT
     public int seenEnemyMask;     // 【P4-5c】图鉴：见过的敌人（1<<EnemyKind）
     public int seenMaterialMask;  // 【P4-5c】图鉴：触发过的材料位掩码（按 WeaponDatabase.materials 顺序）
     public int totalWins;         // 通关次数（用于通关率）

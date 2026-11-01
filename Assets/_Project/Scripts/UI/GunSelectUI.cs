@@ -225,6 +225,15 @@ public class GunSelectUI : MonoBehaviour
                 if (!MetaUnlock.IsGunUnlocked(d0.id)) continue;
                 shown.Add(i);
             }
+            // 【F】刚解锁的枪排最前（其余保持表内顺序）
+            shown.Sort((a, b) =>
+            {
+                bool na = MetaUnlock.IsGunNew(starters[a].id);
+                bool nb = MetaUnlock.IsGunNew(starters[b].id);
+                if (na != nb) return na ? -1 : 1;
+                return a.CompareTo(b);
+            });
+
             int n = shown.Count;
             float step, cardW;
             ComputeRow(n, 410f, out step, out cardW);
@@ -236,7 +245,8 @@ public class GunSelectUI : MonoBehaviour
                 WeaponDefinition d = starters[orig];
                 int idx = orig;
                 CreateGunCard(firstPanel.transform, new Vector2(left + step * i, 20f),
-                    d.displayName, d.description, d.cardColor, cardW, () => PickFirst(idx));
+                    d.displayName, d.description, d.cardColor, cardW,
+                    FusionNote(d.id), MetaUnlock.IsGunNew(d.id), () => PickFirst(idx));
             }
             Debug.Log("[GunSelectUI] 开局卡片 " + n + " 张（已解锁；表内共 " + starters.Count + " 把）· 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0"));
         }
@@ -468,7 +478,34 @@ public class GunSelectUI : MonoBehaviour
             cardW = Mathf.Max(150f, step - GAP);
     }
 
+    /// <summary>【F】这张枪能合成什么：给一张"卡上就地能看"的一句话。</summary>
+    string FusionNote(string baseId)
+    {
+        WeaponDatabase db = Database;
+        if (db == null || db.materials == null) return "";
+        string first = null;
+        int locked = 0;
+        for (int i = 0; i < db.materials.Count; i++)
+        {
+            var m = db.materials[i];
+            if (m == null) continue;
+            WeaponDefinition r = db.ResolveFusion(baseId, m.id);
+            if (r == null) continue;
+            if (!MetaUnlock.IsMaterialUnlocked(m.id)) { locked++; continue; }
+            if (first == null) first = "+ " + m.displayName + " → " + r.displayName;
+        }
+        if (first != null) return first;
+        if (locked > 0) return "<color=#8a8a8a>+" + locked + " 条材料路线（未解锁）</color>";
+        return "";
+    }
+
     void CreateGunCard(Transform parent, Vector2 pos, string title, string desc, Color color, float cardW, UnityEngine.Events.UnityAction onClick)
+    {
+        CreateGunCard(parent, pos, title, desc, color, cardW, "", false, onClick);
+    }
+
+    void CreateGunCard(Transform parent, Vector2 pos, string title, string desc, Color color, float cardW,
+        string fusionNote, bool isNew, UnityEngine.Events.UnityAction onClick)
     {
         var card = CreateUI(title, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(cardW, 340f));
         var img = card.AddComponent<Image>();
@@ -503,6 +540,25 @@ public class GunSelectUI : MonoBehaviour
 
         var d = CreateLabel(card.transform, "D", desc, descSize, FontStyle.Normal, new Color(0.88f, 0.86f, 0.8f), TextAnchor.UpperCenter);
         SetRect(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(Mathf.Max(120f, cardW - 10f), 180f));
+
+        // 【F】卡底一行：合成路线（决策点就地给，不用去翻图鉴）
+        if (!string.IsNullOrEmpty(fusionNote))
+        {
+            var f = CreateLabel(card.transform, "F", fusionNote, 16, FontStyle.Bold,
+                new Color(0.95f, 0.80f, 0.42f), TextAnchor.MiddleCenter);
+            SetRect(f.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 26f), new Vector2(Mathf.Max(120f, cardW - 20f), 26f));
+            f.supportRichText = true;
+        }
+
+        // 【F】"新"角标：刚解锁、还没选过（选了就销）
+        if (isNew)
+        {
+            var nb = CreateLabel(card.transform, "NEW", "新", 20, FontStyle.Bold,
+                new Color(1f, 0.86f, 0.3f), TextAnchor.MiddleCenter);
+            SetRect(nb.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(cardW * 0.5f - 34f, -40f), new Vector2(52f, 30f));
+        }
         d.horizontalOverflow = HorizontalWrapMode.Wrap;
         d.verticalOverflow = VerticalWrapMode.Overflow;
     }

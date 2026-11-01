@@ -67,6 +67,10 @@ public static class MetaUnlock
 
         d.echo -= cost;
         d.unlockMask |= Bit(n);
+        // 【F】解锁枪 → 记一个"新"位，下次开局选枪排最前并打角标（选了就销）
+        if (n == UnlockNode.GunGL) d.newGunMask |= 1;
+        if (n == UnlockNode.GunSR) d.newGunMask |= 2;
+        if (n == UnlockNode.GunFT) d.newGunMask |= 4;
 
         // 解锁枪的同时写进 unlockedGunMask（老字段仍被别处读）
         if (n == UnlockNode.GunGL) d.unlockedGunMask |= 1 << 2;
@@ -100,6 +104,39 @@ public static class MetaUnlock
         if (id == "BURN") return IsUnlocked(UnlockNode.MatBurn);
         if (id == "FROST" || id == "PIERCE") return IsUnlocked(UnlockNode.MatFrost);
         return true;
+    }
+
+    // ---------------- 【F】新解锁角标 ----------------
+
+    static int NewBit(string weaponId)
+    {
+        if (string.IsNullOrEmpty(weaponId)) return 0;
+        string id = weaponId.Trim().ToUpperInvariant();
+        if (id == "GL") return 1;
+        if (id == "SR") return 2;
+        if (id == "FT") return 4;
+        return 0;
+    }
+
+    /// <summary>这把枪是"刚解锁、还没被选过"吗（开局选枪要排到最前 + 角标）。</summary>
+    public static bool IsGunNew(string weaponId)
+    {
+        var d = SaveSystem.Data;
+        if (d == null) return false;
+        int bit = NewBit(weaponId);
+        return bit != 0 && (d.newGunMask & bit) != 0;
+    }
+
+    /// <summary>玩家真的选了这把枪 → 角标销掉（一次性）。</summary>
+    public static void ClearGunNew(string weaponId)
+    {
+        var d = SaveSystem.Data;
+        if (d == null) return;
+        int bit = NewBit(weaponId);
+        if (bit == 0 || (d.newGunMask & bit) == 0) return;
+        d.newGunMask &= ~bit;
+        SaveSystem.MarkDirty();
+        Debug.Log("[军械库] 新枪角标已销：" + weaponId);
     }
 
     /// <summary>默认难度：永远是保守（0）。中/激进是解锁项。</summary>
