@@ -216,21 +216,29 @@ public class GunSelectUI : MonoBehaviour
         var starters = Database != null ? Database.starterWeapons : null;
         if (starters != null)
         {
-            int n = starters.Count;
+            // 【P4-5b】只显示已解锁的枪；id 仍用**原始下标**（PickFirst -> ChooseGun 用的是表下标）
+            var shown = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < starters.Count; i++)
+            {
+                WeaponDefinition d0 = starters[i];
+                if (d0 == null) continue;
+                if (!MetaUnlock.IsGunUnlocked(d0.id)) continue;
+                shown.Add(i);
+            }
+            int n = shown.Count;
             float step, cardW;
             ComputeRow(n, 410f, out step, out cardW);
             DebugLayoutFirst = n + " 张 · 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0");
             float left = -((n - 1) * step) * 0.5f;
             for (int i = 0; i < n; i++)
             {
-                WeaponDefinition d = starters[i];
-                if (d == null)
-                    continue;
-                int idx = i;
-                CreateGunCard(firstPanel.transform, new Vector2(left + step * idx, 20f),
+                int orig = shown[i];
+                WeaponDefinition d = starters[orig];
+                int idx = orig;
+                CreateGunCard(firstPanel.transform, new Vector2(left + step * i, 20f),
                     d.displayName, d.description, d.cardColor, cardW, () => PickFirst(idx));
             }
-            Debug.Log("[GunSelectUI] 开局卡片 " + n + " 张（数据表已就绪）· 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0"));
+            Debug.Log("[GunSelectUI] 开局卡片 " + n + " 张（已解锁；表内共 " + starters.Count + " 把）· 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0"));
         }
         else
         {

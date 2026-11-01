@@ -248,11 +248,143 @@ public class CoverUI : MonoBehaviour
             new Color(0.28f, 0.28f, 0.3f, 0.95f), EnterTutorial, center);
         CreateMenuButton(panel.transform, "设置", new Vector2(0f, -310f),
             new Color(0.22f, 0.22f, 0.24f, 0.95f), OpenSettings, center);
-        CreateMenuButton(panel.transform, "退出游戏", new Vector2(0f, -390f),
+        // 【P4-5b】军械库：残响消费入口
+        CreateMenuButton(panel.transform, "军械库", new Vector2(0f, -390f),
+            new Color(0.72f, 0.55f, 0.16f, 0.95f), OpenArmory, center);
+        CreateMenuButton(panel.transform, "退出游戏", new Vector2(0f, -470f),
             new Color(0.34f, 0.16f, 0.16f, 0.95f), QuitGame, center);
 
         BuildSettings(panel.transform);
         BuildTutorial(panel.transform);
+        BuildArmory(panel.transform);
+        // 【自测】GB_ARMORY=1 开机直接打开军械库（验收面板用）
+        if (System.Environment.GetEnvironmentVariable("GB_ARMORY") == "1") OpenArmory();
+    }
+
+
+    // ==================== 【P4-5b】军械库（残响消费入口）====================
+    GameObject armoryPanel;
+    Text armoryEchoText;
+    Text[] armoryRowText;
+    Button[] armoryRowBtn;
+    Text[] armoryRowBtnText;
+
+    void BuildArmory(Transform parent)
+    {
+        armoryPanel = CreateUI("ArmoryPanel", parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var dim = armoryPanel.AddComponent<Image>();
+        dim.sprite = whiteSprite;
+        dim.color = new Color(0f, 0f, 0f, 0.78f);
+        dim.raycastTarget = true;
+
+        var card = CreateUI("ArmoryCard", armoryPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(980f, 640f));
+        var cardImg = card.AddComponent<Image>();
+        cardImg.sprite = whiteSprite;
+        cardImg.color = new Color(0.13f, 0.13f, 0.15f, 0.98f);
+        var outline = card.AddComponent<Outline>();
+        outline.effectColor = new Color(0.85f, 0.42f, 0.12f, 0.7f);
+        outline.effectDistance = new Vector2(2f, -2f);
+
+        var head = CreateLabel(card.transform, "ArmoryTitle", "军械库", 34, FontStyle.Bold,
+            Color.white, TextAnchor.MiddleCenter);
+        SetRect(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -44f), new Vector2(400f, 44f));
+
+        armoryEchoText = CreateLabel(card.transform, "ArmoryEcho", "", 24, FontStyle.Bold,
+            new Color(0.95f, 0.78f, 0.35f), TextAnchor.MiddleCenter);
+        SetRect(armoryEchoText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -88f), new Vector2(700f, 32f));
+
+        int n = MetaUnlock.Nodes.Length;
+        armoryRowText = new Text[n];
+        armoryRowBtn = new Button[n];
+        armoryRowBtnText = new Text[n];
+        float top = -130f, step = 62f;
+
+        for (int i = 0; i < n; i++)
+        {
+            var info = MetaUnlock.Nodes[i];
+            var row = CreateUI("Row" + i, card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, top - i * step), new Vector2(900f, 54f));
+            var rowImg = row.AddComponent<Image>();
+            rowImg.sprite = whiteSprite;
+            rowImg.color = new Color(0.19f, 0.19f, 0.22f, 0.9f);
+
+            var txt = CreateLabel(row.transform, "T", "", 21, FontStyle.Normal,
+                new Color(0.92f, 0.92f, 0.9f), TextAnchor.MiddleLeft);
+            SetRect(txt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f),
+                new Vector2(20f, 0f), new Vector2(-200f, 0f));
+            armoryRowText[i] = txt;
+
+            var node = info.node;
+            var btn = CreateSmallButton(row.transform, "解锁", new Vector2(-70f, 0f),
+                new Color(0.72f, 0.28f, 0.08f, 0.95f), () => OnArmoryBuy(node));
+            armoryRowBtn[i] = btn;
+            armoryRowBtnText[i] = btn.GetComponentInChildren<Text>();
+        }
+
+        CreateMenuButton(card.transform, "返回", new Vector2(0f, 40f),
+            new Color(0.28f, 0.28f, 0.3f, 0.95f), CloseArmory);
+
+        armoryPanel.SetActive(false);
+    }
+
+    Button CreateSmallButton(Transform parent, string label, Vector2 anchored, Color color,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        var go = CreateUI("Btn_" + label, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            anchored, new Vector2(150f, 42f));
+        var img = go.AddComponent<Image>();
+        img.sprite = whiteSprite;
+        img.color = color;
+        var btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        btn.onClick.AddListener(onClick);
+        var t = CreateLabel(go.transform, "T", label, 20, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+        SetRect(t.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        return btn;
+    }
+
+    void OnArmoryBuy(UnlockNode node)
+    {
+        string msg;
+        bool ok = MetaUnlock.TryUnlock(node, out msg);
+        Debug.Log("[军械库] " + node + " -> " + msg);
+        if (!ok) UiSfx.Click();
+        RefreshArmory();
+    }
+
+    public void OpenArmory()
+    {
+        if (armoryPanel == null) return;
+        RefreshArmory();
+        armoryPanel.SetActive(true);
+        Debug.Log("[军械库] 打开（残响 " + SaveSystem.Data.echo + "）");
+    }
+
+    void CloseArmory()
+    {
+        if (armoryPanel != null) armoryPanel.SetActive(false);
+    }
+
+    void RefreshArmory()
+    {
+        if (armoryEchoText == null) return;
+        var d = SaveSystem.Data;
+        armoryEchoText.text = "残响 " + d.echo + "　·　每局结算获得（层数×40 + 击杀×0.5 + 通关 120）";
+        for (int i = 0; i < MetaUnlock.Nodes.Length; i++)
+        {
+            var info = MetaUnlock.Nodes[i];
+            bool has = MetaUnlock.IsUnlocked(info.node);
+            if (armoryRowText[i] != null)
+                armoryRowText[i].text = info.title + "　<color=#9a9a9a>" + info.desc + "</color>　·　残响 " + info.cost;
+            if (armoryRowBtn[i] != null)
+            {
+                armoryRowBtn[i].interactable = !has && d.echo >= info.cost;
+                if (armoryRowBtnText[i] != null) armoryRowBtnText[i].text = has ? "已解锁" : "解锁";
+            }
+        }
     }
 
     /// <summary>【P2.5-78】封面「退出游戏」：编辑器里停播放，打包后 Application.Quit。</summary>

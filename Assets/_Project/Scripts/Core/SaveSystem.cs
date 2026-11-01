@@ -28,6 +28,7 @@ public class SaveData
     // ---- 元进度 v2（P4-5a · 2026-11-01）----
     // 铁律：字段只加不改名（改名=丢档）
     public int echo;              // 残响：局外唯一货币，结算时一次性入账
+    public int unlockMask;        // 【P4-5b】解锁树位掩码（第 n 个节点 = 1 << (n-1)）
     public int totalWins;         // 通关次数（用于通关率）
     public int bestLevel;         // 最高到达层（1~5）
     public int[] runsAtLevel = new int[5];   // 每层到达次数（统计页 5 根横条）
@@ -52,7 +53,7 @@ public class SaveData
 /// </summary>
 public static class SaveSystem
 {
-    public const int CurrentVersion = 2;   // 【P4-5a】v1 -> v2：残响 + 统计 + 最近对局
+    public const int CurrentVersion = 3;   // 【P4-5b】v2 -> v3：解锁树位掩码
     const string FileName = "gunbond_save.json";
 
     static SaveData data;
@@ -131,6 +132,12 @@ public static class SaveSystem
             d.version = 2;
             dirty = true;
             Debug.Log("[SaveSystem] 迁移 v1 -> v2（补残响/统计字段）");
+        }
+        if (d.version < 3)
+        {
+            d.version = 3;       // v3 只多了 unlockMask（默认 0 = 全锁，符合设计）
+            dirty = true;
+            Debug.Log("[SaveSystem] 迁移 v2 -> v3（解锁树位掩码）");
         }
         EnsureMetaDefaults(d);   // 防止 json 里字段缺失导致 null
         if (d.version > CurrentVersion)
