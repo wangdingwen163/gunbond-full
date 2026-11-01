@@ -64,7 +64,7 @@ public class CodexUI : MonoBehaviour
     Text[] matRoutes;                 // 「可用 N 条路线 · 已发现 a/b」
     readonly List<Text> matIconTxt = new List<Text>();
     Image[] matBarFill;               // 收集进度条填充
-    const float MatBarW = 436f;
+    const float MatBarW = 464f;
     Text progressText;
     Button[] tabBtns;
     Image[] tabImgs;
@@ -184,6 +184,14 @@ public class CodexUI : MonoBehaviour
         if (enemyPanel != null) enemyPanel.SetActive(tab == 1);
         if (matPanel != null) matPanel.SetActive(tab == 2);
         if (statsPanel != null) statsPanel.SetActive(tab == 3);
+
+        // 【修·2026-11-01】「点任意格子查看详情」只属于融合页
+        if (detailText != null)
+        {
+            detailText.gameObject.SetActive(tab == 0);
+            if (tab == 0 && string.IsNullOrEmpty(detailText.text))
+                detailText.text = "点任意格子查看详情";
+        }
 
         if (tab == 1) RefreshEnemyTab();
         if (tab == 2) RefreshMatTab();
@@ -535,7 +543,7 @@ public class CodexUI : MonoBehaviour
             // 【2026-11-01 · 三轮】格子太空 → 加「材料色块 + 可用路线 + 收集进度条」。
             //   判断：不再堆文字（会变说明书），改成给格子视觉重量。
             var icon = CreateUI("Icon", cell.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-214f, 18f), new Vector2(56f, 56f));
+                new Vector2(-240f, 18f), new Vector2(56f, 56f));   // 占 -268~-212
             var iconBg = icon.AddComponent<Image>();
             iconBg.sprite = white;
             iconBg.color = ColCell;
@@ -544,33 +552,38 @@ public class CodexUI : MonoBehaviour
             SetRect(iconTxt.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             matIconTxt.Add(iconTxt);
 
+            // 【修·2026-11-01】文字区必须从色块右边 16px 起（原来从 -282 起，整段压在色块上）
             matName[i] = CreateLabel(cell.transform, "N", "", 21, FontStyle.Bold, ColInk, TextAnchor.MiddleLeft);
             SetRect(matName[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-166f, 40f), new Vector2(232f, 28f));
+                new Vector2(-96f, 40f), new Vector2(200f, 28f));    // -196~4
 
             matStat[i] = CreateLabel(cell.transform, "S", "", 16, FontStyle.Bold, ColRed, TextAnchor.MiddleRight);
             SetRect(matStat[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(122f, 40f), new Vector2(220f, 26f));
+                new Vector2(140f, 40f), new Vector2(256f, 26f));    // 12~268
 
-            matDesc[i] = CreateLabel(cell.transform, "D", "", 14, FontStyle.Normal, Hex("#A9A59C"), TextAnchor.UpperLeft);
+            // 说明：14 -> 13，框高 24 -> 34（最多两行不压下面）
+            matDesc[i] = CreateLabel(cell.transform, "D", "", 13, FontStyle.Normal, Hex("#A9A59C"), TextAnchor.UpperLeft);
             SetRect(matDesc[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-38f, 10f), new Vector2(436f, 24f));
+                new Vector2(36f, 8f), new Vector2(464f, 34f));      // -196~268
             matDesc[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+            matDesc[i].verticalOverflow = VerticalWrapMode.Truncate;
+            matDesc[i].lineSpacing = 1.05f;
 
+            // 路线行下移 10px，避开说明的第二行
             matRoutes[i] = CreateLabel(cell.transform, "R", "", 14, FontStyle.Normal, ColGold, TextAnchor.MiddleLeft);
             SetRect(matRoutes[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-38f, -20f), new Vector2(436f, 22f));
+                new Vector2(36f, -30f), new Vector2(464f, 22f));
 
             // 进度条：底槽 + 金色填充
             var barBg = CreateUI("BarBg", cell.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-38f, -46f), new Vector2(436f, 5f));
+                new Vector2(36f, -52f), new Vector2(464f, 5f));
             var bbImg = barBg.AddComponent<Image>();
             bbImg.sprite = white;
             bbImg.color = Hex("#0E141C");
             bbImg.raycastTarget = false;
 
             var barFill = CreateUI("BarFill", barBg.transform, new Vector2(0f, 0f), new Vector2(0f, 1f),
-                new Vector2(0f, 0f), new Vector2(436f, 0f));
+                new Vector2(0f, 0f), new Vector2(464f, 0f));
             var bfImg = barFill.AddComponent<Image>();
             bfImg.sprite = white;
             bfImg.color = ColGold;
