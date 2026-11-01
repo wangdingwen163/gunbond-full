@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2cd";
+    public const string RunVersion = "0.2ce";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -703,10 +703,47 @@ public class LevelDirector : MonoBehaviour
             EndWave(true);
     }
 
+    /// <summary>【取证】超时后还剩 1~4 只 —— 打印它们卡在哪：坐标 / 距玩家 / NavMesh 状态 / 有没有路径。
+    ///   判读：`OFF-NAV` = 掉出导航网格（卡墙/卡地形）；`无路径` = 被挡住；都正常但距离一直不变 = 卡几何。</summary>
+    void DumpLeftovers()
+    {
+        PlayerHealth p = FindObjectOfType<PlayerHealth>();
+        Vector3 pp = p != null ? p.transform.position : Vector3.zero;
+        EnemyHealth[] all = FindObjectsOfType<EnemyHealth>();
+        int n = 0;
+        for (int i = 0; i < all.Length; i++)
+        {
+            EnemyHealth e = all[i];
+            if (e == null || !e.gameObject.activeInHierarchy) continue;
+            n++;
+            if (n > 8) continue;
+
+            var nav = e.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            string navS = "无";
+            string pathS = "-";
+            if (nav != null)
+            {
+                navS = !nav.enabled ? "disabled" : (nav.isOnNavMesh ? "on-nav" : "OFF-NAV");
+                pathS = nav.hasPath ? "有" : "无";
+            }
+            UnityEngine.AI.NavMeshHit hit;
+            bool near = UnityEngine.AI.NavMesh.SamplePosition(e.transform.position, out hit, 3f, UnityEngine.AI.NavMesh.AllAreas);
+
+            Trace("  [残留] " + e.name
+                + " pos=" + e.transform.position.ToString("F1")
+                + " 距玩家=" + Vector3.Distance(e.transform.position, pp).ToString("F1")
+                + " nav=" + navS
+                + " 路径=" + pathS
+                + " 离网格=" + (near ? hit.distance.ToString("F2") + "m" : ">3m"));
+        }
+        Trace("  [残留] 合计 " + n + " 只（最多列 8 只）");
+    }
+
     void EndWave(bool timeout)
     {
         WaveDef w = waves[waveIndex];
         Trace((timeout ? "【超时】" : "清波 ") + w.name + "（场上还剩 " + AliveCount() + " 只）");
+        if (timeout && AliveCount() > 0) DumpLeftovers();
 
         // 【P3-10】② 超时**不再白送**强化；【P3-12】③ 只有「这一关的最后一波」才开休整面板。
         bool levelEnd = IsLevelEnd(waveIndex);
