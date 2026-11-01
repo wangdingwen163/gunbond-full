@@ -24,9 +24,13 @@ public class CodexUI : MonoBehaviour
         get { return instance != null && instance.root != null && instance.root.activeSelf; }
     }
 
-    const float CellW = 168f, CellH = 76f, GapX = 8f, GapY = 10f;
-    const float RowLabelW = 160f;
+    // 【2026-11-01 · 字排版】CellW 168->172（6 个汉字 17pt 一行放得下）
+    //   CellH 76->68（原 76 与行距 10 叠成一片灰，收一格高反而透气）
+    const float CellW = 172f, CellH = 68f, GapX = 8f, GapY = 10f;
+    const float RowLabelW = 150f;
     const float GridW = 1240f, GridH = 520f;
+    // 字框内边距：原来 4/2 —— 字几乎贴着格子边，没有呼吸感
+    const float PadX = 14f, PadY = 8f;
 
     GameObject root;
     GameObject grid;
@@ -44,6 +48,7 @@ public class CodexUI : MonoBehaviour
     readonly List<FusionMaterial> mats = new List<FusionMaterial>();
     Text[] cellTexts;
     Image[] cellImgs;
+    Button[] cellBtns;
 
     static WeaponDatabase DB
     {
@@ -244,9 +249,11 @@ public class CodexUI : MonoBehaviour
         nested.sortingOrder = 6600;          // 盖在暂停(5000)/结算(6000)/军械库(6500)之上
         root.AddComponent<GraphicRaycaster>();
 
+        // 【2026-11-01 · 不透明化】原来 alpha 0.90 —— 暂停菜单的白字从底下渗上来。
+        //   图鉴是"覆盖式"面板，不需要看见底下的东西，直接纯不透明。
         var dim = root.AddComponent<Image>();
         dim.sprite = white;
-        dim.color = new Color(0.03f, 0.03f, 0.04f, 0.90f);
+        dim.color = new Color(0.025f, 0.025f, 0.032f, 1f);
         dim.raycastTarget = true;
 
         // 点空白处关闭
@@ -254,6 +261,15 @@ public class CodexUI : MonoBehaviour
         dimBtn.targetGraphic = dim;
         dimBtn.transition = Selectable.Transition.None;
         dimBtn.onClick.AddListener(Hide);
+
+        // 【2026-11-01 · 不透明化】网格实心底板：比网格大一圈（左右 28 / 上下 38）。
+        //   原来格子直接贴在遮罩上，没有任何实心层兜底。raycastTarget=true 让"点卡片内空白"不关闭。
+        var card = CreateUI("Card", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 8f), new Vector2(1296f, 596f));
+        var cardImg = card.AddComponent<Image>();
+        cardImg.sprite = white;
+        cardImg.color = new Color(0.072f, 0.072f, 0.086f, 1f);
+        cardImg.raycastTarget = true;
 
         var title = CreateLabel(root.transform, "Title", "融合图鉴", 40, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
         SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -46f), new Vector2(900f, 50f));
@@ -272,7 +288,7 @@ public class CodexUI : MonoBehaviour
                 new Vector2(-300f + i * 200f, -128f), new Vector2(185f, 44f));
             var timg = tb.AddComponent<Image>();
             timg.sprite = white;
-            timg.color = new Color(0.22f, 0.22f, 0.25f, 0.95f);
+            timg.color = new Color(0.22f, 0.22f, 0.25f, 1f);
             var tbtn = tb.AddComponent<Button>();
             tbtn.targetGraphic = timg;
             tbtn.onClick.AddListener(() => ShowTab(idx));
@@ -316,7 +332,7 @@ public class CodexUI : MonoBehaviour
         // 列标题（材料名）
         for (int c = 0; c < mats.Count; c++)
         {
-            var t = CreateLabel(grid.transform, "ColHead" + c, mats[c].displayName, 20, FontStyle.Bold,
+            var t = CreateLabel(grid.transform, "ColHead" + c, mats[c].displayName, 17, FontStyle.Bold,
                 new Color(0.85f, 0.88f, 0.95f), TextAnchor.MiddleCenter);
             SetRect(t.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(CellX(c, halfW), colHeaderY), new Vector2(CellW, 32f));
@@ -324,15 +340,17 @@ public class CodexUI : MonoBehaviour
 
         cellTexts = new Text[bases.Count * mats.Count];
         cellImgs = new Image[cellTexts.Length];
+        cellBtns = new Button[cellTexts.Length];
 
         for (int r = 0; r < bases.Count; r++)
         {
             float y = firstRowY - r * (CellH + GapY);
 
-            var row = CreateLabel(grid.transform, "RowHead" + r, bases[r].displayName, 22, FontStyle.Bold,
+            // 【字排版】22 -> 19（跟格内文字同一视觉重量）；右对齐 + 距格子 12px
+            var row = CreateLabel(grid.transform, "RowHead" + r, bases[r].displayName, 19, FontStyle.Bold,
                 new Color(0.95f, 0.9f, 0.8f), TextAnchor.MiddleRight);
             SetRect(row.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(rowLabelX, y), new Vector2(RowLabelW - 14f, CellH));
+                new Vector2(rowLabelX, y), new Vector2(RowLabelW - 12f, CellH));
 
             for (int c = 0; c < mats.Count; c++)
             {
@@ -344,27 +362,35 @@ public class CodexUI : MonoBehaviour
 
                 var img = cell.AddComponent<Image>();
                 img.sprite = white;
-                img.color = new Color(0.15f, 0.15f, 0.17f, 0.95f);
+                img.color = new Color(0.12f, 0.12f, 0.14f, 1f);
                 cellImgs[idx] = img;
 
                 var btn = cell.AddComponent<Button>();
                 btn.targetGraphic = img;
                 btn.transition = Selectable.Transition.None;
                 btn.onClick.AddListener(() => SetDetail(rr, cc));
+                cellBtns[idx] = btn;
 
-                var txt = CreateLabel(cell.transform, "T", "?", 20, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                // 【字排版】20 -> 17 + bestFit：任何长度的枪名都**一行**放得下，不再折成两坨；
+                //   内边距 4/2 -> 14/8，字不再贴边。
+                var txt = CreateLabel(cell.transform, "T", "?", 17, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
                 SetRect(txt.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                txt.rectTransform.offsetMin = new Vector2(4f, 2f);
-                txt.rectTransform.offsetMax = new Vector2(-4f, -2f);
+                txt.rectTransform.offsetMin = new Vector2(PadX, PadY);
+                txt.rectTransform.offsetMax = new Vector2(-PadX, -PadY);
                 txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                txt.lineSpacing = 1.05f;
+                txt.resizeTextForBestFit = true;
+                txt.resizeTextMinSize = 12;
+                txt.resizeTextMaxSize = 17;
                 cellTexts[idx] = txt;
             }
         }
 
+        // 【字排版】原来整句居中、宽 1200 —— 长短句各甩出一截空白。改成左对齐、与网格同宽同左边界。
         detailText = CreateLabel(root.transform, "Detail", "点任意格子查看详情", 22, FontStyle.Normal,
-            new Color(0.88f, 0.88f, 0.88f), TextAnchor.MiddleCenter);
+            new Color(0.88f, 0.88f, 0.88f), TextAnchor.MiddleLeft);
         SetRect(detailText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0f, 64f), new Vector2(1200f, 36f));
+            new Vector2(0f, 64f), new Vector2(1240f, 36f));
 
         var close = CreateLabel(root.transform, "Close", "点空白处 / Esc 关闭", 20, FontStyle.Normal,
             new Color(0.7f, 0.7f, 0.72f), TextAnchor.MiddleCenter);
@@ -400,24 +426,26 @@ public class CodexUI : MonoBehaviour
                 WeaponDefinition w = db.ResolveFusion(bases[r].id, mats[c].id);
                 if (w == null)
                 {
-                    // 表里没有这条组合 → 画成不可点的空位
-                    cellImgs[idx].color = new Color(0.10f, 0.10f, 0.11f, 0.5f);
-                    cellTexts[idx].text = "—";
-                    cellTexts[idx].color = new Color(0.45f, 0.45f, 0.45f);
+                    // 【不透明化】原来 alpha 0.5 + 一个「—」—— 半透明格是"底下的字透出来"最脏的一层。
+                    //   现在：实心近黑、不画符号、不可点 —— 视觉上"这格不存在"。
+                    cellImgs[idx].color = new Color(0.052f, 0.052f, 0.062f, 1f);
+                    cellTexts[idx].text = "";
+                    if (cellBtns[idx] != null) cellBtns[idx].interactable = false;
                     continue;
                 }
+                if (cellBtns[idx] != null) cellBtns[idx].interactable = true;
 
                 if (FusionCodex.Has(w.id))
                 {
                     Color cc = w.cardColor;
-                    cc.a = 0.95f;
+                    cc.a = 1f;
                     cellImgs[idx].color = cc;
                     cellTexts[idx].text = w.displayName;
                     cellTexts[idx].color = Color.white;
                 }
                 else
                 {
-                    cellImgs[idx].color = new Color(0.17f, 0.17f, 0.19f, 0.95f);
+                    cellImgs[idx].color = new Color(0.118f, 0.118f, 0.141f, 1f);
                     cellTexts[idx].text = "?";
                     cellTexts[idx].color = new Color(0.55f, 0.55f, 0.58f);
                 }
@@ -440,10 +468,17 @@ public class CodexUI : MonoBehaviour
             return;
         }
 
+        // 【字排版】三段式：基础枪 ＋ 材料 → 结果（未发现时结果藏成 ？？？）
+        string head = "<color=#D8D2C4>" + bases[r].displayName + "</color>"
+            + "<color=#6E6A62>　＋　</color>"
+            + "<color=#D8D2C4>" + mats[c].displayName + "</color>"
+            + "<color=#6E6A62>　→　</color>";
         if (FusionCodex.Has(w.id))
-            detailText.text = "<b>" + w.displayName + "</b>　" + w.description.Replace("\n", "　");
+            detailText.text = head + "<size=26><b><color=#F2E6C8>" + w.displayName + "</color></b></size>"
+                + "<color=#6E6A62>　　　</color><color=#B9B6AE>" + w.description.Replace("\n", "　") + "</color>";
         else
-            detailText.text = "未发现 —— " + bases[r].displayName + " ＋ " + mats[c].displayName;
+            detailText.text = head + "<size=26><b><color=#7A7670>？？？</color></b></size>"
+                + "<color=#6E6A62>　　　</color><color=#7A7670>还没解锁这条路线</color>";
     }
 
     // ------------------------------------------------------------

@@ -85,6 +85,14 @@ public class IntermissionUI : MonoBehaviour
             && Time.unscaledTime - openedAt >= AutoPickDelay)
         {
             autoPicked = true;
+            // 【2026-11-01】超时波「强化」被灰掉时，无头自动不能直调 Pick(0) —— 那会绕过
+            //   interactable=false 白送一次强化，让无头验收假通过。改走「修补」。
+            if (!upgradeAllowed && autoPickOption == 0)
+            {
+                Debug.Log("[P3-11·来源] 无头自动：本波超时强化不可选 → 改选 1（修补）");
+                Pick(1);
+                return;
+            }
             Debug.Log("[P3-11·来源] 无头自动（isBatchMode）→ " + autoPickOption);
             Pick(autoPickOption);
             return;
