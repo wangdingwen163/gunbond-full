@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2cf";
+    public const string RunVersion = "0.2cg";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -81,6 +81,11 @@ public class LevelDirector : MonoBehaviour
     public float betweenWaveGap = 1.2f;  // 【P3-12】同一关内 波与波 之间的短喘息（不给强化）
     public float waveClearDelay = 1.2f;
     public float waveTimeout = 55f;     // 【P3-7】原来 150s -> 0 输出时空转 2.5 分钟；收窄到 55s
+    // 【甲·2026-11-01】保底时间：最后一只出场后再给这么多秒。
+    //   证据（19:32 局）：L2/L3 超时残留的巨像 nav=on-nav / 路径=有 / 距玩家 8~10m ——
+    //   不是卡住，是**血太厚没打完**。deadline 从「开波 +55s」改成「max(开波+55s, 末只出场+25s)」。
+    //   新增字段，C# 默认值直接生效（不动已烘死的场景）。
+    public float waveSpawnGrace = 25f;
     public float bossTimeout = 120f;    // 【P3-7】首领阶段上限（原来写死 240s）
 
     [Header("弹药节奏（P3-7 / ISS-23）")]
@@ -279,6 +284,7 @@ public class LevelDirector : MonoBehaviour
     float phaseEnd;
     float deadline;
     float lastSpawnAt;
+    bool deadlineExtended;
     float runStartAt;
     int killsAtStart;
     int offersAtStart;
@@ -665,6 +671,7 @@ public class LevelDirector : MonoBehaviour
         waveTotal = list.Count;
         phase = Phase.Fighting;
         deadline = Time.time + waveTimeout;
+        deadlineExtended = false;
         lastSpawnAt = Time.time - 999f;
         float stepNow = Mathf.Max(betweenSpawn, w.window / Mathf.Max(1, waveTotal));
         Trace("开波 " + w.name + "：共 " + waveTotal + " 只，摊在 " + w.window.ToString("F1") + "s 里出场"
@@ -695,6 +702,20 @@ public class LevelDirector : MonoBehaviour
         {
             SpawnOne(queue.Dequeue());
             lastSpawnAt = Time.time;
+            deadlineExtended = false;      // 退了预备又出新怪 -> 允许按新的末只重算
+        }
+
+        // 【甲】保底：队列清空后，结算时间不得早于「末只出场 + waveSpawnGrace」
+        if (queue.Count == 0 && !deadlineExtended)
+        {
+            deadlineExtended = true;
+            float need = lastSpawnAt + waveSpawnGrace;
+            if (need > deadline)
+            {
+                Trace("  保底延长：末只出场 " + lastSpawnAt.ToString("F1") + "s → 结算 "
+                    + need.ToString("F1") + "s（+" + (need - deadline).ToString("F1") + "s）");
+                deadline = need;
+            }
         }
 
         if (queue.Count == 0 && AliveCount() == 0 && Time.time - lastSpawnAt > waveClearDelay)
