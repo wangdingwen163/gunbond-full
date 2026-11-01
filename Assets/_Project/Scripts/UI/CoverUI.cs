@@ -699,12 +699,7 @@ public class CoverUI : MonoBehaviour
     {
         if (tutorialPanel != null)
             tutorialPanel.SetActive(false);
-        if (hiddenForTutorial != null)
-        {
-            for (int i = 0; i < hiddenForTutorial.Length; i++)
-                if (hiddenForTutorial[i] != null) hiddenForTutorial[i].SetActive(true);
-            hiddenForTutorial = null;
-        }
+        RestoreHiddenForTutorial();
         Time.timeScale = 0f;
     }
 
@@ -720,6 +715,28 @@ public class CoverUI : MonoBehaviour
         if (tutorialPanel != null)
             tutorialPanel.SetActive(false);
         HideOldStart();
+        // 【P4-5d · 2026-11-01 真凶】EnterTutorial 把主画布下**所有**兄弟都关了
+        //   （含 IntermissionCanvas / Hud / GunSelectUI 根），但以前只有 CloseTutorial 还原。
+        //   走「跳过教程直接开局」这条路 → 那批对象**永远回不来** ⇒ 第一次关间休整
+        //   日志说"打开了"、屏幕却空、鼠标点不动、Esc 也不出暂停菜单（关不了游戏）。
+        RestoreHiddenForTutorial();
+    }
+
+    /// <summary>把 EnterTutorial 收起来的那批主画布子节点放回来（幂等）。</summary>
+    void RestoreHiddenForTutorial()
+    {
+        if (hiddenForTutorial == null)
+            return;
+        int n = 0;
+        for (int i = 0; i < hiddenForTutorial.Length; i++)
+        {
+            if (hiddenForTutorial[i] == null)
+                continue;
+            hiddenForTutorial[i].SetActive(true);
+            n++;
+        }
+        hiddenForTutorial = null;
+        Debug.Log("[CoverUI] 教程期间隐藏的 " + n + " 个主画布子节点已还原");
     }
 
     void HideOldStart()

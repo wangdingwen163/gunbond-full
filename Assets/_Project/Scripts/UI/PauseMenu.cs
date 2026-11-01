@@ -128,8 +128,15 @@ public class PauseMenu : MonoBehaviour
         if (player == null || player.ispd)
             return false;
 
+        // 【P4-5d】uiOpen 只是门闩。若它卡在 true 而对应面板其实不在屏上
+        //   （11-01 实测：父画布被教程流程整块关掉）⇒ 再拦 Esc 就把玩家彻底锁死，
+        //   既点不动也退不出。
         if (BuffRuntime.uiOpen)
-            return false;
+        {
+            if (IntermissionUI.IsLive || BuffChoiceUI.IsLive)
+                return false;
+            Debug.LogWarning("[PauseMenu] uiOpen=true 但没有任何面板活着 → 放行 Esc");
+        }
 
         if (UpgradeManager.instance != null)
         {

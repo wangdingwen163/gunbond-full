@@ -6,6 +6,16 @@ public class BuffChoiceUI : MonoBehaviour
 {
     public static BuffChoiceUI instance;
 
+    /// <summary>【P4-5d】面板真的在屏上（不只是门闩）。</summary>
+    public static bool IsLive
+    {
+        get
+        {
+            BuffChoiceUI i = instance;
+            return i != null && i.panel != null && i.panel.activeInHierarchy;
+        }
+    }
+
     GameObject panel;
     GameObject[] cards = new GameObject[3];
     Image[] cardImgs = new Image[3];    // 【P2-C5b】锁定期间卡片变暗，解锁后变亮

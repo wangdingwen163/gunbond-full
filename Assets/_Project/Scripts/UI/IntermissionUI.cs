@@ -25,7 +25,9 @@ public class IntermissionUI : MonoBehaviour
         get
         {
             IntermissionUI i = instance;
-            return i != null && i.panel != null && i.panel.activeSelf;
+            // 【P4-5d】必须 activeInHierarchy：只问 activeSelf 时，父画布被关掉也照样返回 true，
+            //   导演的 8s 看门狗因此永远不触发 → 永久停摆。
+            return i != null && i.panel != null && i.panel.activeInHierarchy;
         }
     }
 
@@ -37,6 +39,7 @@ public class IntermissionUI : MonoBehaviour
     const float AutoPickDelay = 2f;
 
     GameObject panel;
+    GameObject canvasGo;   // 【P4-5d】IntermissionCanvas 本体：父节点被关掉时 panel.SetActive 是无效的
     bool built;
     Font font;
     Sprite white;
@@ -137,6 +140,13 @@ public class IntermissionUI : MonoBehaviour
             }
         }
 
+        // 【P4-5d】父画布可能被别的面板整块关掉（教程流程会关主画布所有兄弟）
+        //   → 只 panel.SetActive(true) 屏幕上仍然是空的。先把自己这层抬起来。
+        if (canvasGo != null && !canvasGo.activeSelf)
+        {
+            canvasGo.SetActive(true);
+            Debug.LogWarning("[P3-11] 休整画布此前是关的 → 已强制打开");
+        }
         panel.SetActive(true);
         IsOpen = true;
         openedAt = Time.unscaledTime;
@@ -225,8 +235,8 @@ public class IntermissionUI : MonoBehaviour
     {
         try
         {
-            Canvas[] all = Object.FindObjectsOfType<Canvas>();
-            Debug.Log("[UIDump] Canvas 总数 = " + all.Length);
+            Canvas[] all = Object.FindObjectsOfType<Canvas>(true);   // 【P4-5d】含未激活的
+            Debug.Log("[UIDump] Canvas 总数 = " + all.Length + "（含未激活）");
             for (int i = 0; i < all.Length; i++)
             {
                 Canvas c = all[i];
@@ -234,6 +244,7 @@ public class IntermissionUI : MonoBehaviour
                 RectTransform crt = c.transform as RectTransform;
                 Debug.Log("[UIDump]  " + c.name
                     + " enabled=" + c.enabled
+                    + " activeSelf=" + c.gameObject.activeSelf
                     + " activeInHierarchy=" + c.gameObject.activeInHierarchy
                     + " renderMode=" + c.renderMode
                     + " order=" + c.sortingOrder
@@ -246,6 +257,7 @@ public class IntermissionUI : MonoBehaviour
             {
                 RectTransform prt = panel.transform as RectTransform;
                 Debug.Log("[UIDump] 本面板 activeSelf=" + panel.activeSelf
+                    + " activeInHierarchy=" + panel.activeInHierarchy
                     + (prt != null ? " rect=" + prt.rect.width.ToString("F0") + "x" + prt.rect.height.ToString("F0")
                         + " lossyScale=" + prt.lossyScale.ToString("F3") : "")
                     + " parent=" + (panel.transform.parent != null ? panel.transform.parent.name : "<root>"));
@@ -280,6 +292,7 @@ public class IntermissionUI : MonoBehaviour
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
         }
+        canvasGo = go;
         var canvas = go.AddComponent<Canvas>();
         canvas.overrideSorting = true;
         canvas.sortingOrder = hudSortingOrder;

@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2bu";
+    public const string RunVersion = "0.2bv";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -428,10 +428,10 @@ public class LevelDirector : MonoBehaviour
                     break;
                 }
                 if (upgradeSince < 0f) upgradeSince = Time.time;
-                if (Time.time - upgradeSince > 8f)
+                if (Time.time - upgradeSince > 3f)
                 {
                     int pick = Mathf.Clamp(IntermissionUI.autoPickOption, 0, 2);
-                    Trace("【看门狗】休整面板 8s 未就绪 → 强制选项 " + pick);
+                    Trace("【看门狗】休整面板 3s 不在屏上 → 强制选项 " + pick);
                     upgradeSince = -1f;
                     IntermissionUI.IsOpen = false;
                     BuffRuntime.uiOpen = false;
