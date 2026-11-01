@@ -35,9 +35,9 @@ public class ResultScreenUI : MonoBehaviour
     GameObject panel;
     Text titleText;
     Text subText;
-    Text[] rowValues = new Text[5];
+    Text[] rowValues = new Text[6];
     static readonly string[] RowNames = new string[]
-    { "击杀数", "存活用时", "强化次数", "新发现融合", "材料峰值" };
+    { "击杀数", "存活用时", "强化次数", "新发现融合", "材料峰值", "本局残响" };
 
     Font uiFont;
     Sprite whiteSprite;
@@ -154,6 +154,9 @@ public class ResultScreenUI : MonoBehaviour
         rowValues[2].text = st.upgrades + " 次";
         rowValues[3].text = st.newFusions + " 种   （图鉴 " + st.codexFound + " / " + st.codexTotal + "）";
         rowValues[4].text = st.peakMaterial + "";
+        // 【P4-5c】残响：本局 +N（累计 M）
+        rowValues[5].text = "+" + st.echo + "   （累计 " + SaveSystem.Data.echo + "）";
+        rowValues[5].color = new Color(1f, 0.82f, 0.35f);
 
         rowValues[3].fontSize = 24;
 

@@ -248,9 +248,11 @@ public class CoverUI : MonoBehaviour
             new Color(0.28f, 0.28f, 0.3f, 0.95f), EnterTutorial, center);
         CreateMenuButton(panel.transform, "设置", new Vector2(0f, -310f),
             new Color(0.22f, 0.22f, 0.24f, 0.95f), OpenSettings, center);
-        // 【P4-5b】军械库：残响消费入口
-        CreateMenuButton(panel.transform, "军械库", new Vector2(0f, -390f),
+        // 【P4-5b】军械库：残响消费入口；【P4-5c】档案与它并排（避免第 6 个按钮掉出屏幕）
+        CreateMenuButton(panel.transform, "军械库", new Vector2(-195f, -390f),
             new Color(0.72f, 0.55f, 0.16f, 0.95f), OpenArmory, center);
+        CreateMenuButton(panel.transform, "档案", new Vector2(195f, -390f),
+            new Color(0.26f, 0.30f, 0.34f, 0.95f), OpenStats, center);
         CreateMenuButton(panel.transform, "退出游戏", new Vector2(0f, -470f),
             new Color(0.34f, 0.16f, 0.16f, 0.95f), QuitGame, center);
 
@@ -259,6 +261,14 @@ public class CoverUI : MonoBehaviour
         BuildArmory(panel.transform);
         // 【自测】GB_ARMORY=1 开机直接打开军械库（验收面板用）
         if (System.Environment.GetEnvironmentVariable("GB_ARMORY") == "1") OpenArmory();
+        // 【自测】GB_STATS=1 开机直接打开档案（验收统计页用）
+        if (System.Environment.GetEnvironmentVariable("GB_STATS") == "1") OpenStats();
+        // 【自测】GB_CODEX=1 开机直接打开图鉴（验收三 tab 用）
+        if (System.Environment.GetEnvironmentVariable("GB_CODEX") == "1")
+        {
+            CodexUI.EnsureExists();
+            if (CodexUI.instance != null) CodexUI.instance.Show();
+        }
     }
 
 
@@ -373,6 +383,12 @@ public class CoverUI : MonoBehaviour
         Debug.Log("[军械库] " + node + " -> " + msg);
         if (!ok) UiSfx.Click();
         RefreshArmory();
+    }
+
+    public void OpenStats()
+    {
+        StatsUI.EnsureExists();
+        if (StatsUI.instance != null) StatsUI.instance.Show();
     }
 
     public void OpenArmory()

@@ -30,6 +30,10 @@ public class CodexUI : MonoBehaviour
 
     GameObject root;
     GameObject grid;
+    // 【P4-5c】三 tab：融合（原有网格）/ 敌人 / 词条
+    GameObject enemyPanel, matPanel;
+    Text enemyText, matText;
+    Button[] tabBtns;
     Text countText;
     Text detailText;
     Font font;
@@ -96,8 +100,84 @@ public class CodexUI : MonoBehaviour
             return;
 
         Refresh();
+        ShowTab(0);   // 【P4-5c】每次打开回到「融合」页
         root.SetActive(true);
         UiSfx.Open();   // 【P2.5-80】
+    }
+
+    /// <summary>【P4-5c】切换 tab：0=融合 1=敌人 2=词条</summary>
+    public void ShowTab(int tab)
+    {
+        if (grid == null) return;
+        grid.SetActive(tab == 0);
+        if (enemyPanel != null) enemyPanel.SetActive(tab == 1);
+        if (matPanel != null) matPanel.SetActive(tab == 2);
+        if (tab == 1) RefreshEnemyTab();
+        if (tab == 2) RefreshMatTab();
+
+        if (countText != null)
+        {
+            if (tab == 0) countText.text = "";
+            else if (tab == 1) countText.text = "已遇到 " + SeenEnemyCount() + " / 3 类（含首领另计）";
+            else countText.text = "材料 " + (mats != null ? mats.Count : 0) + " 种";
+        }
+        Debug.Log("[图鉴] tab=" + tab);
+    }
+
+    static int SeenEnemyCount()
+    {
+        int n = 0;
+        for (int i = 0; i < 3; i++) if (MetaProgress.EnemySeen((EnemyKind)i)) n++;
+        return n;
+    }
+
+    void RefreshEnemyTab()
+    {
+        if (enemyText == null) return;
+        string[] names = { "兔 · 突袭兵", "熊 · 盾卫 / 法师 / 召唤者", "象 · 巨像" };
+        string[] tips =
+        {
+            "成群、跑得快；先清边缘，别被绕后",
+            "盾兵要绕后打（正面减伤 60%）；法师优先点掉",
+            "免疫控制（冰冻/减速无效）+ 骨甲（每次受伤先扣 3）⇒ 换高单发或穿透"
+        };
+        string[] firstSeen = { "第 1 层", "第 2 层", "第 2 层（分波起）" };
+
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < 3; i++)
+        {
+            bool seen = MetaProgress.EnemySeen((EnemyKind)i);
+            sb.AppendLine("<b>" + (seen ? names[i] : "？？？　（未遇到）") + "</b>");
+            if (seen)
+            {
+                sb.AppendLine("　首次： " + firstSeen[i]);
+                sb.AppendLine("　<color=#c8b06a>打法： " + tips[i] + "</color>");
+            }
+            else
+            {
+                sb.AppendLine("　<color=#777>继续通关就会遇到</color>");
+            }
+            sb.AppendLine();
+        }
+        enemyText.text = sb.ToString();
+    }
+
+    void RefreshMatTab()
+    {
+        if (matText == null) return;
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < mats.Count; i++)
+        {
+            var m = mats[i];
+            if (m == null) continue;
+            bool unlocked = MetaUnlock.IsMaterialUnlocked(m.id);
+            sb.AppendLine("<b>" + m.displayName + "</b>　"
+                + (unlocked ? "<color=#8fd18f>已解锁</color>" : "<color=#c96a5a>未解锁（军械库）</color>"));
+            if (!string.IsNullOrEmpty(m.description))
+                sb.AppendLine("　" + m.description);
+            sb.AppendLine();
+        }
+        matText.text = sb.ToString();
     }
 
     public void Hide()
@@ -178,8 +258,43 @@ public class CodexUI : MonoBehaviour
         countText = CreateLabel(root.transform, "Count", "", 24, FontStyle.Bold, new Color(0.95f, 0.78f, 0.35f), TextAnchor.MiddleCenter);
         SetRect(countText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(900f, 34f));
 
+        // 【P4-5c】tab 条
+        tabBtns = new Button[3];
+        string[] tabNames = { "融合", "敌人", "词条" };
+        for (int i = 0; i < 3; i++)
+        {
+            int idx = i;
+            var tb = CreateUI("Tab" + i, root.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(-210f + i * 210f, -128f), new Vector2(190f, 44f));
+            var timg = tb.AddComponent<Image>();
+            timg.sprite = white;
+            timg.color = new Color(0.22f, 0.22f, 0.25f, 0.95f);
+            var tbtn = tb.AddComponent<Button>();
+            tbtn.targetGraphic = timg;
+            tbtn.onClick.AddListener(() => ShowTab(idx));
+            var ttxt = CreateLabel(tb.transform, "T", tabNames[i], 22, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+            SetRect(ttxt.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            tabBtns[i] = tbtn;
+        }
+
         grid = CreateUI("Grid", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0f, 8f), new Vector2(GridW, GridH));
+
+        // 敌人 / 词条 两个文本面板（与网格同区，互斥显示）
+        enemyPanel = CreateUI("EnemyPanel", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 8f), new Vector2(GridW, GridH));
+        enemyText = CreateLabel(enemyPanel.transform, "T", "", 24, FontStyle.Normal,
+            new Color(0.9f, 0.89f, 0.86f), TextAnchor.UpperLeft);
+        SetRect(enemyText.rectTransform, Vector2.zero, Vector2.one, new Vector2(40f, 0f), new Vector2(-80f, 0f));
+
+        matPanel = CreateUI("MatPanel", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 8f), new Vector2(GridW, GridH));
+        matText = CreateLabel(matPanel.transform, "T", "", 24, FontStyle.Normal,
+            new Color(0.9f, 0.89f, 0.86f), TextAnchor.UpperLeft);
+        SetRect(matText.rectTransform, Vector2.zero, Vector2.one, new Vector2(40f, 0f), new Vector2(-80f, 0f));
+
+        enemyPanel.SetActive(false);
+        matPanel.SetActive(false);
 
         float halfW = GridW * 0.5f;
         float halfH = GridH * 0.5f;

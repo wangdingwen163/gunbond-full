@@ -248,6 +248,7 @@ public class EnemyHealth : MonoBehaviour
         if (enecollider == null) enecollider = gameObject.AddComponent<CapsuleCollider>();
 
         kind = BuffRuntime.DetectKind(gameObject);
+        MetaProgress.NoteEnemySeen(kind);   // 【P4-5c】图鉴「敌人」页用
         baseHp = starth;
         maxHp = starth;                     // 【P2-A2】默认最大生命 = 当前生命
         baseScale = transform.localScale;

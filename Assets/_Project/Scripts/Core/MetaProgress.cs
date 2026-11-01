@@ -66,6 +66,43 @@ public static class MetaProgress
         SaveSystem.MarkDirty();
     }
 
+    // ---------------- 【P4-5c】图鉴：已见记录 ----------------
+
+    public static void NoteEnemySeen(EnemyKind k)
+    {
+        var d = SaveSystem.Data;
+        SaveSystem.EnsureMetaDefaults(d);
+        int bit = 1 << (int)k;
+        if ((d.seenEnemyMask & bit) != 0) return;
+        d.seenEnemyMask |= bit;
+        SaveSystem.MarkDirty();
+        Debug.Log("[图鉴] 首次见到敌人 " + k);
+    }
+
+    public static bool EnemySeen(EnemyKind k)
+    {
+        var d = SaveSystem.Data;
+        return d != null && (d.seenEnemyMask & (1 << (int)k)) != 0;
+    }
+
+    public static void NoteMaterialSeen(int materialIndex)
+    {
+        var d = SaveSystem.Data;
+        SaveSystem.EnsureMetaDefaults(d);
+        if (materialIndex < 0 || materialIndex >= 31) return;
+        int bit = 1 << materialIndex;
+        if ((d.seenMaterialMask & bit) != 0) return;
+        d.seenMaterialMask |= bit;
+        SaveSystem.MarkDirty();
+        Debug.Log("[图鉴] 首次触发材料 #" + materialIndex);
+    }
+
+    public static bool MaterialSeen(int materialIndex)
+    {
+        var d = SaveSystem.Data;
+        return d != null && (d.seenMaterialMask & (1 << materialIndex)) != 0;
+    }
+
     /// <summary>调试：GB_ECHO_DEBUG=N 直接加/清零残响（仅 dev）</summary>
     public static void DebugAdjust(int delta)
     {

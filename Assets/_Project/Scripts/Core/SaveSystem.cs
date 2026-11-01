@@ -30,6 +30,8 @@ public class SaveData
     public int echo;              // 残响：局外唯一货币，结算时一次性入账
     public int unlockMask;        // 【P4-5b】解锁树位掩码（第 n 个节点 = 1 << (n-1)）
     public int preferredTier;     // 【P4-5b】玩家选的难度（会被 MaxTier 夹住）
+    public int seenEnemyMask;     // 【P4-5c】图鉴：见过的敌人（1<<EnemyKind）
+    public int seenMaterialMask;  // 【P4-5c】图鉴：触发过的材料位掩码（按 WeaponDatabase.materials 顺序）
     public int totalWins;         // 通关次数（用于通关率）
     public int bestLevel;         // 最高到达层（1~5）
     public int[] runsAtLevel = new int[5];   // 每层到达次数（统计页 5 根横条）
