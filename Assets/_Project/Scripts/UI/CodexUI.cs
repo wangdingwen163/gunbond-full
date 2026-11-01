@@ -137,7 +137,7 @@ public class CodexUI : MonoBehaviour
     void RefreshEnemyTab()
     {
         if (enemyText == null) return;
-        string[] names = { "兔 · 突袭兵", "熊 · 盾卫 / 法师 / 召唤者", "象 · 巨像" };
+        string[] names = { "突袭兵", "盾卫 · 法师 · 召唤者", "巨像" };
         string[] tips =
         {
             "成群、跑得快；先清边缘，别被绕后",

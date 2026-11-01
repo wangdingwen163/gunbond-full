@@ -182,9 +182,9 @@ public static class BuffRuntime
     {
         switch (kind)
         {
-            case EnemyKind.Bear: return "熊 (Bear)";
-            case EnemyKind.Elephant: return "大象 (Elephant)";
-            default: return "兔子 (Bunny)";
+            case EnemyKind.Bear: return "盾卫";
+            case EnemyKind.Elephant: return "巨像";
+            default: return "突袭兵";
         }
     }
 
@@ -581,8 +581,8 @@ public static class BuffRuntime
         // 【P3-14 · C 方案】象卡：代价立刻兑现 —— 标题/描述都写明「它会来」
         if (offer.enemyKind == EnemyKind.Elephant)
         {
-            offer.enemyTitle = "大象 变强 + 会来";
-            offer.enemyDesc = offer.enemyDesc + $"；并额外多出 {ElephantCardExtra} 只大象";
+            offer.enemyTitle = "巨像 变强 + 会来";
+            offer.enemyDesc = offer.enemyDesc + $"；并额外多出 {ElephantCardExtra} 只巨像";
         }
     }
 

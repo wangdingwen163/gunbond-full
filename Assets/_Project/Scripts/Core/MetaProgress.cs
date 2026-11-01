@@ -76,7 +76,8 @@ public static class MetaProgress
         if ((d.seenEnemyMask & bit) != 0) return;
         d.seenEnemyMask |= bit;
         SaveSystem.MarkDirty();
-        Debug.Log("[图鉴] 首次见到敌人 " + k);
+        Debug.Log("[图鉴] 首次见到敌人 " + (k == EnemyKind.Bunny ? "突袭兵"
+            : (k == EnemyKind.Bear ? "盾卫" : "巨像")));
     }
 
     public static bool EnemySeen(EnemyKind k)

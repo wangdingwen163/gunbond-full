@@ -50,9 +50,9 @@ public class TipToast : MonoBehaviour
     public static void ShowEnemyTip(EnemyKind k)
     {
         string text;
-        if (k == EnemyKind.Bunny) text = "兔 · 突袭兵：成群的快怪，先清边缘别被绕后";
-        else if (k == EnemyKind.Bear) text = "熊 · 盾卫：正面减伤 60%，绕到侧后打才痛";
-        else text = "象 · 巨像：免疫控制（冰冻/减速无效）+ 骨甲，换高单发或穿透";
+        if (k == EnemyKind.Bunny) text = "突袭兵：成群的快怪，先清边缘别被绕后";
+        else if (k == EnemyKind.Bear) text = "盾卫：正面减伤 60%，绕到侧后打才痛";
+        else text = "巨像：免疫控制（冰冻/减速无效）+ 骨甲，换高单发或穿透";
         Show(text);
     }
 

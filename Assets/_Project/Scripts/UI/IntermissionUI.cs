@@ -45,6 +45,8 @@ public class IntermissionUI : MonoBehaviour
     Sprite white;
     Text titleText;
     Text subText;
+    Button[] optBtns = new Button[3];   // 【甲】超时那波要把「强化」灰掉
+    bool upgradeAllowed = true;
 
     static float openedAt;
     static bool autoPicked;
@@ -95,7 +97,11 @@ public class IntermissionUI : MonoBehaviour
         }
 
         // 【诊断】记录来源：到底是键盘、鼠标，还是没人按
-        if (Input.GetKeyDown(KeyCode.Alpha1)) { Debug.Log("[P3-11·来源] 键盘 1"); Pick(0); }
+        if (Input.GetKeyDown(KeyCode.Alpha1))
+        {
+            if (!upgradeAllowed) Debug.Log("[P3-11] 本波超时，强化不可选");
+            else { Debug.Log("[P3-11·来源] 键盘 1"); Pick(0); }
+        }
         else if (Input.GetKeyDown(KeyCode.Alpha2)) { Debug.Log("[P3-11·来源] 键盘 2"); Pick(1); }
         else if (Input.GetKeyDown(KeyCode.Alpha3)) { Debug.Log("[P3-11·来源] 键盘 3"); Pick(2); }
         else if (Input.GetKeyDown(KeyCode.Keypad1)) { Debug.Log("[P3-11·来源] 小键盘 1"); Pick(0); }
@@ -106,6 +112,14 @@ public class IntermissionUI : MonoBehaviour
     /// <summary>关清波后由 LevelDirector 调。no = 0 基。</summary>
     public void Open(int no, int total)
     {
+        Open(no, total, true);
+    }
+
+    /// <summary>【甲·2026-11-01】allowUpgrade=false 时（那一波超时了）照样开面板，
+    ///   但「强化」灰掉 —— 惩罚落在"变强"上，不落在"保命"上。</summary>
+    public void Open(int no, int total, bool allowUpgrade)
+    {
+        upgradeAllowed = allowUpgrade;
         // 【2026-10-27】场景重载后 `built` 可能还是 true、但 panel 已随旧场景销毁 →
         //   之前会在 `if (panel == null) return;` 静默返回（日志有「打开」却没有面板）。
         if (built && panel == null) { built = false; }
@@ -151,6 +165,20 @@ public class IntermissionUI : MonoBehaviour
             canvasGo.SetActive(true);
             Debug.LogWarning("[P3-11] 休整画布此前是关的 → 已强制打开");
         }
+        // 【甲】超时波：强化不可点，并把文案说清楚（不然玩家以为坏了）
+        if (optBtns[0] != null)
+        {
+            optBtns[0].interactable = allowUpgrade;
+            Text t0 = optBtns[0].GetComponentInChildren<Text>();
+            Transform n0 = optBtns[0].transform.Find("N");
+            if (t0 != null) t0.color = allowUpgrade ? new Color(1f, 0.97f, 0.92f) : new Color(0.62f, 0.60f, 0.56f);
+            if (n0 != null)
+            {
+                Text nt = n0.GetComponent<Text>();
+                if (nt != null) nt.text = allowUpgrade ? "变强的同时，敌人也会跟着变强" : "本波超时 · 这次不给强化";
+            }
+        }
+
         panel.SetActive(true);
         IsOpen = true;
         openedAt = Time.unscaledTime;
@@ -380,7 +408,7 @@ public class IntermissionUI : MonoBehaviour
         for (int i = 0; i < 3; i++)
         {
             int captured = i;
-            MakeButton(card.transform, "Opt" + i, labels[i], notes[i], cols[i],
+            optBtns[i] = MakeButton(card.transform, "Opt" + i, labels[i], notes[i], cols[i],
                 new Vector2(0f, -170f - i * 116f), new Vector2(760f, 96f),
                 () => { Debug.Log("[P3-11·来源] 鼠标点选项 " + captured); Pick(captured); });
         }

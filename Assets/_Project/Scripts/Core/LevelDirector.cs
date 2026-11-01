@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2ce";
+    public const string RunVersion = "0.2cf";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -747,12 +747,14 @@ public class LevelDirector : MonoBehaviour
 
         // 【P3-10】② 超时**不再白送**强化；【P3-12】③ 只有「这一关的最后一波」才开休整面板。
         bool levelEnd = IsLevelEnd(waveIndex);
-        if (levelEnd && !timeout)
+        // 【甲·2026-11-01】超时也开休整面板（原来超时=整个面板跳过，L3/L4/L5 一次休整都没有）。
+        //   惩罚改成"强化不可选"，补给/修补照给 —— 不掉血进下一关。
+        if (levelEnd)
         {
             phase = Phase.Upgrade;
             IntermissionUI.EnsureExists();                      // 【P3-11 · 小改】关间休整
             if (IntermissionUI.instance != null)
-                IntermissionUI.instance.Open(waves[waveIndex].level - 1, LevelCount());
+                IntermissionUI.instance.Open(waves[waveIndex].level - 1, LevelCount(), !timeout);
             else BuffRuntime.GrantOffer();                      // 兜底：面板没建起来就按老规矩白送
             Trace("-> 关间休整（第 " + waves[waveIndex].level + " 关 / 共 " + LevelCount() + " 关）");
         }
