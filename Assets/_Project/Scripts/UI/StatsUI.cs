@@ -111,55 +111,64 @@ public class StatsUI : MonoBehaviour
 
     void Refresh()
     {
+        if (body != null) body.text = BuildText();
+    }
+
+    /// <summary>【A 包】战绩正文 —— 档案页与图鉴「战绩」tab 共用这一份。
+    ///
+    /// 只留「我多强 / 我集齐了多少」：砍掉每层到达率与武器使用局数
+    /// （那是调优用的 telemetry，玩家看不懂也不关心）。</summary>
+    public static string BuildText()
+    {
         var d = SaveSystem.Data;
-        if (d == null || body == null) return;
+        if (d == null) return "";
         SaveSystem.EnsureMetaDefaults(d);
 
-        var sb = new StringBuilder();
-        float rate = d.totalRuns > 0 ? (100f * d.totalWins / d.totalRuns) : 0f;
-        sb.AppendLine("总局数 <b>" + d.totalRuns + "</b>　·　通关 <b>" + d.totalWins + "</b> 次（" + rate.ToString("F0") + "%）");
-        sb.AppendLine("累计击杀 <b>" + d.totalKills + "</b>　·　最高层 <b>" + d.bestLevel + "</b>　·　最高分 <b>" + d.bestScore + "</b>");
-        sb.AppendLine("残响 <b>" + d.echo + "</b>　（在军械库消费）");
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("<b>这里是你的历史战绩</b> —— 看你打得怎么样、还差多少收集。");
         sb.AppendLine();
 
-        sb.AppendLine("<b>每层到达率</b>");
-        int maxReach = 1;
-        for (int i = 0; i < d.runsAtLevel.Length; i++) if (d.runsAtLevel[i] > maxReach) maxReach = d.runsAtLevel[i];
-        for (int i = 0; i < d.runsAtLevel.Length; i++)
-        {
-            int v = d.runsAtLevel[i];
-            int bars = Mathf.Clamp(Mathf.RoundToInt(18f * v / maxReach), 0, 18);
-            sb.AppendLine("  第 " + (i + 1) + " 层  " + new string('█', bars) + new string('·', 18 - bars) + "  " + v);
-        }
+        int total = d.totalRuns;
+        float rate = total > 0 ? (100f * d.totalWins / total) : 0f;
+
+        sb.AppendLine("<color=#d8b45a><b>【总览】</b></color>");
+        sb.AppendLine("  总局数　<b>" + total + "</b>　·　通关　<b>" + d.totalWins + "</b> 次（" + rate.ToString("F0") + "%）");
+        sb.AppendLine("  最高层　<b>" + d.bestLevel + "</b>　·　最高分　<b>" + d.bestScore + "</b>　·　累计击杀　<b>" + d.totalKills + "</b>");
+        sb.AppendLine("  <color=#8a8a8a>通关率低很正常：第 3 层起压力陡增，能到第 4 层就算上手了。</color>");
         sb.AppendLine();
 
-        sb.AppendLine("<b>武器使用（局）</b>");
-        WeaponDatabase db = Resources.Load<WeaponDatabase>("Data/WeaponDatabase");
-        if (db != null && db.starterWeapons != null)
-        {
-            for (int i = 0; i < db.starterWeapons.Count && i < d.gunUseCount.Length; i++)
-            {
-                var w = db.starterWeapons[i];
-                string nm = w != null ? w.displayName : ("#" + i);
-                sb.AppendLine("  " + nm + "　" + d.gunUseCount[i]);
-            }
-        }
+        int unlocked = 0;
+        for (int i = 0; i < MetaUnlock.Nodes.Length; i++)
+            if (MetaUnlock.IsUnlocked(MetaUnlock.Nodes[i].node)) unlocked++;
+
+        sb.AppendLine("<color=#d8b45a><b>【收集】</b></color>");
+        sb.AppendLine("  军械库解锁　<b>" + unlocked + " / " + MetaUnlock.Nodes.Length + "</b>　（残响 " + d.echo + "，在封面「军械库」里花）");
+        sb.AppendLine("  融合图鉴　<b>" + FusionCodex.Count + "</b> 种已发现");
+        sb.AppendLine("  <color=#8a8a8a>解锁只给新的选择（更多枪 / 材料 / 难度），不给永久数值强化。</color>");
         sb.AppendLine();
 
-        sb.AppendLine("<b>最近 5 局</b>");
+        sb.AppendLine("<color=#d8b45a><b>【残响】</b></color>");
+        sb.AppendLine("  当前 <b>" + d.echo + "</b>　（层数×40 + 击杀×0.5 + 通关 120）");
+        sb.AppendLine("  <color=#8a8a8a>每局结束自动结算，只能用来解锁，不会消失。</color>");
+        sb.AppendLine();
+
+        sb.AppendLine("<color=#d8b45a><b>【最近 5 局】</b></color>");
         if (d.recentRuns == null || d.recentRuns.Length == 0)
-            sb.AppendLine("  （还没有记录）");
+            sb.AppendLine("  <color=#777>（还没有记录）</color>");
         else
         {
+            bool any = false;
             for (int i = 0; i < d.recentRuns.Length; i++)
             {
                 var r = d.recentRuns[i];
                 if (r == null) continue;
+                any = true;
                 sb.AppendLine("  第 " + r.level + " 层　" + r.kills + " 杀　" + Mathf.RoundToInt(r.seconds) + "s　"
-                    + (r.win ? "通关" : "阵亡") + "　+" + r.echo);
+                    + (r.win ? "<color=#8fd18f>通关</color>" : "阵亡") + "　+" + r.echo);
             }
+            if (!any) sb.AppendLine("  <color=#777>（还没有记录）</color>");
         }
-        body.text = sb.ToString();
+        return sb.ToString();
     }
 
     // ---------------- 小工具 ----------------

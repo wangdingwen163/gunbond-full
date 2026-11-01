@@ -6,6 +6,8 @@ using UnityEngine.UI;
 public class CoverUI : MonoBehaviour
 {
     public static CoverUI instance;
+    Text armoryBtnText;      // 【A 包】封面按钮上的残响数字
+    int lastEchoShown = -1;
     public static bool isOpen;
     public static bool skipToGunSelect;
     public static bool hideTutorial;
@@ -84,6 +86,17 @@ public class CoverUI : MonoBehaviour
             LogLayoutDiag();
 
         Watchdog();
+        RefreshArmoryBadge();   // 【A 包】「军械库 · 320」
+    }
+
+    void RefreshArmoryBadge()
+    {
+        if (armoryBtnText == null) return;
+        var d = SaveSystem.Data;
+        int e = d != null ? d.echo : 0;
+        if (e == lastEchoShown) return;
+        lastEchoShown = e;
+        armoryBtnText.text = "军械库  ·  " + e;
     }
 
     float watchdogAt = -1f;
@@ -242,23 +255,26 @@ public class CoverUI : MonoBehaviour
         //   实测「开始」落在 y724..782，而屏高只有 727 → 完全在屏幕外、点不到。
         //   改成中心锚定后，无论画布多大/被怎么推，按钮都在屏幕中央附近，点得到。
         var center = new Vector2(0.5f, 0.5f);
-        CreateMenuButton(panel.transform, "开始", new Vector2(0f, -150f),
-            new Color(0.72f, 0.28f, 0.08f, 0.95f), StartGameSkipTutorial, center);
-        CreateMenuButton(panel.transform, "进入教程", new Vector2(0f, -230f),
-            new Color(0.28f, 0.28f, 0.3f, 0.95f), EnterTutorial, center);
-        CreateMenuButton(panel.transform, "设置", new Vector2(0f, -310f),
-            new Color(0.22f, 0.22f, 0.24f, 0.95f), OpenSettings, center);
-        // 【P4-5b】军械库：残响消费入口；【P4-5c】档案与它并排（避免第 6 个按钮掉出屏幕）
-        CreateMenuButton(panel.transform, "军械库", new Vector2(-195f, -390f),
-            new Color(0.72f, 0.55f, 0.16f, 0.95f), OpenArmory, center);
-        CreateMenuButton(panel.transform, "档案", new Vector2(195f, -390f),
-            new Color(0.26f, 0.30f, 0.34f, 0.95f), OpenStats, center);
-        CreateMenuButton(panel.transform, "退出游戏", new Vector2(0f, -470f),
-            new Color(0.34f, 0.16f, 0.16f, 0.95f), QuitGame, center);
+        // 【A 包】6 -> 5 个按钮：进入教程并入「开始」；档案并进图鉴；去掉并排挤压
+        //   行距 72、按钮高 56 ⇒ 最后一个落在 -380~-436，面板底是 -450，留 14px 余量
+        //   （旧版「退出」中心 -470、按钮 -436~-504，只有 14px 在屏内）
+        // 【A 包】主次顺序：开始游戏（主）在最上，其次图鉴、军械库
+        CreateMenuButton(panel.transform, "开始游戏", new Vector2(0f, -116f),
+            new Color(0.72f, 0.28f, 0.08f, 0.95f), StartPressed, center, 56f);
+        CreateMenuButton(panel.transform, "图鉴", new Vector2(0f, -182f),
+            new Color(0.26f, 0.34f, 0.40f, 0.95f), OpenCodex, center, 56f);
+        Button armoryBtn = CreateMenuButton(panel.transform, "军械库", new Vector2(0f, -248f),
+            new Color(0.72f, 0.55f, 0.16f, 0.95f), OpenArmory, center, 56f);
+        armoryBtnText = armoryBtn.GetComponentInChildren<Text>();
+        CreateMenuButton(panel.transform, "设置", new Vector2(0f, -314f),
+            new Color(0.22f, 0.22f, 0.24f, 0.95f), OpenSettings, center, 56f);
+        CreateMenuButton(panel.transform, "退出游戏", new Vector2(0f, -380f),
+            new Color(0.34f, 0.16f, 0.16f, 0.95f), QuitGame, center, 56f);
 
         BuildSettings(panel.transform);
         BuildTutorial(panel.transform);
-        BuildArmory(panel.transform);
+        // 【A 包】军械库已拆成独立面板 ArmoryUI（封面关了也能开）——这里不再建旧版
+        // BuildArmory(panel.transform);
         // 【自测】GB_ARMORY=1 开机直接打开军械库（验收面板用）
         if (System.Environment.GetEnvironmentVariable("GB_ARMORY") == "1") OpenArmory();
         // 【自测】GB_STATS=1 开机直接打开档案（验收统计页用）
@@ -393,10 +409,31 @@ public class CoverUI : MonoBehaviour
 
     public void OpenArmory()
     {
-        if (armoryPanel == null) return;
-        RefreshArmory();
-        armoryPanel.SetActive(true);
-        Debug.Log("[军械库] 打开（残响 " + SaveSystem.Data.echo + "）");
+        ArmoryUI.EnsureExists();
+        if (ArmoryUI.instance != null) ArmoryUI.instance.Show();
+    }
+
+    /// <summary>【A 包】封面「图鉴」：局外也能看图鉴（含战绩 tab）。</summary>
+    public void OpenCodex()
+    {
+        CodexUI.EnsureExists();
+        if (CodexUI.instance != null) CodexUI.instance.Show();
+    }
+
+    /// <summary>【A 包】「开始游戏」：第一次点开教程，之后直接进选枪。</summary>
+    public void StartPressed()
+    {
+        var d = SaveSystem.Data;
+        SaveSystem.EnsureMetaDefaults(d);
+        if (d != null && d.seenTutorial == 0)
+        {
+            d.seenTutorial = 1;
+            SaveSystem.MarkDirty();
+            Debug.Log("[RUN] 首次开始 → 先给教程");
+            EnterTutorial();
+            return;
+        }
+        StartGameSkipTutorial();
     }
 
     void CloseArmory()
@@ -757,8 +794,14 @@ public class CoverUI : MonoBehaviour
     Button CreateMenuButton(Transform parent, string label, Vector2 anchored, Color color,
         UnityEngine.Events.UnityAction onClick, Vector2 anchor)
     {
+        return CreateMenuButton(parent, label, anchored, color, onClick, anchor, 68f);
+    }
+
+    Button CreateMenuButton(Transform parent, string label, Vector2 anchored, Color color,
+        UnityEngine.Events.UnityAction onClick, Vector2 anchor, float h)
+    {
         var go = CreateUI(label, parent, anchor, anchor,
-            anchored, new Vector2(360f, 68f));
+            anchored, new Vector2(360f, h));
         var img = go.AddComponent<Image>();
         img.sprite = whiteSprite;
         img.color = color;

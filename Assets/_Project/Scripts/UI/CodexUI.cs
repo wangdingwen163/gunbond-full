@@ -31,8 +31,8 @@ public class CodexUI : MonoBehaviour
     GameObject root;
     GameObject grid;
     // 【P4-5c】三 tab：融合（原有网格）/ 敌人 / 词条
-    GameObject enemyPanel, matPanel;
-    Text enemyText, matText;
+    GameObject enemyPanel, matPanel, statsPanel;
+    Text enemyText, matText, statsText;
     Button[] tabBtns;
     Text countText;
     Text detailText;
@@ -112,14 +112,17 @@ public class CodexUI : MonoBehaviour
         grid.SetActive(tab == 0);
         if (enemyPanel != null) enemyPanel.SetActive(tab == 1);
         if (matPanel != null) matPanel.SetActive(tab == 2);
+        if (statsPanel != null) statsPanel.SetActive(tab == 3);
         if (tab == 1) RefreshEnemyTab();
         if (tab == 2) RefreshMatTab();
+        if (tab == 3 && statsText != null) statsText.text = StatsUI.BuildText();
 
         if (countText != null)
         {
             if (tab == 0) countText.text = "";
             else if (tab == 1) countText.text = "已遇到 " + SeenEnemyCount() + " / 3 类（含首领另计）";
-            else countText.text = "材料 " + (mats != null ? mats.Count : 0) + " 种";
+            else if (tab == 2) countText.text = "材料 " + (mats != null ? mats.Count : 0) + " 种";
+            else countText.text = "";
         }
         Debug.Log("[图鉴] tab=" + tab);
     }
@@ -259,13 +262,14 @@ public class CodexUI : MonoBehaviour
         SetRect(countText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(900f, 34f));
 
         // 【P4-5c】tab 条
-        tabBtns = new Button[3];
-        string[] tabNames = { "融合", "敌人", "词条" };
-        for (int i = 0; i < 3; i++)
+        // 【A 包】3 -> 4 个 tab（档案并进来当「战绩」）
+        tabBtns = new Button[4];
+        string[] tabNames = { "融合", "敌人", "词条", "战绩" };
+        for (int i = 0; i < 4; i++)
         {
             int idx = i;
             var tb = CreateUI("Tab" + i, root.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(-210f + i * 210f, -128f), new Vector2(190f, 44f));
+                new Vector2(-300f + i * 200f, -128f), new Vector2(185f, 44f));
             var timg = tb.AddComponent<Image>();
             timg.sprite = white;
             timg.color = new Color(0.22f, 0.22f, 0.25f, 0.95f);
@@ -293,8 +297,15 @@ public class CodexUI : MonoBehaviour
             new Color(0.9f, 0.89f, 0.86f), TextAnchor.UpperLeft);
         SetRect(matText.rectTransform, Vector2.zero, Vector2.one, new Vector2(40f, 0f), new Vector2(-80f, 0f));
 
+        statsPanel = CreateUI("StatsPanel", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 8f), new Vector2(GridW, GridH));
+        statsText = CreateLabel(statsPanel.transform, "T", "", 21, FontStyle.Normal,
+            new Color(0.9f, 0.89f, 0.86f), TextAnchor.UpperLeft);
+        SetRect(statsText.rectTransform, Vector2.zero, Vector2.one, new Vector2(50f, -10f), new Vector2(-100f, -20f));
+
         enemyPanel.SetActive(false);
         matPanel.SetActive(false);
+        statsPanel.SetActive(false);
 
         float halfW = GridW * 0.5f;
         float halfH = GridH * 0.5f;
