@@ -60,6 +60,9 @@ public class CodexUI : MonoBehaviour
     Text[] statLabels, statValues, statRunRows;
     Image[] statBars;                 // 最近 5 局行首的层数竖条
     Text[] kpiValues;                 // 顶部三块大数字
+    Text[] recCtx;                    // 数据块的「语境行」
+    Image[] recBars;                  // 数据块的「微型量表」
+    const float RecBarW = 216f;
     Text collectText;                 // 底部收集行
     Text[] matRoutes;                 // 「可用 N 条路线 · 已发现 a/b」
     readonly List<Text> matIconTxt = new List<Text>();
@@ -697,17 +700,21 @@ public class CodexUI : MonoBehaviour
         //   原来「标签在左、数值在右」两端对齐：总局数(51px 宽) 与 205 之间空 200px，视线要横跳；
         //   左沿还在 -600（离面板边仅 20px）显得整块贴左。
         //   现在：标签与数值同块内上下叠（间距 6px），6 块等宽天然对齐，整块从 -560 起（留 60px）。
-        string[] labels = { "总局数", "通关率", "平均层数", "最高分", "当前残响", "每局平均击杀" };
+        string[] labels = { "总局数", "通关率", "最高分", "每局平均击杀", "当前残响", "平均局时长" };
         statLabels = new Text[labels.Length];
         statValues = new Text[labels.Length];
+        recCtx = new Text[labels.Length];
+        recBars = new Image[labels.Length];
         for (int i = 0; i < labels.Length; i++)
         {
             int col = i % 2, row = i / 2;
             float bx = (col == 0 ? -435f : -165f);
-            float by = 44f - row * 66f;
+            float by = 36f - row * 82f;
 
+            // 【2026-11-01 · 五轮】一块三层：标签 / 大数字 / 语境 + 微型量表
+            //   原来只有「标签 + 数字」，只回答"多少"，没回答"所以呢"。
             var blk = CreateUI("RecBlk" + i, statsPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(bx, by), new Vector2(250f, 58f));
+                new Vector2(bx, by), new Vector2(250f, 74f));
             var bimg = blk.AddComponent<Image>();
             bimg.sprite = white;
             bimg.color = Hex("#161E29");
@@ -716,12 +723,37 @@ public class CodexUI : MonoBehaviour
             statLabels[i] = CreateLabel(blk.transform, "L", labels[i], 15, FontStyle.Normal,
                 ColGray, TextAnchor.MiddleLeft);
             SetRect(statLabels[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 12f), new Vector2(216f, 22f));
+                new Vector2(0f, 27f), new Vector2(216f, 20f));
 
             statValues[i] = CreateLabel(blk.transform, "V", "-", 22, FontStyle.Bold,
                 ColInk, TextAnchor.MiddleLeft);
             SetRect(statValues[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -13f), new Vector2(216f, 28f));
+                new Vector2(0f, 3f), new Vector2(216f, 24f));
+
+            var ctx = CreateLabel(blk.transform, "C", "", 12, FontStyle.Normal,
+                Hex("#7E8894"), TextAnchor.MiddleLeft);
+            SetRect(ctx.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -19f), new Vector2(216f, 16f));
+            recCtx[i] = ctx;
+
+            var gbg = CreateUI("GBg", blk.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -32f), new Vector2(216f, 3f));
+            var gbgImg = gbg.AddComponent<Image>();
+            gbgImg.sprite = white;
+            gbgImg.color = Hex("#0E141C");
+            gbgImg.raycastTarget = false;
+
+            var gfill = CreateUI("GFill", gbg.transform, new Vector2(0f, 0f), new Vector2(0f, 1f),
+                new Vector2(0f, 0f), new Vector2(216f, 0f));
+            var gimg = gfill.AddComponent<Image>();
+            gimg.sprite = white;
+            gimg.color = ColGold;
+            gimg.raycastTarget = false;
+            var grt = gfill.GetComponent<RectTransform>();
+            grt.pivot = new Vector2(0f, 0.5f);
+            grt.offsetMin = new Vector2(0f, 0f);
+            grt.offsetMax = new Vector2(0f, 0f);
+            recBars[i] = gimg;
         }
 
         var rightHead = CreateLabel(statsPanel.transform, "RH", "【最近 5 局】", 19, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft);
@@ -775,18 +807,81 @@ public class CodexUI : MonoBehaviour
             kpiValues[2].text = d.totalKills.ToString("N0");
         }
 
-        // 平均层数：runsAtLevel 加权（现成数据，不用新存）
-        float sumLv = 0f;
-        if (d.runsAtLevel != null)
-            for (int i = 0; i < d.runsAtLevel.Length; i++) sumLv += (i + 1) * d.runsAtLevel[i];
-        float avgLv = total > 0 ? sumLv / total : 0f;
+        // 【2026-11-01 · 六轮】删掉「平均层数」——runsAtLevel 只累计了 11 局（总局数 205），
+        //   按总局数加权算出来是 0.2，属于假数据。换成「平均局时长」：最近 5 局秒数求平均，真实可用。
+        int avgKill = d.totalKills / Mathf.Max(1, total);
+        float avgTime = 0f;
+        {
+            int cnt = 0;
+            if (d.recentRuns != null)
+                for (int i = 0; i < d.recentRuns.Length; i++)
+                    if (d.recentRuns[i] != null) { avgTime += d.recentRuns[i].seconds; cnt++; }
+            avgTime = cnt > 0 ? avgTime / cnt : 0f;
+        }
 
         statValues[0].text = total.ToString();
         statValues[1].text = "<color=#E8C87A>" + rate.ToString("F0") + "%</color>";
-        statValues[2].text = "<color=#8FB8E8>" + avgLv.ToString("F1") + "</color>";
-        statValues[3].text = d.bestScore.ToString("N0");
+        statValues[2].text = d.bestScore.ToString("N0");
+        statValues[3].text = avgKill.ToString("N0");
         statValues[4].text = "<color=#E8C87A>" + d.echo + "</color>";
-        statValues[5].text = (d.totalKills / Mathf.Max(1, total)).ToString("N0");
+        statValues[5].text = avgTime > 0 ? FmtTime(avgTime) : "—";
+
+        // ---- 语境行 + 微型量表（第三层：所以呢）
+        // 最近 5 局最长
+        float longest = 0f;
+        int lastKills = 0;
+        if (d.recentRuns != null)
+        {
+            for (int i = 0; i < d.recentRuns.Length; i++)
+            {
+                var rr2 = d.recentRuns[i];
+                if (rr2 == null) continue;
+                if (rr2.seconds > longest) longest = rr2.seconds;
+                if (i == 0) lastKills = rr2.kills;
+            }
+        }
+
+        // 下一项解锁
+        string nextTxt = "";
+        float echoRatio = 0f;
+        int nextCost = 0;
+        bool allUnlocked = true;
+        for (int i = 0; i < MetaUnlock.Nodes.Length; i++)
+        {
+            if (MetaUnlock.IsUnlocked(MetaUnlock.Nodes[i].node)) continue;
+            allUnlocked = false;
+            nextCost = MetaUnlock.Nodes[i].cost;
+            int lack = Mathf.Max(0, nextCost - d.echo);
+            nextTxt = "下一项：" + MetaUnlock.Nodes[i].title + " " + nextCost
+                + (lack > 0 ? "（还差 " + lack + "）" : "（已够）");
+            echoRatio = nextCost > 0 ? Mathf.Clamp01((float)d.echo / nextCost) : 0f;
+            break;
+        }
+        if (allUnlocked) { nextTxt = "军械库已全解锁"; echoRatio = 1f; }
+
+        if (recCtx != null)
+        {
+            recCtx[0].text = longest > 0 ? "最近 5 局最长 " + FmtTime(longest) : "还没有记录";
+            recCtx[1].text = "目标 20% · 5% 算上手";
+            recCtx[2].text = "历史最佳 · 第 " + d.bestLevel + " 层";
+            recCtx[3].text = lastKills > 0
+                ? "上一局 " + lastKills + (lastKills >= avgKill ? " <color=#8FD18F>↑</color>" : " <color=#C96A5A>↓</color>")
+                : "还没有记录";
+            recCtx[4].text = nextTxt;
+            recCtx[5].text = longest > 0 ? "最近 5 局 · 最长 " + FmtTime(longest) : "还没有记录";
+        }
+
+        if (recBars != null)
+        {
+            // 只有两项有**真实目标**：通关率→20%、残响→下一项解锁价。
+            //   其余四项画成空槽（满宽暗色）—— 不编造"目标 200 局"这种假刻度。
+            SetRatio(0, 1f, Hex("#232C38"));
+            SetRatio(1, Mathf.Clamp01(rate / 20f), Hex("#E8C87A"));
+            SetRatio(2, 1f, Hex("#232C38"));
+            SetRatio(3, 1f, Hex("#232C38"));
+            SetRatio(4, echoRatio, Hex("#E8C87A"));
+            SetRatio(5, 1f, Hex("#232C38"));
+        }
 
         if (collectText != null)
             collectText.text = "军械库 <color=#D9B36A>" + unlocked + "</color> / " + MetaUnlock.Nodes.Length
@@ -991,6 +1086,19 @@ public class CodexUI : MonoBehaviour
         text.supportRichText = true;      // 显式表态：本面板全靠富文本上色
         text.raycastTarget = false;
         return text;
+    }
+
+    void SetRatio(int i, float r, Color c)
+    {
+        if (recBars == null || i >= recBars.Length || recBars[i] == null) return;
+        recBars[i].color = c;
+        recBars[i].rectTransform.sizeDelta = new Vector2(Mathf.Max(0f, RecBarW * r), 0f);
+    }
+
+    static string FmtTime(float sec)
+    {
+        int s = Mathf.RoundToInt(sec);
+        return (s / 60) + ":" + (s % 60).ToString("00");
     }
 
     static Color Hex(string s)
