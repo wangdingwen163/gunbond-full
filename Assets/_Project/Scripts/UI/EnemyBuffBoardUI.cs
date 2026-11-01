@@ -82,11 +82,6 @@ public class EnemyBuffBoardUI : MonoBehaviour
             return;
         }
         instance = this;
-        // 【B 包】整块半透明：常驻元素压到 0.6，别抢视线（不缩到看不见 —— 它仍是
-        //   "敌人在变强"的唯一持续证据）
-        var cg = gameObject.GetComponent<CanvasGroup>();
-        if (cg == null) cg = gameObject.AddComponent<CanvasGroup>();
-        cg.alpha = 0.6f;
         for (int i = 0; i < RowCount; i++)
         {
             lastLayers[i] = -1;
@@ -192,6 +187,15 @@ public class EnemyBuffBoardUI : MonoBehaviour
 
         detailed = false;
         Layout();
+
+        // 【修3】★ 原来把 CanvasGroup 挂在本组件所在对象（EnemyBuffBoardUI）上，
+        //   可见的画布根却是 root（EnemyBuffBoardRoot）⇒ 透明度一点没生效。
+        //   缩小的做法也错了：只改宽度常量，字号没动 ⇒ 看起来"没变化"。
+        //   现在：整体等比缩放 0.5（pivot 在左上角，缩完仍贴左上）+ alpha 0.35。
+        var cg = root.GetComponent<CanvasGroup>();
+        if (cg == null) cg = root.AddComponent<CanvasGroup>();
+        cg.alpha = 0.35f;
+        root.transform.localScale = Vector3.one * 0.5f;
         built = true;
     }
 

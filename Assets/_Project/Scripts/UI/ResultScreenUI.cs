@@ -148,6 +148,8 @@ public class ResultScreenUI : MonoBehaviour
             new Color(0.98f, 0.84f, 0.42f), TextAnchor.MiddleCenter);
         SetRect(unlockText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -532f), new Vector2(580f, 30f));
+        // 【修1】Text 默认 raycastTarget=false，Button 挂上去也点不到 → 必须开
+        unlockText.raycastTarget = true;
         unlockBtn = unlockText.gameObject.AddComponent<Button>();
         unlockBtn.targetGraphic = null;
         unlockBtn.transition = Selectable.Transition.None;
@@ -158,15 +160,17 @@ public class ResultScreenUI : MonoBehaviour
             18, FontStyle.Normal, new Color(0.66f, 0.74f, 0.82f), TextAnchor.MiddleCenter);
         SetRect(codexLink.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -562f), new Vector2(520f, 26f));
+        codexLink.raycastTarget = true;   // 【修1】同上
         var cbtn = codexLink.gameObject.AddComponent<Button>();
         cbtn.targetGraphic = null;
         cbtn.transition = Selectable.Transition.None;
         cbtn.onClick.AddListener(OpenCodex);
 
         // 主：再战（真的跳过封面直接进选枪）；次：返回封面
-        ResultButton(card.transform, "再战一局", new Vector2(0f, 158f), 360f, 64f,
+        // 【修2】图鉴链接下沿 -575，按钮上沿原为 -570 → 重叠 5px。按钮下移到距底 120/56
+        ResultButton(card.transform, "再战一局", new Vector2(0f, 120f), 360f, 64f,
             new Color(0.72f, 0.28f, 0.08f, 0.95f), Restart);
-        ResultButton(card.transform, "返回封面", new Vector2(0f, 90f), 240f, 46f,
+        ResultButton(card.transform, "返回封面", new Vector2(0f, 56f), 240f, 46f,
             new Color(0.22f, 0.22f, 0.24f, 0.95f), ReturnToCover);
     }
 

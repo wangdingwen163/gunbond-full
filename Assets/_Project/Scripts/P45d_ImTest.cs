@@ -55,8 +55,15 @@ public class P45d_ImTest : MonoBehaviour
             yield break;
         }
 
+        // ★【诊断】先在真实「Playing」状态下开面板，而不是封面态
+        yield return new WaitForSecondsRealtime(3.0f);
+        DumpIm("开前");
+
         IntermissionUI.instance.Open(0, 5);
-        yield return new WaitForSecondsRealtime(0.4f);
+        yield return new WaitForSecondsRealtime(0.35f);
+        DumpIm("开 0.35s");
+        yield return new WaitForSecondsRealtime(1.5f);
+        DumpIm("开 1.85s");
 
         GameObject ic = GameObject.Find("IntermissionCanvas");
         bool icActive = ic != null && ic.activeInHierarchy;
@@ -68,6 +75,39 @@ public class P45d_ImTest : MonoBehaviour
 
         yield return new WaitForSecondsRealtime(0.3f);
         Application.Quit();
+    }
+
+    /// <summary>休整面板家底：能射线打到 ≠ 画得出来（Canvas.enabled/alpha 都会让画面空着）。</summary>
+    void DumpIm(string tag)
+    {
+        GameObject ic = GameObject.Find("IntermissionCanvas");
+        if (ic == null)
+        {
+            Debug.Log("[IMTEST·诊断] " + tag + "：IntermissionCanvas 不存在");
+            return;
+        }
+        Canvas cv = ic.GetComponent<Canvas>();
+        CanvasGroup cg = ic.GetComponent<CanvasGroup>();
+        Transform pt = ic.transform.Find("Panel");
+        GameObject panel = pt != null ? pt.gameObject : null;
+
+        Debug.Log("[IMTEST·诊断] " + tag
+            + " enabled=" + (cv != null ? cv.enabled.ToString() : "-")
+            + " activeSelf=" + ic.activeSelf
+            + " activeInHierarchy=" + ic.activeInHierarchy
+            + " order=" + (cv != null ? cv.sortingOrder.ToString() : "-")
+            + " scale=" + ic.transform.localScale.x.ToString("F2")
+            + " cgAlpha=" + (cg != null ? cg.alpha.ToString("F2") : "无")
+            + " panel=" + (panel != null ? ("on=" + panel.activeSelf + "/inH=" + panel.activeInHierarchy) : "null"));
+
+        if (panel != null)
+        {
+            RectTransform rt = panel.GetComponent<RectTransform>();
+            var v = new Vector3[4];
+            rt.GetWorldCorners(v);
+            Debug.Log("[IMTEST·诊断] " + tag + " 面板左下=" + v[0].ToString("F0")
+                + " 右上=" + v[2].ToString("F0") + " 屏幕=" + Screen.width + "x" + Screen.height);
+        }
     }
 
     void Dump(string tag, Canvas main)
