@@ -693,21 +693,35 @@ public class CodexUI : MonoBehaviour
         SetRect(leftHead.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(-484f, 88f), new Vector2(232f, 28f));
 
-        string[] labels = { "总局数", "通关率", "最高分", "当前残响", "每局平均击杀" };
+        // 【2026-11-01 · 四轮】左栏改 2 列 × 3 行数据小块。
+        //   原来「标签在左、数值在右」两端对齐：总局数(51px 宽) 与 205 之间空 200px，视线要横跳；
+        //   左沿还在 -600（离面板边仅 20px）显得整块贴左。
+        //   现在：标签与数值同块内上下叠（间距 6px），6 块等宽天然对齐，整块从 -560 起（留 60px）。
+        string[] labels = { "总局数", "通关率", "平均层数", "最高分", "当前残响", "每局平均击杀" };
         statLabels = new Text[labels.Length];
         statValues = new Text[labels.Length];
         for (int i = 0; i < labels.Length; i++)
         {
-            float y = 44f - i * 42f;
-            statLabels[i] = CreateLabel(statsPanel.transform, "SL" + i, labels[i], 17, FontStyle.Normal,
+            int col = i % 2, row = i / 2;
+            float bx = (col == 0 ? -435f : -165f);
+            float by = 44f - row * 66f;
+
+            var blk = CreateUI("RecBlk" + i, statsPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(bx, by), new Vector2(250f, 58f));
+            var bimg = blk.AddComponent<Image>();
+            bimg.sprite = white;
+            bimg.color = Hex("#161E29");
+            bimg.raycastTarget = false;
+
+            statLabels[i] = CreateLabel(blk.transform, "L", labels[i], 15, FontStyle.Normal,
                 ColGray, TextAnchor.MiddleLeft);
             SetRect(statLabels[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-484f, y), new Vector2(232f, 28f));
+                new Vector2(0f, 12f), new Vector2(216f, 22f));
 
-            statValues[i] = CreateLabel(statsPanel.transform, "SV" + i, "-", 19, FontStyle.Bold,
+            statValues[i] = CreateLabel(blk.transform, "V", "-", 22, FontStyle.Bold,
                 ColInk, TextAnchor.MiddleLeft);
             SetRect(statValues[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-240f, y), new Vector2(256f, 28f));
+                new Vector2(0f, -13f), new Vector2(216f, 28f));
         }
 
         var rightHead = CreateLabel(statsPanel.transform, "RH", "【最近 5 局】", 19, FontStyle.Bold, ColGold, TextAnchor.MiddleLeft);
@@ -761,11 +775,18 @@ public class CodexUI : MonoBehaviour
             kpiValues[2].text = d.totalKills.ToString("N0");
         }
 
+        // 平均层数：runsAtLevel 加权（现成数据，不用新存）
+        float sumLv = 0f;
+        if (d.runsAtLevel != null)
+            for (int i = 0; i < d.runsAtLevel.Length; i++) sumLv += (i + 1) * d.runsAtLevel[i];
+        float avgLv = total > 0 ? sumLv / total : 0f;
+
         statValues[0].text = total.ToString();
         statValues[1].text = "<color=#E8C87A>" + rate.ToString("F0") + "%</color>";
-        statValues[2].text = d.bestScore.ToString("N0");
-        statValues[3].text = "<color=#E8C87A>" + d.echo + "</color>";
-        statValues[4].text = (total > 0 ? (d.totalKills / Mathf.Max(1, total)).ToString("N0") : "0");
+        statValues[2].text = "<color=#8FB8E8>" + avgLv.ToString("F1") + "</color>";
+        statValues[3].text = d.bestScore.ToString("N0");
+        statValues[4].text = "<color=#E8C87A>" + d.echo + "</color>";
+        statValues[5].text = (d.totalKills / Mathf.Max(1, total)).ToString("N0");
 
         if (collectText != null)
             collectText.text = "军械库 <color=#D9B36A>" + unlocked + "</color> / " + MetaUnlock.Nodes.Length
