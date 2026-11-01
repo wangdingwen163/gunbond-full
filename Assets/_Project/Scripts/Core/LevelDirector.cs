@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2bz";
+    public const string RunVersion = "0.2cb";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -425,17 +425,17 @@ public class LevelDirector : MonoBehaviour
                 if (IntermissionUI.IsLive)
                 {
                     upgradeSince = -1f;
+                    imWarned = false;   // 面板正常了，解除报警
                     break;
                 }
                 if (upgradeSince < 0f) upgradeSince = Time.time;
-                if (Time.time - upgradeSince > 3f)
+                // 【铁律·2026-11-01】**永不自动选**。
+                //   曾经 3s 兜底选「修补」，把「面板其实没画出来」这个真问题盖住了 ——
+                //   玩家看到的是"三选一消失了"。兜底默认值永远比"什么都不做"更危险。
+                if (Time.time - upgradeSince > 15f && !imWarned)
                 {
-                    int pick = Mathf.Clamp(IntermissionUI.autoPickOption, 0, 2);
-                    Trace("【看门狗】休整面板 3s 不在屏上 → 强制选项 " + pick);
-                    upgradeSince = -1f;
-                    IntermissionUI.IsOpen = false;
-                    BuffRuntime.uiOpen = false;
-                    ChooseIntermission(pick);
+                    imWarned = true;
+                    Trace("【休整·异常】面板 15s 不在屏上 —— 不自动选，等玩家操作（配 P3-11·状态 日志查渲染）");
                     break;
                 }
                 if (BuffRuntime.pendingOffers <= 0 && !BuffRuntime.uiOpen) AfterUpgrade();
@@ -447,6 +447,9 @@ public class LevelDirector : MonoBehaviour
 
         RefreshHud();
     }
+
+    /// <summary>【诊断】休整面板异常只报警一次，**永不自动选**。</summary>
+    bool imWarned;
 
     bool CanStartRun()
     {

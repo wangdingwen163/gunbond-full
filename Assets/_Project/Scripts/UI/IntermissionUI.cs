@@ -83,7 +83,7 @@ public class IntermissionUI : MonoBehaviour
             && Time.unscaledTime - openedAt >= AutoPickDelay)
         {
             autoPicked = true;
-            Debug.Log("[P3-11] 无头自动选关间休整 = " + autoPickOption);
+            Debug.Log("[P3-11·来源] 无头自动（isBatchMode）→ " + autoPickOption);
             Pick(autoPickOption);
             return;
         }
@@ -94,9 +94,13 @@ public class IntermissionUI : MonoBehaviour
             ProbeClick();
         }
 
-        if (Input.GetKeyDown(KeyCode.Alpha1)) Pick(0);
-        else if (Input.GetKeyDown(KeyCode.Alpha2)) Pick(1);
-        else if (Input.GetKeyDown(KeyCode.Alpha3)) Pick(2);
+        // 【诊断】记录来源：到底是键盘、鼠标，还是没人按
+        if (Input.GetKeyDown(KeyCode.Alpha1)) { Debug.Log("[P3-11·来源] 键盘 1"); Pick(0); }
+        else if (Input.GetKeyDown(KeyCode.Alpha2)) { Debug.Log("[P3-11·来源] 键盘 2"); Pick(1); }
+        else if (Input.GetKeyDown(KeyCode.Alpha3)) { Debug.Log("[P3-11·来源] 键盘 3"); Pick(2); }
+        else if (Input.GetKeyDown(KeyCode.Keypad1)) { Debug.Log("[P3-11·来源] 小键盘 1"); Pick(0); }
+        else if (Input.GetKeyDown(KeyCode.Keypad2)) { Debug.Log("[P3-11·来源] 小键盘 2"); Pick(1); }
+        else if (Input.GetKeyDown(KeyCode.Keypad3)) { Debug.Log("[P3-11·来源] 小键盘 3"); Pick(2); }
     }
 
     /// <summary>关清波后由 LevelDirector 调。no = 0 基。</summary>
@@ -218,6 +222,20 @@ public class IntermissionUI : MonoBehaviour
             Debug.Log("[P3-11b] 探针：屏 " + Screen.width + "x" + Screen.height
                 + " 按钮屏坐标 " + sp.ToString("F0")
                 + " · 命中 " + hits.Count + " 个 · 最上面 = " + top);
+
+            // 【诊断】每次打开都记一笔真实渲染状态（不再只在命中 0 时）
+            GameObject cgo = panel.transform.parent != null ? panel.transform.parent.gameObject : null;
+            Canvas cc = cgo != null ? cgo.GetComponent<Canvas>() : null;
+            CanvasGroup cgg = cgo != null ? cgo.GetComponent<CanvasGroup>() : null;
+            var cv = new Vector3[4];
+            (panel.transform as RectTransform).GetWorldCorners(cv);
+            Debug.Log("[P3-11·状态] canvas=" + (cgo != null ? cgo.name : "?")
+                + " enabled=" + (cc != null ? cc.enabled.ToString() : "-")
+                + " inH=" + (cgo != null ? cgo.activeInHierarchy.ToString() : "-")
+                + " order=" + (cc != null ? cc.sortingOrder.ToString() : "-")
+                + " alpha=" + (cgg != null ? cgg.alpha.ToString("F2") : "无")
+                + " panelInH=" + panel.activeInHierarchy
+                + " 四角=" + cv[0].ToString("F0") + "~" + cv[2].ToString("F0"));
 
             // 【2026-10-27】命中 0 时把 UI 家底全打出来 ——
             //   实测有「面板开着、日志正常、但鼠标点不动 / 屏幕空无一物」的情况，
@@ -364,7 +382,7 @@ public class IntermissionUI : MonoBehaviour
             int captured = i;
             MakeButton(card.transform, "Opt" + i, labels[i], notes[i], cols[i],
                 new Vector2(0f, -170f - i * 116f), new Vector2(760f, 96f),
-                () => Pick(captured));
+                () => { Debug.Log("[P3-11·来源] 鼠标点选项 " + captured); Pick(captured); });
         }
 
         MakeLabel(card.transform, "Hint", "（按 1 / 2 / 3 也行）", 18, FontStyle.Normal,
