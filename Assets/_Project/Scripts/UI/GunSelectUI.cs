@@ -399,8 +399,33 @@ public class GunSelectUI : MonoBehaviour
 
         string baseId = UpgradeManager.instance != null ? UpgradeManager.instance.CurrentGunId : null;
         var defs = db.OptionsFor(baseId);
+        var mats = db.MaterialsFor(baseId);   // 与 OptionsFor 同序
+
+        // 【P4-5b】材料门禁：没解锁的材料不显示对应路线
+        var kept = new System.Collections.Generic.List<WeaponDefinition>();
+        var keptMat = new System.Collections.Generic.List<string>();
+        int lockedRoutes = 0;
+        for (int i = 0; i < defs.Count; i++)
+        {
+            string matId = (mats != null && i < mats.Count && mats[i] != null) ? mats[i].id : null;
+            if (!MetaUnlock.IsMaterialUnlocked(matId)) { lockedRoutes++; continue; }
+            kept.Add(defs[i]);
+            keptMat.Add(matId);
+        }
+        defs = kept;
+
         // 【P2-C1 修复】6 张卡：原间距 430 → 总宽 2410，远超参考宽 1600 → 自适应
         int n = defs.Count;
+        if (fCodex != null)
+        {
+            string baseText = fCodex.text;
+            int cut = baseText.IndexOf("\n【未解锁】");
+            if (cut >= 0) baseText = baseText.Substring(0, cut);
+            fCodex.text = lockedRoutes > 0
+                ? baseText + "\n【未解锁】还有 " + lockedRoutes + " 条路线（军械库 → 材料）"
+                : baseText;
+        }
+        if (lockedRoutes > 0) Debug.Log("[P4-5b] 合成选项隐藏 " + lockedRoutes + " 条未解锁材料路线");
         float step, cardW;
         ComputeRow(n, 430f, out step, out cardW);
         DebugLayoutFusion = n + " 张 · 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0");

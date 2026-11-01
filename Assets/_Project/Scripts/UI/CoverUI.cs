@@ -265,6 +265,7 @@ public class CoverUI : MonoBehaviour
     // ==================== 【P4-5b】军械库（残响消费入口）====================
     GameObject armoryPanel;
     Text armoryEchoText;
+    Text armoryTierText;
     Text[] armoryRowText;
     Button[] armoryRowBtn;
     Text[] armoryRowBtnText;
@@ -296,11 +297,24 @@ public class CoverUI : MonoBehaviour
         SetRect(armoryEchoText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -88f), new Vector2(700f, 32f));
 
+        // 【P4-5b】难度选择行（只列出已解锁的档位）
+        var tRow = CreateUI("TierRow", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -130f), new Vector2(900f, 48f));
+        var tImg = tRow.AddComponent<Image>();
+        tImg.sprite = whiteSprite;
+        tImg.color = new Color(0.22f, 0.20f, 0.16f, 0.95f);
+        armoryTierText = CreateLabel(tRow.transform, "T", "", 21, FontStyle.Normal,
+            new Color(0.95f, 0.85f, 0.6f), TextAnchor.MiddleLeft);
+        SetRect(armoryTierText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f),
+            new Vector2(20f, 0f), new Vector2(-200f, 0f));
+        CreateSmallButton(tRow.transform, "切换", new Vector2(-70f, 0f),
+            new Color(0.36f, 0.30f, 0.14f, 0.95f), OnArmoryTier);
+
         int n = MetaUnlock.Nodes.Length;
         armoryRowText = new Text[n];
         armoryRowBtn = new Button[n];
         armoryRowBtnText = new Text[n];
-        float top = -130f, step = 62f;
+        float top = -190f, step = 62f;
 
         for (int i = 0; i < n; i++)
         {
@@ -346,6 +360,12 @@ public class CoverUI : MonoBehaviour
         return btn;
     }
 
+    void OnArmoryTier()
+    {
+        MetaUnlock.CycleTier();
+        RefreshArmory();
+    }
+
     void OnArmoryBuy(UnlockNode node)
     {
         string msg;
@@ -373,6 +393,12 @@ public class CoverUI : MonoBehaviour
         if (armoryEchoText == null) return;
         var d = SaveSystem.Data;
         armoryEchoText.text = "残响 " + d.echo + "　·　每局结算获得（层数×40 + 击杀×0.5 + 通关 120）";
+        if (armoryTierText != null)
+        {
+            int eff = MetaUnlock.EffectiveTier, max = MetaUnlock.MaxTier;
+            armoryTierText.text = "难度　" + MetaUnlock.TierName(eff)
+                + "　（可切到：" + MetaUnlock.TierName(max) + " 上限 · 解锁更高档后才能选）";
+        }
         for (int i = 0; i < MetaUnlock.Nodes.Length; i++)
         {
             var info = MetaUnlock.Nodes[i];

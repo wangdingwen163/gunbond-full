@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2br";
+    public const string RunVersion = "0.2bs";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -361,7 +361,7 @@ public class LevelDirector : MonoBehaviour
         Trace("导演就位：接管 " + spawners.Count + " 个 EnemySpawner（无限刷怪已关）");
         // 【P4-5b】默认难度固定为「保守」—— scene 里序列化的是 1，改 C# 默认值管不到，
         //   所以必须运行时显式写。中/激进靠残响解锁（MetaUnlock.MaxTier）。
-        difficultyTier = EnvironmentTierOverride(MetaUnlock.DefaultTier);
+        difficultyTier = EnvironmentTierOverride(MetaUnlock.EffectiveTier);
         ApplyDifficultyTier(difficultyTier);   // 【P3-10】
         BuildHud();
     }

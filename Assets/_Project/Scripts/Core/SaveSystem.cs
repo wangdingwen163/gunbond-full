@@ -29,6 +29,7 @@ public class SaveData
     // 铁律：字段只加不改名（改名=丢档）
     public int echo;              // 残响：局外唯一货币，结算时一次性入账
     public int unlockMask;        // 【P4-5b】解锁树位掩码（第 n 个节点 = 1 << (n-1)）
+    public int preferredTier;     // 【P4-5b】玩家选的难度（会被 MaxTier 夹住）
     public int totalWins;         // 通关次数（用于通关率）
     public int bestLevel;         // 最高到达层（1~5）
     public int[] runsAtLevel = new int[5];   // 每层到达次数（统计页 5 根横条）
