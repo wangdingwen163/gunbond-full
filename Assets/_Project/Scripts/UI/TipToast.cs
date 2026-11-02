@@ -22,13 +22,33 @@ public class TipToast : MonoBehaviour
     public static void ResetRun()
     {
         seenThisRun.Clear();
+        if (instance != null) instance.ClearQueue();
         Debug.Log("[提示条] 本局记录已清空（每局第一次遇敌才会提示）");
+    }
+
+    void ClearQueue()
+    {
+        pending.Clear();
+        showing = false;
+        if (root != null) root.SetActive(false);
     }
 
     GameObject root;
     Text label;
     Image bg;
     float hideAt;
+    bool showing;
+
+    /// <summary>【v0.2cw】需要排队显示的提示（旧的会被新的顶掉 → 交火中还没看清就没了）。</summary>
+    readonly System.Collections.Generic.Queue<string> pending =
+        new System.Collections.Generic.Queue<string>();
+
+    const float BaseHold = 6f;
+    const float PerChar = 0.08f;
+    const float MinHold = 6f;
+    const float MaxHold = 9f;
+    static readonly Color BgColor = new Color(0.05f, 0.06f, 0.08f, 0.82f);
+    static readonly Color TextColor = new Color(0.98f, 0.92f, 0.78f);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset() { instance = null; }
@@ -59,16 +79,40 @@ public class TipToast : MonoBehaviour
     public static void Show(string text)
     {
         EnsureExists();
-        if (instance != null) instance.Push(text);
+        if (instance != null) instance.Enqueue(text);
     }
 
-    void Push(string text)
+    /// <summary>【v0.2cw】正在显示就先排队，不再直接顶掉上一条。</summary>
+    void Enqueue(string text)
     {
         if (root == null) Build();
         if (root == null) return;
+
+        if (showing || pending.Count > 0)
+        {
+            pending.Enqueue(text);
+            Debug.Log("[提示条] 排队（前一条还没看完）→ 队列 " + pending.Count + " 条");
+            return;
+        }
+        Present(text);
+    }
+
+    /// <summary>【v0.2cw】停留时长按字数算：6s + 0.08s × 字数，夹在 6~9s。
+    ///   巨像那条 31 字 → 8.5s；短的 19 字 → 7.5s。</summary>
+    void Present(string text)
+    {
         label.text = text;
+        bg.color = BgColor;
+        label.color = TextColor;
         root.SetActive(true);
-        hideAt = Time.unscaledTime + 4f;
+        showing = true;
+
+        int chars = string.IsNullOrEmpty(text) ? 0 : text.Length;
+        float hold = Mathf.Clamp(BaseHold + PerChar * chars, MinHold, MaxHold);
+        hideAt = Time.unscaledTime + hold;
+
+        Debug.Log("[提示条] 显示 " + chars + " 字 → 停留 " + hold.ToString("F1") + "s"
+            + (pending.Count > 0 ? "（后面还排着 " + pending.Count + " 条）" : ""));
         LogOverlap();
     }
 
@@ -120,13 +164,20 @@ public class TipToast : MonoBehaviour
     void Update()
     {
         if (root == null || !root.activeSelf) return;
-        if (Time.unscaledTime >= hideAt)
+        if (Time.unscaledTime < hideAt) return;
+
+        float k = (Time.unscaledTime - hideAt) / 0.5f;
+        if (k < 1f)
         {
-            float k = (Time.unscaledTime - hideAt) / 0.5f;
-            if (k >= 1f) { root.SetActive(false); return; }
             var c = bg.color; c.a = 0.82f * (1f - k); bg.color = c;
             var t = label.color; t.a = 1f - k; label.color = t;
+            return;
         }
+
+        // 【v0.2cw】一条看完 → 把排队里的下一条放出来
+        showing = false;
+        root.SetActive(false);
+        if (pending.Count > 0) Present(pending.Dequeue());
     }
 
     /// <summary>验收：与所有低层画布的可见图形求交，重叠数应为 0。</summary>

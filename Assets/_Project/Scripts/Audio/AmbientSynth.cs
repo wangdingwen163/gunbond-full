@@ -271,12 +271,17 @@ public static class AmbientSynth
             s = LP(ref z1, s, f0 * 3.0f);
             float thump = Mathf.Sin(2f * Mathf.PI * (72f - 20f * Mathf.Min(t, 1f)) * t)
                         * Mathf.Exp(-t * 3.0f) * Mathf.Clamp01(t * 40f);
-            // 【P4-11b】两记「敲门」：0.25s 与 1.05s，用来在枪声间隙里一耳朵认出换层
+            // 【v0.2cw】两记「敲门」：132/176Hz 在笔电喇叭上等于静音（实测鼎文完全听不到）。
+            //   移到 540/680Hz（人耳最敏感区），并加一层八度泛音让它在小喇叭上更“硬”。
             float knock = 0f;
             float k1 = t - 0.25f, k2 = t - 1.05f;
-            if (k1 > 0f) knock += Mathf.Sin(2f * Mathf.PI * 132f * k1) * Mathf.Exp(-k1 * 13f);
-            if (k2 > 0f) knock += Mathf.Sin(2f * Mathf.PI * 176f * k2) * Mathf.Exp(-k2 * 9f) * 0.8f;
-            d[i] = s * env * 1.35f + thump * 0.75f + knock * 0.55f;
+            if (k1 > 0f)
+                knock += Mathf.Sin(2f * Mathf.PI * 540f * k1) * Mathf.Exp(-k1 * 16f)
+                       + Mathf.Sin(2f * Mathf.PI * 1080f * k1) * Mathf.Exp(-k1 * 26f) * 0.45f;
+            if (k2 > 0f)
+                knock += (Mathf.Sin(2f * Mathf.PI * 680f * k2) * Mathf.Exp(-k2 * 12f)
+                       + Mathf.Sin(2f * Mathf.PI * 1360f * k2) * Mathf.Exp(-k2 * 22f) * 0.45f) * 0.8f;
+            d[i] = s * env * 1.35f + thump * 0.55f + knock * 0.75f;
         }
         return Make("amb_entry" + lv, d, false, 0.98f);
     }

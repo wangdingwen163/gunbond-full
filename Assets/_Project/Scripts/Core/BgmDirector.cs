@@ -124,6 +124,13 @@ public class BgmDirector : MonoBehaviour
                   + "（第 " + bindCount + " 次绑定）");
     }
 
+    /// <summary>【v0.2cw】新一局开始调用：把首领曲锁存放下。
+    ///   不加这个，通关回封面再开一局会继续放首领曲（日志实测：waveLevel=1 时仍是「目标=首领」）。</summary>
+    public static void ResetBossLatch()
+    {
+        if (instance != null) instance.bossLatch = false;
+    }
+
     AudioClip ClipOf(int t)
     {
         if (t == 3) return deepClip;
@@ -219,7 +226,7 @@ public class BgmDirector : MonoBehaviour
             if (fade >= 1f) { fade = 1f; phase = 0; }
         }
 
-        s.volume = AudioManager.MusicVolume * fade * MusicBoost;   // 【P2.5-79】+5.1 dB
+        s.volume = Mathf.Clamp01(AudioManager.MusicVolume * fade * MusicBoost);   // 【P2.5-79】+5.1 dB
 
         // 【自愈·2026-11-01】外部把音乐停掉了（切场景 / 别的系统 Stop）→ 重播当前轨。
         //   否则 BgmDirector 以为还在放，一直静音到下一次换轨（实测：L4/L5 没音乐）。

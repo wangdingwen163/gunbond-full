@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2cv";
+    public const string RunVersion = "0.2cw";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -471,6 +471,7 @@ public class LevelDirector : MonoBehaviour
     void StartRun()
     {
         TipToast.ResetRun();   // 【修】每局第一次遇敌提示用的运行时记录
+        BgmDirector.ResetBossLatch();   // 【v0.2cw】新一局不能还锁着上局的首领曲
         runStartAt = Time.time;
         peakMat = (float)MaterialWallet.mat;
         killsAtStart = ScoreBoard.scroes / 10;
