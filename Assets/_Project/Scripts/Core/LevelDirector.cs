@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2ct";
+    public const string RunVersion = "0.2cu";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -789,6 +789,13 @@ public class LevelDirector : MonoBehaviour
     void AfterUpgrade()
     {
         Trace("强化结束");
+        // 【v0.2cu】休整面板会给 Time.timeScale = 0；只要有任何路径绕过 IntermissionUI.Pick
+        //   （调试直选 / 自动验收 / 以后新增的快捷键），时间就会永久停在 0，后面的
+        //   「准备 3/10」按游戏时间倒计时 —— 永远不走，整局卡死。这里做单点兜底。
+        if (IntermissionUI.instance != null) IntermissionUI.instance.Close();
+        else Time.timeScale = 1f;
+        IntermissionUI.IsOpen = false;
+        BuffRuntime.uiOpen = false;
         NextWaveOrBoss();
     }
 

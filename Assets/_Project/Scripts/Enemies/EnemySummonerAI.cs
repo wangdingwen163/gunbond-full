@@ -71,6 +71,9 @@ public class EnemySummonerAI : EnemyKeeperBase
 
     GameObject sigil;
 
+    /// <summary>【v0.2cu】分裂克隆体不再亮脚下的绿色法阵（继承 + 自建会叠两层）。</summary>
+    public bool suppressSigil;
+
     protected override void OnAwake()
     {
         keepMin = 12f;
@@ -84,6 +87,7 @@ public class EnemySummonerAI : EnemyKeeperBase
     /// <summary>脚下绿色法阵：召唤前 1.2s 亮起（给玩家"要出人了"的预警）。</summary>
     void BuildSigil()
     {
+        if (suppressSigil) return;
         sigil = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         sigil.name = "SummonSigil";
         Collider c0 = sigil.GetComponent<Collider>();
@@ -105,6 +109,12 @@ public class EnemySummonerAI : EnemyKeeperBase
 
     protected override void Tick(float dist)
     {
+        if (suppressSigil)
+        {
+            if (sigil != null && sigil.activeSelf) sigil.SetActive(false);
+            return;
+        }
+
         if (summons >= maxSummons)
         {
             if (sigil != null && sigil.activeSelf) sigil.SetActive(false);

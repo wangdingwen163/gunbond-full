@@ -550,6 +550,13 @@ public class EnemyHealth : MonoBehaviour
             // 【2026-11-01】分裂体不画砸地光环（剥离只能删掉"继承的那个"，SetRing 还会再建）
             var cbai = clone.GetComponent<EnemyBehemothAI>();
             if (cbai != null) { cbai.suppressRing = true; cbai.SetRingPublic(false); }
+            // 【v0.2cu】守卫长的常驻红环 / 召唤者的绿色法阵：克隆体不是队长，也不该再亮法阵。
+            //   之前只剥离了 BehemothSlamRing/RunnerChargeRing → 队长分裂后克隆体带着红环跑，
+            //   而且它自己的 Start() 会再建一个 ⇒ 两个红盘叠在一起（鼎文：光环 + 漏光）。
+            var ccap = clone.GetComponent<EnemyCaptain>();
+            if (ccap != null) ccap.suppressRing = true;
+            var csum = clone.GetComponent<EnemySummonerAI>();
+            if (csum != null) csum.suppressSigil = true;
             var cb = clone.GetComponent<EnemyBurn>();
             if (cb != null) Destroy(cb);
             if (ceh != null) ceh.ClearInheritedTint();   // 【P4-11b】MPB 会被 Instantiate 复制
@@ -578,6 +585,7 @@ public class EnemyHealth : MonoBehaviour
                 if (t == null) continue;
                 // 【P4-11c】BehemothSlamRing = 巨像砸地环（M_Tracer），分裂时会「继承 1 个 + Awake 再建 1 个」
                 if (t.name == "BurnFire" || t.name == "RunnerChargeRing"
+                    || t.name == "CaptainRing" || t.name == "SummonSigil"
                     || t.name.StartsWith("BehemothSlamRing") || t.name.StartsWith("EntryFx"))
                     strip.Add(t.gameObject);
             }

@@ -33,7 +33,11 @@ public class BgmDirector : MonoBehaviour
 
     AudioClip menuClip, battleClip, bossClip, deepClip;
     AudioSource src;
-    bool inited;
+    /// <summary>【v0.2cu】当前已接管的音源。场景重载后 AudioManager 会绑到新场景里的 music，
+    ///   旧版用一次性 inited 初始化 → 第二局新源 clip 为空 → 整局哑掉（实测：第二局 0 行日志）。</summary>
+    AudioSource boundSrc;
+    int bindCount;
+    bool rebindTested;
     int curTrack;        // 0 菜单 / 1 战斗 / 2 首领 / 3 深层
     int loggedWant = -1;                  // 诊断：上次记录的目标轨
     GameState loggedState = GameState.Boot;
@@ -93,6 +97,29 @@ public class BgmDirector : MonoBehaviour
         return src;
     }
 
+    /// <summary>把某个音源接管过来：设循环、换成本轨的 clip、从 0 淡入。
+    ///   【v0.2cu】每次音源变化都调用 —— 这是「第二局没音乐 / 不切曲」的根治点。</summary>
+    void BindSource(AudioSource s)
+    {
+        boundSrc = s;
+        s.loop = true;
+        s.playOnAwake = false;
+        s.spatialBlend = 0f;
+
+        AudioClip c = ClipOf(curTrack);
+        if (c == null) c = menuClip;
+        if (c == null) return;
+
+        s.clip = c;
+        s.volume = 0f;
+        s.Play();
+        fade = 0f;
+        phase = 2;              // 直接进淡入
+        bindCount++;
+        Debug.Log("[BgmDirector] 接管音源 " + s.gameObject.name + " → " + c.name
+                  + "（第 " + bindCount + " 次绑定）");
+    }
+
     AudioClip ClipOf(int t)
     {
         if (t == 3) return deepClip;
@@ -113,16 +140,30 @@ public class BgmDirector : MonoBehaviour
         AudioSource s = Resolve();
         if (s == null) return;
 
-        if (!inited)
+        // 【自测·GB_BGMREBIND=1】模拟「换场景后 AudioManager 绑到一个新的空音源」——
+        //   旧版就是在这里永久早退（第二局整局哑掉）。打开后 12s 把音源换掉，看能不能自己接管。
+        if (!rebindTested && System.Environment.GetEnvironmentVariable("GB_BGMREBIND") == "1"
+            && Time.realtimeSinceStartup > 12f)
         {
-            inited = true;
-            s.loop = true;
-            if (s.isPlaying && s.clip != menuClip) s.Stop();
-            if (menuClip != null) { s.clip = menuClip; s.volume = 0f; s.Play(); }
-            curTrack = 0; wantTrack = 0; fade = 0f; phase = 2;
-            Debug.Log("[BgmDirector] 起始曲目 = " + (menuClip != null ? menuClip.name : "null"));
+            rebindTested = true;
+            var go = new GameObject("music_probe");
+            var ns = go.AddComponent<AudioSource>();
+            ns.playOnAwake = false; ns.loop = true; ns.spatialBlend = 0f;
+            src = ns;
+            boundSrc = null;
+            Debug.Log("[BgmDirector] 自测：音源已换成新的空 AudioSource（模拟换场景）");
+            s = ns;
         }
-        if (s.clip == null) return;
+
+        // 【v0.2cu】音源换人（首帧 / 换场景 / AudioManager 重新绑定）= 立刻接管。
+        //   绝不能像旧版那样「初始化只做一次」：第二局的 music 是一个全新的 AudioSource，
+        //   clip 为空 ⇒ 旧版在下面的 `if (s.clip == null) return;` 处整局早退，连诊断日志都不打。
+        if (s != boundSrc) BindSource(s);
+        if (s.clip == null)
+        {
+            BindSource(s);          // 再兜一次：clip 被外部清了
+            if (s.clip == null) return;
+        }
 
         // 【P4-7】三态：菜单 / 战斗 / 首领。首领判定看 LevelDirector 的 Phase.Boss
         GameState st = GameManager.State;

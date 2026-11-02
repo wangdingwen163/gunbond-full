@@ -19,6 +19,11 @@ public class EnemyCaptain : MonoBehaviour
     Renderer ringR;
     static Material sharedMat;
 
+    /// <summary>【v0.2cu】分裂出来的克隆体不是队长：不建脚下红环。
+    ///   根因：DoSplit 只剥离 BehemothSlamRing/RunnerChargeRing，没剥 CaptainRing，
+    ///   而且克隆体的 Start() 会再建一个 ⇒ 脚下两个红盘叠在一起 = 「光环 + 漏光」。</summary>
+    public bool suppressRing;
+
     static Material Mat()
     {
         if (sharedMat != null) return sharedMat;
@@ -41,7 +46,8 @@ public class EnemyCaptain : MonoBehaviour
         mv = GetComponent<EnemyMovement>();
         BuildRing();
         Debug.Log("[CAPTAIN] 登场 变体=" + VariantName() + " hp=" + (hp != null ? hp.starth : 0)
-            + " scale=" + transform.localScale.x.ToString("F2"));
+            + " scale=" + transform.localScale.x.ToString("F2")
+            + " ring=" + (ring != null ? "有" : "无") + (suppressRing ? "（已抑制）" : ""));
     }
 
     string VariantName()
@@ -90,6 +96,8 @@ public class EnemyCaptain : MonoBehaviour
 
     void BuildRing()
     {
+        // 【v0.2cu】克隆体不画队长环（见 suppressRing 注释）
+        if (suppressRing) { if (ring != null) ring.SetActive(false); return; }
         // 【2026-10-27】同 EnemyElite：头顶 2.2m 宽的实心红盘 → 改成**脚下真环**（外径 1.7m / 环宽 0.15m）。
         //   颜色一直保持红色（不再 50% 血变金），避免玩家以为是两种怪。
         // 【2026-10-29】守卫长保持旧行为（不透明红环 + 正常遮挡）—— 鼎文没有要求改它
