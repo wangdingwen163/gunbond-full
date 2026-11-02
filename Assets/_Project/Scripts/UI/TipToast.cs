@@ -1,10 +1,16 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>【F 包 · 2026-11-01】首次遇敌提示：右下角一条，4 秒淡出。
+/// <summary>【F 包 · 2026-11-01】首次遇敌提示：右下角一条卡片。
 ///
 /// 为什么要它：敌人打法原来只写在图鉴里，而图鉴要主动打开 —— 玩家是在
 /// "被象撞死的那一秒"才需要这句"免疫控制，换高单发"，不是事后去查。
+///
+/// 【v0.2cx】外观重做（鼎文：黑框框十分不好看）：
+///   - 圆角卡片（运行时生成 9-slice 圆角贴图，不新增美术资源）+ 外投影
+///   - 左侧 4px 类型色条：突袭兵橙 / 盾卫蓝 / 巨像红
+///   - 淡入 0.12s、淡出 0.5s（CanvasGroup 统一控制）
+/// 【v0.2cw】停留按字数 + 排队（新提示不再顶掉上一条）
 ///
 /// 硬约束：**不许压到任何 HUD**。每次显示都会把自身矩形和所有低层画布的
 /// 可见图形求交，重叠数写进日志（验收判据 = 0）。
@@ -13,10 +19,48 @@ public class TipToast : MonoBehaviour
 {
     public static TipToast instance;
 
-    // 【修·2026-11-01】"第一次遇到"必须按**每局**算。
-    //   上一版用的是存档级 MetaProgress.EnemySeen()，老档早就记过兔/熊/象 ⇒ 一次都不弹。
+    // 每局第一次遇到才提示（存档级会漏弹，见 v0.2cd）
     static readonly System.Collections.Generic.HashSet<EnemyKind> seenThisRun =
         new System.Collections.Generic.HashSet<EnemyKind>();
+
+    struct Tip
+    {
+        public string text;
+        public Color accent;
+    }
+
+    GameObject root;
+    CanvasGroup group;
+    Image bg, accentBar, shadow;
+    Text label;
+    float hideAt;
+    bool showing;
+
+    readonly System.Collections.Generic.Queue<Tip> pending =
+        new System.Collections.Generic.Queue<Tip>();
+
+    const float BaseHold = 6f;
+    const float PerChar = 0.08f;
+    const float MinHold = 6f;
+    const float MaxHold = 9f;
+    const float FadeIn = 0.12f;
+    const float FadeOut = 0.5f;
+
+    static readonly Color BgColor = new Color(0.055f, 0.070f, 0.090f, 0.93f);
+    static readonly Color TextColor = new Color(0.97f, 0.93f, 0.84f);
+    static readonly Color GoldColor = new Color(0.85f, 0.72f, 0.45f);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void DomainReset() { instance = null; }
+
+    // ---------------------------------------------------------------- 对外
+
+    public static void EnsureExists()
+    {
+        if (instance != null) return;
+        var go = new GameObject("TipToast");
+        instance = go.AddComponent<TipToast>();
+    }
 
     /// <summary>新一局开始：清空本局的"已提示"记录（`LevelDirector.StartRun` 调）。</summary>
     public static void ResetRun()
@@ -33,34 +77,6 @@ public class TipToast : MonoBehaviour
         if (root != null) root.SetActive(false);
     }
 
-    GameObject root;
-    Text label;
-    Image bg;
-    float hideAt;
-    bool showing;
-
-    /// <summary>【v0.2cw】需要排队显示的提示（旧的会被新的顶掉 → 交火中还没看清就没了）。</summary>
-    readonly System.Collections.Generic.Queue<string> pending =
-        new System.Collections.Generic.Queue<string>();
-
-    const float BaseHold = 6f;
-    const float PerChar = 0.08f;
-    const float MinHold = 6f;
-    const float MaxHold = 9f;
-    static readonly Color BgColor = new Color(0.05f, 0.06f, 0.08f, 0.82f);
-    static readonly Color TextColor = new Color(0.98f, 0.92f, 0.78f);
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void DomainReset() { instance = null; }
-
-    public static void EnsureExists()
-    {
-        if (instance != null) return;
-        var go = new GameObject("TipToast");
-        instance = go.AddComponent<TipToast>();
-    }
-
-    /// <summary>每局第一次遇到该类敌人才提示。</summary>
     public static void ShowEnemyTipOnce(EnemyKind k)
     {
         if (!seenThisRun.Add(k)) return;
@@ -70,50 +86,118 @@ public class TipToast : MonoBehaviour
     public static void ShowEnemyTip(EnemyKind k)
     {
         string text;
-        if (k == EnemyKind.Bunny) text = "突袭兵：成群的快怪，先清边缘别被绕后";
-        else if (k == EnemyKind.Bear) text = "盾卫：正面减伤 60%，绕到侧后打才痛";
-        else text = "巨像：免疫控制（冰冻/减速无效）+ 骨甲，换高单发或穿透";
-        Show(text);
+        Color accent;
+        if (k == EnemyKind.Bunny)
+        {
+            text = "突袭兵：成群的快怪，先清边缘别被绕后";
+            accent = new Color(0.95f, 0.55f, 0.22f);
+        }
+        else if (k == EnemyKind.Bear)
+        {
+            text = "盾卫：正面减伤 60%，绕到侧后打才痛";
+            accent = new Color(0.42f, 0.64f, 0.90f);
+        }
+        else
+        {
+            text = "巨像：免疫控制（冰冻/减速无效）+ 骨甲，换高单发或穿透";
+            accent = new Color(0.88f, 0.36f, 0.30f);
+        }
+        Show(text, accent);
     }
 
     public static void Show(string text)
     {
-        EnsureExists();
-        if (instance != null) instance.Enqueue(text);
+        Show(text, GoldColor);
     }
 
-    /// <summary>【v0.2cw】正在显示就先排队，不再直接顶掉上一条。</summary>
-    void Enqueue(string text)
+    public static void Show(string text, Color accent)
+    {
+        EnsureExists();
+        if (instance != null) instance.Enqueue(text, accent);
+    }
+
+    // ---------------------------------------------------------------- 排队
+
+    void Enqueue(string text, Color accent)
     {
         if (root == null) Build();
         if (root == null) return;
 
+        var tip = new Tip { text = text, accent = accent };
+
         if (showing || pending.Count > 0)
         {
-            pending.Enqueue(text);
+            pending.Enqueue(tip);
             Debug.Log("[提示条] 排队（前一条还没看完）→ 队列 " + pending.Count + " 条");
             return;
         }
-        Present(text);
+        Present(tip);
     }
 
-    /// <summary>【v0.2cw】停留时长按字数算：6s + 0.08s × 字数，夹在 6~9s。
-    ///   巨像那条 31 字 → 8.5s；短的 19 字 → 7.5s。</summary>
-    void Present(string text)
+    void Present(Tip tip)
     {
-        label.text = text;
+        label.text = tip.text;
+        accentBar.color = tip.accent;
+
+        int chars = string.IsNullOrEmpty(tip.text) ? 0 : tip.text.Length;
+        float hold = Mathf.Clamp(BaseHold + PerChar * chars, MinHold, MaxHold);
+
+        shadow.color = new Color(0f, 0f, 0f, 0.38f);
         bg.color = BgColor;
         label.color = TextColor;
+        group.alpha = 0f;
         root.SetActive(true);
         showing = true;
-
-        int chars = string.IsNullOrEmpty(text) ? 0 : text.Length;
-        float hold = Mathf.Clamp(BaseHold + PerChar * chars, MinHold, MaxHold);
+        fadeT = 0f;
         hideAt = Time.unscaledTime + hold;
 
         Debug.Log("[提示条] 显示 " + chars + " 字 → 停留 " + hold.ToString("F1") + "s"
             + (pending.Count > 0 ? "（后面还排着 " + pending.Count + " 条）" : ""));
         LogOverlap();
+    }
+
+    // ---------------------------------------------------------------- 构建
+
+    /// <summary>运行时生成 9-slice 圆角贴图（不新增美术资源）。</summary>
+    static Sprite s_round;
+    static Sprite Rounded()
+    {
+        if (s_round != null) return s_round;
+        const int S = 64, R = 18;
+        var tex = new Texture2D(S, S, TextureFormat.RGBA32, false);
+        tex.name = "T_TipRound";
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        var px = new Color32[S * S];
+        for (int y = 0; y < S; y++)
+        {
+            for (int x = 0; x < S; x++)
+            {
+                float dx = Mathf.Max(0f, Mathf.Max(R - (x + 0.5f), (x + 0.5f) - (S - R)));
+                float dy = Mathf.Max(0f, Mathf.Max(R - (y + 0.5f), (y + 0.5f) - (S - R)));
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01(R - d + 0.5f);
+                px[y * S + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+        }
+        tex.SetPixels32(px);
+        tex.Apply();
+        s_round = Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f), 100f, 0,
+            SpriteMeshType.FullRect, new Vector4(R, R, R, R));
+        return s_round;
+    }
+
+    static Image Card(Transform parent, string name, Color c)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        var rt = go.GetComponent<RectTransform>();
+        rt.SetParent(parent, false);
+        var img = go.AddComponent<Image>();
+        img.sprite = Rounded();
+        img.type = Image.Type.Sliced;
+        img.color = c;
+        img.raycastTarget = false;
+        return img;
     }
 
     void Build()
@@ -122,7 +206,7 @@ public class TipToast : MonoBehaviour
         if (canvas == null) canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.overrideSorting = true;
-        canvas.sortingOrder = 2600;   // HUD(0)之上，选卡(200)/图鉴(6600)/结算(6000)之下
+        canvas.sortingOrder = 2600;
 
         var sc = gameObject.GetComponent<CanvasScaler>();
         if (sc == null) sc = gameObject.AddComponent<CanvasScaler>();
@@ -131,27 +215,55 @@ public class TipToast : MonoBehaviour
         sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         sc.matchWidthOrHeight = 0.5f;
 
+        group = gameObject.GetComponent<CanvasGroup>();
+        if (group == null) group = gameObject.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.interactable = false;
+
         root = new GameObject("TipRoot", typeof(RectTransform));
         var rt = root.GetComponent<RectTransform>();
         rt.SetParent(transform, false);
         rt.anchorMin = new Vector2(1f, 0f);
         rt.anchorMax = new Vector2(1f, 0f);
         rt.pivot = new Vector2(1f, 0f);
-        rt.anchoredPosition = new Vector2(-40f, 120f);   // 右下角，离底 120（避开底部 HUD）
-        rt.sizeDelta = new Vector2(560f, 56f);
+        rt.anchoredPosition = new Vector2(-40f, 120f);
+        rt.sizeDelta = new Vector2(588f, 66f);
 
-        bg = root.AddComponent<Image>();
-        bg.color = new Color(0.05f, 0.06f, 0.08f, 0.82f);
-        bg.raycastTarget = false;
+        // 投影（比卡片低 4px）
+        shadow = Card(root.transform, "Shadow", new Color(0f, 0f, 0f, 0.38f));
+        var srt = shadow.rectTransform;
+        srt.anchorMin = Vector2.zero;
+        srt.anchorMax = Vector2.one;
+        srt.offsetMin = new Vector2(2f, -5f);
+        srt.offsetMax = new Vector2(2f, -7f);
+
+        // 卡片底
+        bg = Card(root.transform, "BG", BgColor);
+        var brt = bg.rectTransform;
+        brt.anchorMin = Vector2.zero;
+        brt.anchorMax = Vector2.one;
+        brt.offsetMin = Vector2.zero;
+        brt.offsetMax = Vector2.zero;
+
+        // 左侧类型色条
+        accentBar = Card(root.transform, "Accent", GoldColor);
+        var art = accentBar.rectTransform;
+        art.anchorMin = new Vector2(0f, 0f);
+        art.anchorMax = new Vector2(0f, 1f);
+        art.pivot = new Vector2(0f, 0.5f);
+        art.offsetMin = new Vector2(12f, 12f);
+        art.offsetMax = new Vector2(16f, -12f);
 
         label = new GameObject("T", typeof(RectTransform)).AddComponent<Text>();
         var lrt = label.GetComponent<RectTransform>();
         lrt.SetParent(root.transform, false);
-        lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
-        lrt.offsetMin = new Vector2(18f, 4f); lrt.offsetMax = new Vector2(-18f, -4f);
+        lrt.anchorMin = Vector2.zero;
+        lrt.anchorMax = Vector2.one;
+        lrt.offsetMin = new Vector2(30f, 8f);
+        lrt.offsetMax = new Vector2(-20f, -8f);
         label.font = CjkFont.Get();
-        label.fontSize = 19;
-        label.color = new Color(0.98f, 0.92f, 0.78f);
+        label.fontSize = 18;
+        label.color = TextColor;
         label.alignment = TextAnchor.MiddleLeft;
         label.horizontalOverflow = HorizontalWrapMode.Wrap;
         label.verticalOverflow = VerticalWrapMode.Overflow;
@@ -161,20 +273,32 @@ public class TipToast : MonoBehaviour
         root.SetActive(false);
     }
 
+    // ---------------------------------------------------------------- 每帧
+
+    float fadeT;
+
     void Update()
     {
         if (root == null || !root.activeSelf) return;
-        if (Time.unscaledTime < hideAt) return;
 
-        float k = (Time.unscaledTime - hideAt) / 0.5f;
-        if (k < 1f)
+        float now = Time.unscaledTime;
+        if (now < hideAt)
         {
-            var c = bg.color; c.a = 0.82f * (1f - k); bg.color = c;
-            var t = label.color; t.a = 1f - k; label.color = t;
+            if (fadeT < FadeIn)
+            {
+                fadeT = Mathf.Min(FadeIn, fadeT + Time.unscaledDeltaTime);
+                group.alpha = fadeT / FadeIn;
+            }
             return;
         }
 
-        // 【v0.2cw】一条看完 → 把排队里的下一条放出来
+        float k = (now - hideAt) / FadeOut;
+        if (k < 1f)
+        {
+            group.alpha = 1f - k;
+            return;
+        }
+
         showing = false;
         root.SetActive(false);
         if (pending.Count > 0) Present(pending.Dequeue());

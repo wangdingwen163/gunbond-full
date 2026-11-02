@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2cw";
+    public const string RunVersion = "0.2cx";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -840,6 +840,12 @@ public class LevelDirector : MonoBehaviour
         GrantSupply(waveSupply, "首领战");
         Trace("首领登场：" + bossName + "（hp x" + bossHpMul.ToString("F1")
             + " / 体型 x" + bossScale.ToString("F2") + "，护卫 " + list.Count + " 只）");
+
+        // 【v0.2cx】登场重音：BGM 换轨在混战里会被枪声/爆炸淹没（鼎文两轮都听不出），
+        //   用一次性的 2.4s 重音做「一耳朵」的锚点。不循环，走 SfxVolume。
+        AudioClip sting = Resources.Load<AudioClip>("GUNBOND/SFX_BossSting");
+        if (sting != null) AudioManager.PlayOneShot(sting, 0.95f);
+        else Debug.Log("[BOSS] 登场重音缺失：GUNBOND/SFX_BossSting");
     }
 
     void TickBoss()
