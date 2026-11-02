@@ -38,6 +38,10 @@ public class BgmDirector : MonoBehaviour
     AudioSource boundSrc;
     int bindCount;
     bool rebindTested;
+    /// <summary>【v0.2cv】首领曲锁存：一旦进入 Boss 阶段就锁住，直到下一个 Prepare（新关/新波）。
+    ///   不加锁存时，首领死亡那一瞬 phase 变了 → wantTrack 抖回「战斗」→ 淡出0.45s 里被来回改，
+    ///   实战听起来就是「没有压迫曲 / 首领曲听不到」。</summary>
+    bool bossLatch;
     int curTrack;        // 0 菜单 / 1 战斗 / 2 首领 / 3 深层
     int loggedWant = -1;                  // 诊断：上次记录的目标轨
     GameState loggedState = GameState.Boot;
@@ -170,8 +174,15 @@ public class BgmDirector : MonoBehaviour
         if (st == GameState.Playing)
         {
             LevelDirector ld = LevelDirector.instance;
-            if (ld != null && ld.CurrentPhase == LevelDirector.Phase.Boss) wantTrack = 2;
-            else if (ld != null && (ld.WaveLevel == 3 || ld.WaveLevel == 4)) wantTrack = 3;   // 深层
+            if (ld != null)
+            {
+                if (ld.CurrentPhase == LevelDirector.Phase.Boss) bossLatch = true;
+                else if (ld.CurrentPhase == LevelDirector.Phase.Prepare) bossLatch = false;   // 新一波/新一关
+
+                if (bossLatch) wantTrack = 2;                                          // 首领
+                else if (ld.WaveLevel >= 3) wantTrack = 3;                             // 深层（L3/L4/L5）
+                else wantTrack = 1;                                                     // 战斗（L1/L2）
+            }
             else wantTrack = 1;
         }
         else if (st == GameState.Menu || st == GameState.Boot || st == GameState.GameOver) wantTrack = 0;

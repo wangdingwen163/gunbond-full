@@ -128,23 +128,16 @@ public class EnemyBehemothAI : MonoBehaviour
     }
 
     /// <summary>脚下红环：冲锋时短暂亮起（0.25s 预警）；震荡前摇那 1.2s 从 r0.8 涨到 r3.5。</summary>
+    /// <summary>【v0.2cv】改成和精英环同一套「地面贴花」（RingMesh.Decal）。
+    ///   根因：旧版是 CreatePrimitive(Cylinder) + M_Tracer，挂在敌人脚下 localY=0.12；
+    ///   怪根本身约 0.1 ⇒ 世界高度 ≈ 0.22，低于地板顶面 0.272 ⇒ 圆盘埋在砖里，
+    ///   只从砖缝里透出来 = 鼎文说的「漏光」（跟当年突袭兵橙环一模一样的问题）。
+    ///   Decal 模式由 RingFollower 把 Y 锁在地板顶面 + clearance，且不再挂在怪身上
+    ///   （不继承怪的缩放/旋转）—— 克隆体也不会把这个环复制走。</summary>
     void BuildRing()
     {
-        ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        ring.name = "BehemothSlamRing";
-        Collider c0 = ring.GetComponent<Collider>();
-        if (c0 != null) Destroy(c0);
-        ring.transform.SetParent(transform, false);
-        ring.transform.localPosition = new Vector3(0f, 0.12f, 0f);   // 【2026-10-27】0.05 时环会从地砖缝里溢出来
-        ring.transform.localScale = new Vector3(0.8f, 0.01f, 0.8f);
-        Renderer r = ring.GetComponent<Renderer>();
-        Material m = Mat();
-        if (r != null)
-        {
-            if (m != null) r.sharedMaterial = m;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
-        }
+        ring = RingMesh.Spawn("BehemothSlamRing", transform, Mat(), 0.4f, 0.55f, 0.03f, RingMesh.RingMode.Decal);
+        if (ring == null) return;
         ring.SetActive(false);
     }
 
@@ -441,7 +434,8 @@ public class EnemyBehemothAI : MonoBehaviour
         if (ring == null) BuildRing();   // 【P4-11c】惰性创建（分裂剥离后仍能用）
         if (ring == null) return;
         if (ring.activeSelf != on) ring.SetActive(on);
-        if (on) ring.transform.localScale = new Vector3(diameter, 0.01f, diameter);
+        // Decal 环的网格半径是 1 ⇒ 缩放值 = 世界半径（旧cylinder 是直径，所以这里 ×0.5）
+        if (on) ring.transform.localScale = new Vector3(diameter * 0.5f, 1f, diameter * 0.5f);
     }
 
     void OnDestroy()
