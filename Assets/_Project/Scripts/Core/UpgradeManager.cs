@@ -59,6 +59,10 @@ public class UpgradeManager : MonoBehaviour
     ///   做法：第一次材料到线自动弹一次面板（带「暂不合成」出口），之后只亮图标 + 按 E 自行打开。</summary>
     const string PrefTaught = "gb_fuse_taught_v1";
     static bool fuseTaught, fuseTaughtLoaded;
+    static bool taughtThisRun;   // 【v0.2cy】每局教一次（不依赖 PlayerPrefs，也不依赖历史融合记录）
+
+    /// <summary>【v0.2cy】新一局开始：允许再教一次。</summary>
+    public static void ResetTeachRun() { taughtThisRun = false; }
 
     public static bool FuseTaught
     {
@@ -106,14 +110,24 @@ public class UpgradeManager : MonoBehaviour
 
         // 【R6】第一次材料到线：自动弹一次面板，教会玩家 E 是干什么的（本机只弹一次）
         //   只有「面板真的弹出来了」才记已教过；否则下一帧继续试（升级在无头环境/画布未就绪时也能重试）
-        if (FusionUnlocked && !FuseTaught && Time.time > 12f && Time.unscaledTime - teachTry > 0.5f)
+        // 【v0.2cy · 2026-11-02】改判据：旧版用 PlayerPrefs 的 FuseTaught（本机一次）→
+        //   开发期的某一局已经置 1，之后就再也不教了，实测 228 局 0 次融合。
+        //   新判据：「本机从没有真正融合过」（FusionCodex.Count == 0）就一直教，12s 一次直到真的合一次。
+        bool everFused = FusionCodex.Count > 0;
+        // 【v0.2cy】判据修正：本机曾经过一次测试融合就会让「从没合过」永远为假（实测 codex 里有历史条目），
+        //   而 PlayerPrefs 的 FuseTaught 也早被开发局置 1。两者都不可靠 → 改成「每局教一次」。
+        if (FusionUnlocked && !taughtThisRun && Time.time > 10f && Time.unscaledTime - teachTry > 2f)
         {
             teachTry = Time.unscaledTime;
+            bool wasShowing = GunSelectUI.IsShowing;
             OpenFusion();
             if (GunSelectUI.IsShowing)
             {
-                FuseTaught = true;
-                Debug.Log("[FUSE] first-popup mat=" + material);
+                taughtThisRun = true;
+                Debug.Log("[FUSE] 教学弹窗（本局第一次·codex=" + FusionCodex.Count
+                    + " · mat=" + (int)MaterialWallet.mat + "）");
+                if (!wasShowing)
+                    TipToast.Show("材料够了：按 E 打开融合，合成更强的枪", new Color(0.85f, 0.72f, 0.45f));
             }
             else Debug.Log("[FUSE] popup-failed（画布未就绪，下帧重试）mat=" + material);
         }

@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2cx";
+    public const string RunVersion = "0.2cz";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -472,6 +472,7 @@ public class LevelDirector : MonoBehaviour
     {
         TipToast.ResetRun();   // 【修】每局第一次遇敌提示用的运行时记录
         BgmDirector.ResetBossLatch();   // 【v0.2cw】新一局不能还锁着上局的首领曲
+        UpgradeManager.ResetTeachRun(); // 【v0.2cy】融合教学：每局教一次
         runStartAt = Time.time;
         peakMat = (float)MaterialWallet.mat;
         killsAtStart = ScoreBoard.scroes / 10;
@@ -1161,8 +1162,9 @@ public class LevelDirector : MonoBehaviour
         switch (which)
         {
             case 0:
-                Trace("关间休整 -> 强化（三选一；敌人也会跟着变强）");
+                Trace("关间休整 -> 强化（两次三选一；敌人也会跟着变强）");
                 BuffRuntime.GrantOffer();
+                BuffRuntime.GrantOffer();   // 【v0.2cy】强化给两次，与「修补也送一次」拉开差距
                 return;                 // 交给 BuffChoiceUI；它关掉后本组件 Update 会 AfterUpgrade()
             case 1:
                 GrantSupply(intermissionSupply, "关间休整");
@@ -1192,6 +1194,16 @@ public class LevelDirector : MonoBehaviour
                 }
                 break;
         }
+
+        // 【v0.2cy · 2026-11-02】修补不占强化位：回血之后仍给一次三选一。
+        //   旧版修补直接 AfterUpgrade() → 玩家血不够就一直修补、永远不变强，形成死亡螺旋。
+        if (which >= 2)
+        {
+            Trace("关间休整 -> 修补：额外补一次强化（不占强化位）");
+            BuffRuntime.GrantOffer();
+            return;
+        }
+
         AfterUpgrade();
     }
 

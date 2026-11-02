@@ -183,7 +183,7 @@ public class IntermissionUI : MonoBehaviour
             if (n0 != null)
             {
                 Text nt = n0.GetComponent<Text>();
-                if (nt != null) nt.text = allowUpgrade ? "变强的同时，敌人也会跟着变强" : "本波超时 · 这次不给强化";
+                if (nt != null) nt.text = allowUpgrade ? "两次三选一 · 敌人也会跟着变强" : "本波超时 · 这次不给强化";
             }
         }
 
@@ -409,8 +409,8 @@ public class IntermissionUI : MonoBehaviour
         subText = MakeLabel(card.transform, "Sub", "", 22, FontStyle.Normal,
             new Color(0.85f, 0.83f, 0.80f), new Vector2(0f, -106f), new Vector2(800f, 32f));
 
-        string[] labels = { "强化 · 三选一", "补给 · +20 料", "修补 · +25 血" };
-        string[] notes = { "变强的同时，敌人也会跟着变强", "换成子弹（这关不强化）", "回一口血，保命" };
+        string[] labels = { "强化 · 双选", "补给 · +20 料", "修补 · +25 血" };
+        string[] notes = { "两次三选一 · 敌人也会跟着变强", "换成子弹（这关不强化）", "回血后仍给一次强化" };
         Color[] cols = {
             new Color(0.32f, 0.42f, 0.62f, 1f),
             new Color(0.30f, 0.42f, 0.32f, 1f),

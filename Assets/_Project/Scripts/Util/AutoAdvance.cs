@@ -69,6 +69,13 @@ public class AutoAdvance : MonoBehaviour
             }
             if (BuffChoiceUI.instance != null && BuffRuntime.uiOpen) BuffChoiceUI.instance.AutoChoose(0);
 
+            // 【v0.2cy】融合教学会自己弹面板；无头验收里要能关掉，否则 timeScale=0 会卡住整局
+            if (GunSelectUI.IsShowing)
+            {
+                var gsel = Object.FindObjectOfType<GunSelectUI>(true);
+                if (gsel != null) gsel.Hide();
+            }
+
             // 把场上所有敌人打掉
             foreach (var eh in Object.FindObjectsOfType<EnemyHealth>())
             {
