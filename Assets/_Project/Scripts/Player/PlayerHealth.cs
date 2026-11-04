@@ -406,7 +406,7 @@ public class PlayerHealth : MonoBehaviour
         LevelDirector ld = LevelDirector.instance;
         if (ld != null && ld.useDirector)
         {
-            Time.timeScale = 1f;
+            PauseHub.ForceResume("玩家死亡·交给导演结算");
             return;
         }
 
@@ -416,7 +416,7 @@ public class PlayerHealth : MonoBehaviour
         if (BuffChoiceUI.instance != null)
             BuffChoiceUI.instance.HideImmediate();
         BuffRuntime.Reset();
-        Time.timeScale = 1f;
+        PauseHub.ForceResume("玩家死亡·旧路径重开");
 
         StartCoroutine(RestartAfterDelay(2f));
     }

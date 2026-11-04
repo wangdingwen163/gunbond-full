@@ -89,6 +89,7 @@ public class EnemySummonerAI : EnemyKeeperBase
     {
         if (suppressSigil) return;
         sigil = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        sigil.AddComponent<TempVisual>();   // 【v0.2dd】标记：克隆时按组件清空
         sigil.name = "SummonSigil";
         Collider c0 = sigil.GetComponent<Collider>();
         if (c0 != null) Destroy(c0);

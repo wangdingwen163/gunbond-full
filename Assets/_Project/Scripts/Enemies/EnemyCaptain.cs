@@ -102,6 +102,7 @@ public class EnemyCaptain : MonoBehaviour
         //   颜色一直保持红色（不再 50% 血变金），避免玩家以为是两种怪。
         // 【2026-10-29】守卫长保持旧行为（不透明红环 + 正常遮挡）—— 鼎文没有要求改它
         ring = RingMesh.Spawn("CaptainRing", transform, Mat(), 0.85f, 0.82f, 0.03f, RingMesh.RingMode.Legacy);
+        if (ring != null) ring.AddComponent<TempVisual>();   // 【v0.2dd】标记：克隆时按组件清空
         ringR = ring.GetComponent<Renderer>();
     }
 

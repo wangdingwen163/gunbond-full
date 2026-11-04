@@ -448,7 +448,7 @@ public class BuffChoiceUI : MonoBehaviour
             FitCard(i);
         UiSfx.Open();   // 【P2.5-80】
         BuffRuntime.uiOpen = true;
-        Time.timeScale = 0f;
+        PauseHub.Acquire("buff");
         ArmPanel();
     }
 
@@ -501,7 +501,7 @@ public class BuffChoiceUI : MonoBehaviour
         currentOffers = null;
 
         if (BuffRuntime.pendingOffers <= 0)
-            Time.timeScale = 1f;
+            PauseHub.Release("buff");
         else
             ShowOffers();
     }

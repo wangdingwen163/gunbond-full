@@ -29,7 +29,7 @@ public class AutoAdvance : MonoBehaviour
         var gs = Object.FindObjectOfType<GunSelectUI>(true);
         if (gs != null) gs.Hide();
         if (UpgradeManager.instance != null) UpgradeManager.instance.ChooseGun(0);
-        Time.timeScale = 1f;
+        PauseHub.ForceResume("自动验收·开局");
 
         var ld = LevelDirector.instance;
         if (ld == null) { L("LevelDirector 为空"); yield break; }
@@ -74,14 +74,18 @@ public class AutoAdvance : MonoBehaviour
             {
                 var gsel = Object.FindObjectOfType<GunSelectUI>(true);
                 if (gsel != null) gsel.CancelFusion();
-                Time.timeScale = 1f;
+                PauseHub.ForceResume("自动验收·关融合面板");
             }
 
             // 把场上所有敌人打掉
-            foreach (var eh in Object.FindObjectsOfType<EnemyHealth>())
+            // 【v0.2dd · 自测】GB_SPLITKEEP=1 时不清场，让怪物活到分裂计时（验收 TempVisual 剥离）
+            if (System.Environment.GetEnvironmentVariable("GB_SPLITKEEP") != "1")
             {
-                if (eh == null) continue;
-                eh.takedamage(9999, eh.transform.position, 0f, false);
+                foreach (var eh in Object.FindObjectsOfType<EnemyHealth>())
+                {
+                    if (eh == null) continue;
+                    eh.takedamage(9999, eh.transform.position, 0f, false);
+                }
             }
 
             // 别死：每 0.2s 回满

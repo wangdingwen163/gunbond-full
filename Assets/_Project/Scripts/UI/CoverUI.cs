@@ -59,7 +59,7 @@ public class CoverUI : MonoBehaviour
         skipToGunSelect = false;
         hideTutorial = skip;
         isOpen = !skip;
-        Time.timeScale = 0f;
+        PauseHub.Acquire("cover");
         TryBuild();
         if (skip)
         {
@@ -144,7 +144,7 @@ public class CoverUI : MonoBehaviour
         isOpen = true;
         if (panel != null)
             panel.SetActive(true);
-        Time.timeScale = 0f;
+        PauseHub.Acquire("cover");
         watchdogAt = -1f;
     }
 
@@ -160,7 +160,7 @@ public class CoverUI : MonoBehaviour
         Build(canvas.transform);
         built = true;
         diagFrame = Time.frameCount;
-        Time.timeScale = 0f;
+        PauseHub.Acquire("cover");
         if (!isOpen && panel != null)
             panel.SetActive(false);
     }
@@ -694,7 +694,7 @@ public class CoverUI : MonoBehaviour
         HideCover();
         HideTutorial();
 
-        Time.timeScale = 0f;
+        PauseHub.Acquire("gunselect");
         GunSelectUI.EnsureExists();
         GunSelectUI.instance?.ShowFirst();
     }
@@ -704,7 +704,7 @@ public class CoverUI : MonoBehaviour
         Debug.Log("[RUN] tutorial open");
         GameAudio.Save();
         HideOldStart();
-        Time.timeScale = 0f;
+        PauseHub.Acquire("tutorial");
         if (tutorialPanel != null)
         {
             // 【R18】之前"设置/退出游戏"透在说明面板底下，光靠遮罩和 z 序压不干净 ——
@@ -742,7 +742,8 @@ public class CoverUI : MonoBehaviour
         if (tutorialPanel != null)
             tutorialPanel.SetActive(false);
         RestoreHiddenForTutorial();
-        Time.timeScale = 0f;
+        PauseHub.Release("tutorial");
+        PauseHub.Acquire("cover");
     }
 
     void HideCover()
@@ -750,6 +751,7 @@ public class CoverUI : MonoBehaviour
         isOpen = false;
         if (panel != null)
             panel.SetActive(false);
+        PauseHub.Release("cover");
     }
 
     void HideTutorial()

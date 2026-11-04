@@ -155,7 +155,7 @@ public class UpgradeManager : MonoBehaviour
 
         if (chooseGunPanel != null)
             chooseGunPanel.SetActive(false);
-        Time.timeScale = 1f;
+        PauseHub.Release("gunselect");
     }
 
     /// <summary>
@@ -169,7 +169,7 @@ public class UpgradeManager : MonoBehaviour
         if (!FusionUnlocked)
             return;
 
-        Time.timeScale = 0f;
+        PauseHub.Acquire("gunselect");
         if (chooseGunPanel != null)
             chooseGunPanel.SetActive(false);
         if (secondSelectPanel != null)
@@ -194,6 +194,6 @@ public class UpgradeManager : MonoBehaviour
         GunManager.instance?.EquipCombo(upgradeID);
         if (secondSelectPanel != null)
             secondSelectPanel.SetActive(false);
-        Time.timeScale = 1f;
+        PauseHub.Release("gunselect");
     }
 }

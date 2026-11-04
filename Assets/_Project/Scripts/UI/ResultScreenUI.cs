@@ -246,7 +246,7 @@ public class ResultScreenUI : MonoBehaviour
         panel.transform.SetAsLastSibling();
         panel.SetActive(true);
         UiSfx.Open();
-        Time.timeScale = 0f;
+        PauseHub.Acquire("result");
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
     }
@@ -266,7 +266,7 @@ public class ResultScreenUI : MonoBehaviour
         MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
-        Time.timeScale = 1f;
+        PauseHub.ForceResume("结算·再战");
         SceneManager.LoadScene(0);
     }
 
@@ -278,7 +278,7 @@ public class ResultScreenUI : MonoBehaviour
         MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
-        Time.timeScale = 1f;
+        PauseHub.ForceResume("结算·回封面");
         AmbientDirector.StopAll();   // 【2026-11-01】回封面停环境音（同 PauseMenu 那条）
         SceneManager.LoadScene(0);
     }

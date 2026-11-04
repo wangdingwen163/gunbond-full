@@ -137,6 +137,7 @@ public class EnemyBehemothAI : MonoBehaviour
     void BuildRing()
     {
         ring = RingMesh.Spawn("BehemothSlamRing", transform, Mat(), 0.4f, 0.55f, 0.03f, RingMesh.RingMode.Decal);
+        if (ring != null) ring.AddComponent<TempVisual>();   // 【v0.2dd】标记：克隆时按组件清空
         if (ring == null) return;
         ring.SetActive(false);
     }

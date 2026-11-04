@@ -91,6 +91,7 @@ public class EnemyRunnerAI : MonoBehaviour
     void BuildRing()
     {
         ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ring.AddComponent<TempVisual>();   // 【v0.2dd】标记：克隆时按组件清空
         ring.name = "RunnerChargeRing";
         Collider c0 = ring.GetComponent<Collider>();
         if (c0 != null) Destroy(c0);

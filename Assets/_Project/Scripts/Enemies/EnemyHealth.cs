@@ -508,7 +508,8 @@ public class EnemyHealth : MonoBehaviour
             return;
 
         if (splitDelay < 0f)
-            splitDelay = UnityEngine.Random.Range(12, 16);
+            splitDelay = System.Environment.GetEnvironmentVariable("GB_SPLITTEST") == "1"
+                ? 4f : UnityEngine.Random.Range(12, 16);
 
         splitTimer += Time.deltaTime;
         if (splitTimer >= splitDelay)
@@ -585,6 +586,16 @@ public class EnemyHealth : MonoBehaviour
                 Debug.Log(diag.ToString());
             }
             var strip = new System.Collections.Generic.List<GameObject>();
+            // 【v0.2dd】优先按 TempVisual 组件清空：新特效只要挂了标记就不会漏
+            var tvAll = clone.GetComponentsInChildren<TempVisual>(true);
+            for (int ti = 0; ti < tvAll.Length; ti++)
+            {
+                if (tvAll[ti] == null) continue;
+                var g = tvAll[ti].gameObject;
+                Debug.Log("[分裂] 剥离 TempVisual：" + g.name);
+                if (g.transform.parent != null) g.transform.SetParent(null, true);
+                Destroy(g);
+            }
             foreach (var t in clone.GetComponentsInChildren<Transform>(true))
             {
                 if (t == null) continue;

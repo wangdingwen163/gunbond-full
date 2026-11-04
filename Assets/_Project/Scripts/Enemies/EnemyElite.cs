@@ -44,6 +44,7 @@ public class EnemyElite : MonoBehaviour
         //   现在改成**脚下的真环**（外径 1.1m / 环宽 0.09m），贴地 0.04m。
         // 【2026-10-29 · v0.2ba】只给精英走贴花模式（B 方案：细线环 0.045m 宽 / 1.35 倍地板亮度 / 正常遮挡）
         ring = RingMesh.Spawn("EliteGoldRing", transform, Mat(), 0.55f, 0.89f, 0.02f, RingMesh.RingMode.Decal);
+        if (ring != null) ring.AddComponent<TempVisual>();   // 【v0.2dd】标记：克隆时按组件清空
     }
 
     void OnDestroy()

@@ -92,6 +92,7 @@ public static class FlameFx
     public static ParticleSystem CreateHeadFire(Transform enemy)
     {
         var go = new GameObject("BurnFire");
+        go.AddComponent<TempVisual>();   // 【v0.2dd】标记：克隆时按组件清空
         go.transform.SetParent(enemy, false);
 
         float y = 1.2f;

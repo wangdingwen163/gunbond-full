@@ -329,7 +329,7 @@ public class PauseMenu : MonoBehaviour
         panel.transform.SetAsLastSibling();
         panel.SetActive(true);
         UiSfx.Open();   // 【P2.5-80】
-        Time.timeScale = 0f;
+        PauseHub.Acquire("pause");
     }
 
     public void Resume()
@@ -340,7 +340,7 @@ public class PauseMenu : MonoBehaviour
         if (panel != null)
             panel.SetActive(false);
         UiSfx.Close();   // 【P2.5-80】
-        Time.timeScale = 1f;
+        PauseHub.Release("pause");
     }
 
     /// <summary>【P2-C3】打开融合图鉴。不改 timeScale（暂停已经是 0）。
@@ -404,7 +404,7 @@ public class PauseMenu : MonoBehaviour
         MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
-        Time.timeScale = 1f;
+        PauseHub.ForceResume("暂停菜单·重开一局");
         SceneManager.LoadScene(0);
     }
 
@@ -418,7 +418,7 @@ public class PauseMenu : MonoBehaviour
         MaterialWallet.mat = MaterialWallet.StartMaterial;
         ScoreBoard.scroes = 0;
         BuffRuntime.Reset();
-        Time.timeScale = 1f;
+        PauseHub.ForceResume("暂停菜单·回封面");
         // 【2026-11-01】回封面必须停环境音：AmbientDirector 是 DontDestroyOnLoad，
         //   以前只在开局停 → 退回封面后雨声还在响（鼎文：串音、有时来回串）
         AmbientDirector.StopAll();

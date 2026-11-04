@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2db";
+    public const string RunVersion = "0.2dd";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -473,6 +473,13 @@ public class LevelDirector : MonoBehaviour
         TipToast.ResetRun();   // 【修】每局第一次遇敌提示用的运行时记录
         BgmDirector.ResetBossLatch();   // 【v0.2cw】新一局不能还锁着上局的首领曲
         UpgradeManager.ResetTeachRun(); // 【v0.2cy】融合教学：每局教一次
+
+        // 【v0.2dd · 自测】GB_SPLITTEST=1：强制三种敌人都会分裂，用来验收 TempVisual 剥离
+        if (System.Environment.GetEnvironmentVariable("GB_SPLITTEST") == "1")
+        {
+            for (int i = 0; i < 3; i++) BuffRuntime.Get((EnemyKind)i).splitCount = 2;
+            Trace("[自测] GB_SPLITTEST：三种敌人 splitCount=2");
+        }
         runStartAt = Time.time;
         peakMat = (float)MaterialWallet.mat;
         killsAtStart = ScoreBoard.scroes / 10;
@@ -805,7 +812,7 @@ public class LevelDirector : MonoBehaviour
         //   （调试直选 / 自动验收 / 以后新增的快捷键），时间就会永久停在 0，后面的
         //   「准备 3/10」按游戏时间倒计时 —— 永远不走，整局卡死。这里做单点兜底。
         if (IntermissionUI.instance != null) IntermissionUI.instance.Close();
-        else Time.timeScale = 1f;
+        else PauseHub.ForceResume("休整兜底：面板不存在");
         IntermissionUI.IsOpen = false;
         BuffRuntime.uiOpen = false;
         NextWaveOrBoss();
@@ -1582,7 +1589,7 @@ public class LevelDirector : MonoBehaviour
         GunSelectUI gsu = Object.FindObjectOfType<GunSelectUI>();
         if (gsu != null && GunSelectUI.IsShowing) { try { gsu.Hide(); } catch { } }
         if (PauseMenu.instance != null && PauseMenu.isOpen) PauseMenu.instance.Resume();
-        Time.timeScale = 1f;
+        PauseHub.ForceResume("进入结算");   // 【v0.2dc】清掉所有暂停持有者
         ShowResultWithSubtitle(false, subtitle);
     }
 

@@ -320,7 +320,7 @@ public class GunSelectUI : MonoBehaviour
         root.SetActive(true);
         firstPanel.SetActive(true);
         fusionPanel.SetActive(false);
-        Time.timeScale = 0f;
+        PauseHub.Acquire("gunselect");
         ArmPanel();
         Debug.Log("[GunSelectUI] ShowFirst ✔ 开局面板已显示（时间已冻结）");
     }
@@ -347,7 +347,7 @@ public class GunSelectUI : MonoBehaviour
         wantFirst = false;          // 【R6】别让「补弹开局面板」把融合面板顶掉
         firstPanel.SetActive(false);
         fusionPanel.SetActive(true);
-        Time.timeScale = 0f;
+        PauseHub.Acquire("gunselect");
         ArmPanel();
     }
 
@@ -356,13 +356,13 @@ public class GunSelectUI : MonoBehaviour
     {
         Debug.Log("[FUSE] cancel");
         Hide();
-        Time.timeScale = 1f;
     }
 
     public void Hide()
     {
         if (root != null)
             root.SetActive(false);
+        PauseHub.Release("gunselect");
     }
 
     void PickFirst(int id)
