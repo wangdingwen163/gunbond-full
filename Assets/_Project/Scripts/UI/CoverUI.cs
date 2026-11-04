@@ -567,13 +567,13 @@ public class CoverUI : MonoBehaviour
             "<color=#86C9FF>WASD 移动</color>\n"
             + "<color=#8FE39A>鼠标瞄准</color>\n"
             + "<color=#FFC178>左键射击（耗料）</color>\n"
-            + "<color=#FFD166>E 键 合成第二类枪（50 料解锁）</color>\n"
-            + "<color=#A8A49C>Esc 暂停 / 继续</color>");
+            + "<color=#FFD166>" + Bindings.LabelOf(GameAction.Fusion) + " 键 合成第二类枪（50 料解锁）</color>\n"
+            + "<color=#A8A49C>" + Bindings.LabelOf(GameAction.Pause) + " 暂停 / 继续</color>");
         CreateHelpBlock(card.transform, new Vector2(0f, 24f), "材料=子弹",
             "<color=#FFD166>材料 = 子弹，开枪就耗</color>\n"
             + "<color=#FFD166>开局 50，击杀掉落</color>\n"
             + "<color=#86C9FF>每波开局自动补料</color>\n"
-            + "<color=#FF8A7A>见底：4 杀 / Q 20 血换 15 料</color>\n"
+            + "<color=#FF8A7A>见底：4 杀 / " + Bindings.LabelOf(GameAction.BloodSwap) + " 20 血换 15 料</color>\n"
             + "<color=#FFD166>合成一次扣 35 料，6 种结果</color>");
         CreateHelpBlock(card.transform, new Vector2(330f, 24f), "关间与生存",
             "<color=#FFD166>每关结束：强化/补给/修补</color>\n"

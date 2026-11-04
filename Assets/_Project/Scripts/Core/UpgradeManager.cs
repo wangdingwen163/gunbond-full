@@ -105,7 +105,7 @@ public class UpgradeManager : MonoBehaviour
 
         // 【P2-A4 · 2026-10-02】不再自动弹窗、不再"一局只能一次"。
         // 材料够了就解锁入口，由玩家按 fusionKey 自己开 —— 把时机还给玩家。
-        if (FusionUnlocked && InputHub.Down(fusionKey, InputHub.PadY))
+        if (FusionUnlocked && InputHub.Down(GameAction.Fusion))
             OpenFusion();
 
         // 【R6】第一次材料到线：自动弹一次面板，教会玩家 E 是干什么的（本机只弹一次）
@@ -127,7 +127,7 @@ public class UpgradeManager : MonoBehaviour
                 Debug.Log("[FUSE] 教学弹窗（本局第一次·codex=" + FusionCodex.Count
                     + " · mat=" + (int)MaterialWallet.mat + "）");
                 if (!wasShowing)
-                    TipToast.Show("材料够了：按 E 打开融合，合成更强的枪", new Color(0.85f, 0.72f, 0.45f));
+                    TipToast.Show("材料够了：按 " + Bindings.LabelOf(GameAction.Fusion) + " 打开融合，合成更强的枪", new Color(0.85f, 0.72f, 0.45f));
             }
             else Debug.Log("[FUSE] popup-failed（画布未就绪，下帧重试）mat=" + material);
         }

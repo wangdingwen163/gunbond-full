@@ -166,7 +166,7 @@ public class BuffChoiceUI : MonoBehaviour
             }
             if (hintText != null)
                 hintText.text = armed
-                    ? "鼠标点卡片选择　（也可按 1/2/3　空格 跳过）"
+                    ? "鼠标点卡片 / 手柄 LB·RB 选择 · A 确认（也可按 1/2/3）"
                     : "稍等…（防止误触）　　马上就能点了";
 
             if (armed)

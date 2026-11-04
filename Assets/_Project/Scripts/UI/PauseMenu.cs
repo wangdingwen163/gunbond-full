@@ -83,7 +83,8 @@ public class PauseMenu : MonoBehaviour
     bool PressedEsc()
     {
         // 【v0.2de】走 InputHub：Esc / ` / Cancel / 手柄 Start
-        if (InputHub.Down(KeyCode.Escape, InputHub.PadStart))
+        // 【v0.2dg】暂停键改由 Bindings 管（默认 Esc / 手柄 Start，可改键）
+        if (InputHub.Down(GameAction.Pause))
             return true;
         if (InputHub.Down(KeyCode.BackQuote))
             return true;
@@ -231,9 +232,12 @@ public class PauseMenu : MonoBehaviour
         //   腾出的位置让剩下 4 项均匀排开：392 / 314 / 236 / 158
         CreateMenuButton(card.transform, "重新开始", new Vector2(0f, 314f),
             new Color(0.28f, 0.28f, 0.3f, 0.95f), Restart);
-        CreateMenuButton(card.transform, "返回初始界面", new Vector2(0f, 236f),
+        // 【v0.2dg】改键入口：插在中间，下面两项下移一格保持 78 间距
+        CreateMenuButton(card.transform, "按键设置", new Vector2(0f, 236f),
+            new Color(0.24f, 0.30f, 0.34f, 0.95f), KeyBindUI.Show);
+        CreateMenuButton(card.transform, "返回初始界面", new Vector2(0f, 158f),
             new Color(0.22f, 0.22f, 0.24f, 0.95f), ReturnToCover);
-        CreateMenuButton(card.transform, "退出游戏", new Vector2(0f, 158f),
+        CreateMenuButton(card.transform, "退出游戏", new Vector2(0f, 80f),
             new Color(0.34f, 0.16f, 0.16f, 0.95f), QuitGame);
 
         hotkeyBtn = CreateHotkeyButton();

@@ -114,7 +114,7 @@ public class FamineGuard : MonoBehaviour
 
         if (Time.unscaledTime >= windowEnd) { Defeat(); return; }
 
-        if (BloodUsesLeft > 0 && InputHub.Down(bloodKey, InputHub.PadX)) TryBloodSwap();
+        if (BloodUsesLeft > 0 && InputHub.Down(GameAction.BloodSwap)) TryBloodSwap();
 
         RefreshHud();
     }

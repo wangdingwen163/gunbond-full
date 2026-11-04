@@ -40,6 +40,11 @@ public class SaveData
     public int[] gunUseCount = new int[5];   // 每把枪使用局数（武器使用率 Top3）
     public RecentRun[] recentRuns = new RecentRun[0];
 
+    // ---- 按键绑定（v0.2dg）----
+    // 只加不改名：旧档没有这两个字段 → 长度为 0 → Bindings 回退默认值
+    public int[] bindKeys = new int[0];   // Bindings 顺序的 KeyCode 数值
+    public int[] bindPads = new int[0];   // 对应手柄按钮索引，-1 = 无
+
     [Serializable]
     public class RecentRun
     {

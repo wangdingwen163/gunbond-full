@@ -96,7 +96,8 @@ public static class InputHub
 
     // ── 对外查询（消费者用这几个，不要自己碰 Input）──
 
-    /// <summary>本帧按下：键盘 KeyCode，或手柄按钮（padButton &lt; 0 表示不接手柄）。</summary>
+    /// <summary>本帧按下：键盘 KeyCode，或手柄按钮（padButton &lt; 0 表示不接手柄）。
+    /// 【v0.2dg】固定绑定用这个；可改键的动作请用 Down(GameAction)，它从 Bindings 取键。</summary>
     public static bool Down(KeyCode key, int padButton = -1)
     {
         EnsureSampled();
@@ -121,6 +122,20 @@ public static class InputHub
         if (Input.GetKeyUp(key)) { NoteKeyboard(); return true; }
         if (padButton >= 0 && PadUp(padButton)) { NoteGamepad(); return true; }
         return false;
+    }
+
+    /// <summary>【v0.2dg】可改键动作的按下判定。键位来自 Bindings（存档可改）。</summary>
+    public static bool Down(GameAction action)
+    {
+        EnsureSampled();
+        return Bindings.Down(action);
+    }
+
+    /// <summary>【v0.2dg】可改键动作的持续按住判定。</summary>
+    public static bool Held(GameAction action)
+    {
+        EnsureSampled();
+        return Bindings.Held(action);
     }
 
     /// <summary>纯手柄按下（菜单里给「确认」用）。</summary>
@@ -202,12 +217,10 @@ public static class InputHub
             aimScreen = mp;
         }
 
-        // 5) 开火（鼠标左键 / 手柄 RB）
-        bool padFire = PadHeld(PadRB);
-        bool padFireDown = PadDown(PadRB);
-        fireHeld = Input.GetButton("Fire1") || padFire;
-        fireDown = Input.GetButtonDown("Fire1") || padFireDown;
-        if (padFire || padFireDown) NoteGamepad();
+        // 5) 开火（默认鼠标左键 / 手柄 RB，键位来自 Bindings，改键后立刻生效）
+        fireHeld = Bindings.Held(GameAction.Fire);
+        fireDown = Bindings.Down(GameAction.Fire);
+        if (PadHeld(PadRB) || PadDown(PadRB)) NoteGamepad();
     }
 
     /// <summary>把右摇杆方向换算成「玩家屏幕点 + 方向 × 半径」。
