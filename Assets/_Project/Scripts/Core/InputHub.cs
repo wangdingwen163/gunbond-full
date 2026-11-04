@@ -77,6 +77,9 @@ public static class InputHub
     static bool traceOn;
 
     public static Vector2 Move { get { EnsureSampled(); return move; } }
+
+    /// <summary>Aim X / Aim Y 两个轴能不能读（工程没导入到时为 false，手柄瞄准降级关闭）。</summary>
+    public static bool AxesOk { get { EnsureSampled(); return axesOk; } }
     public static Vector2 AimScreen { get { EnsureSampled(); return aimScreen; } }
     public static bool FireHeld { get { EnsureSampled(); return fireHeld; } }
     public static bool FireDown { get { EnsureSampled(); return fireDown; } }
