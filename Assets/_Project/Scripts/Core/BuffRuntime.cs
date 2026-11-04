@@ -509,7 +509,8 @@ public static class BuffRuntime
             case PlayerBuffId.Regen:
                 offer.playerValue = RollInt(15, 20);
                 offer.playerTitle = "自动回复";
-                offer.playerDesc = $"将 {offer.playerValue:0}% 普通生命改为可回复：血量上限减少对应数值，不受伤 3 秒后每秒恢复 5 点";
+                // 【v0.2dn】原文案 41 字 → 卡内折成 3 行，顶到分隔线。压到两行内。
+                offer.playerDesc = $"{offer.playerValue:0}% 生命转为可回复 · 3 秒未受伤每秒回 5 点";
                 break;
             case PlayerBuffId.Armor:
                 offer.playerValue = RollInt(75, 100);

@@ -26,9 +26,11 @@ public class BuffChoiceUI : MonoBehaviour
     Image[] cardRibbons = new Image[3];
     Image[] cardEmblems = new Image[3];
     Image[] cardHalos = new Image[3];
+    Image[] cardGlows = new Image[3];   // 【v0.2dn】选中外发光
 
     // 【v0.2de】手柄选卡：LB/RB 移动，A 确认，B 跳过
     int padSel = -1;
+    int hoverIdx = -1;                  // 【v0.2dn】鼠标悬停的卡片
     Outline[] cardOutlines = new Outline[3];
     Text[] playerTitles = new Text[3];
     Text[] playerDescs = new Text[3];
@@ -110,19 +112,29 @@ public class BuffChoiceUI : MonoBehaviour
 
     void ApplyPadHighlight()
     {
-        for (int i = 0; i < cardOutlines.Length; i++)
+        // 【v0.2dn】选中源：鼠标悬停优先，其次手柄
+        int sel = hoverIdx >= 0 ? hoverIdx : padSel;
+
+        for (int i = 0; i < 3; i++)
         {
-            bool sel = (i == padSel);
+            bool on = (i == sel);
+
+            if (cards[i] != null)
+            {
+                var rt = cards[i].GetComponent<RectTransform>();
+                rt.anchoredPosition = new Vector2((i - 1) * (CardW + CardGap), 40f + (on ? 7f : 0f));
+                cards[i].transform.localScale = on ? new Vector3(1.04f, 1.04f, 1f) : Vector3.one;
+            }
+
+            if (cardGlows[i] != null) cardGlows[i].enabled = on;
+
             if (cardOutlines[i] != null)
             {
-                cardOutlines[i].effectColor = sel
+                cardOutlines[i].effectColor = on
                     ? new Color(1f, 0.89f, 0.55f, 1f)
                     : new Color(1f, 1f, 1f, 0.18f);
-                cardOutlines[i].effectDistance = sel ? new Vector2(5f, -5f) : new Vector2(2f, -2f);
+                cardOutlines[i].effectDistance = on ? new Vector2(4f, -4f) : new Vector2(2f, -2f);
             }
-            // 【v0.2dm】选中态：设计稿是放大 1.03 + 上浮（原来只改轮廓颜色，完全看不出来）
-            if (cards[i] != null)
-                cards[i].transform.localScale = sel ? new Vector3(1.03f, 1.03f, 1f) : Vector3.one;
         }
     }
 
@@ -283,6 +295,11 @@ public class BuffChoiceUI : MonoBehaviour
             DecorateCard(i);   // 【v0.2dj】重排成 v2 版式（绝对定位）
             cardImgs[i] = cards[i].GetComponent<Image>();
             cards[i].AddComponent<ClickStamp>();
+
+            // 【v0.2dn】鼠标悬停 → 选中抬升
+            var hv = cards[i].AddComponent<UICardHover>();
+            hv.index = i;
+            hv.onHover = OnHoverCard;
             var btn = cards[i].GetComponent<Button>();
             btn.onClick.AddListener(() => { if (ClickOk(cards[index])) Choose(index); else UiSfx.Error(); });   // 【P2.5-80】被挡=错误音
         }
@@ -293,6 +310,30 @@ public class BuffChoiceUI : MonoBehaviour
         skip.onClick.AddListener(() => { UiSfx.Click(); if (ClickOk(skipGo)) Skip(); else UiSfx.Error(); });   // 【P2.5-80】
 
         panel.SetActive(false);
+        StartCoroutine(Warmup());   // 【v0.2dn】预热卡面贴图，避免首次弹出时卡顿
+    }
+
+    void OnHoverCard(int idx)
+    {
+        if (hoverIdx == idx) return;
+        hoverIdx = idx;
+        ApplyPadHighlight();
+    }
+
+    /// <summary>【v0.2dn】把 9 种增益的卡面/徽记/发光贴图分散到多帧预热。
+    ///   上一版是第一次弹出时同一帧生三张 340×465 贴图 → 卡顿一帧，玩家看到背景透出来。</summary>
+    System.Collections.IEnumerator Warmup()
+    {
+        foreach (PlayerBuffId id in System.Enum.GetValues(typeof(PlayerBuffId)))
+        {
+            string kind, emblem, rarity;
+            Color kc, rc;
+            Describe(id, out kind, out kc, out emblem, out rarity, out rc);
+            CardFaceSprite(kc, rc);
+            EmblemSprite(emblem);
+            GlowSprite();
+            yield return null;
+        }
     }
 
     GameObject CreateCard(Transform parent, float x, out Text pTitle, out Text pDesc,
@@ -357,9 +398,10 @@ public class BuffChoiceUI : MonoBehaviour
 
     // 【v0.2dm】canvas 实测 1600×900、scaleFactor 1.2 —— 设计稿像素就是 canvas 单位，
     //   千万别再乘 1.2（上一版就是这样把卡放大到 547×749 屏幕像素）。
-    const float CardW = 380f;
-    const float CardH = 520f;
-    const float CardGap = 56f;
+    // 【v0.2dn】卡整体缩到 340×465（设计 380×520 × 0.895），字号等比缩
+    const float CardW = 340f;
+    const float CardH = 465f;
+    const float CardGap = 50f;
 
     /// <summary>【v0.2dm】把 CreateCard 建出来的竖排布局改成 v2 版式。
     ///   坐标全部按设计稿（1600×900 画布 / 卡 380×520 / 间距 56），游戏 1920×1080 → 一律 ×1.2。
@@ -396,7 +438,7 @@ public class BuffChoiceUI : MonoBehaviour
 
         // 徽记光晕（先建 → 落在徽记下面）；设计稿：距顶 108、直径 120
         var halo = CreateUI("EmblemHalo", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 152f), new Vector2(120f, 120f));
+            new Vector2(0f, 136f), new Vector2(107f, 107f));
         var haloImg = halo.AddComponent<Image>();
         haloImg.raycastTarget = false;
         haloImg.sprite = HaloSprite();
@@ -405,37 +447,37 @@ public class BuffChoiceUI : MonoBehaviour
 
         // 徽记：设计稿 r=40 → 直径 80
         var emb = CreateUI("Emblem", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 152f), new Vector2(80f, 80f));
+            new Vector2(0f, 136f), new Vector2(72f, 72f));
         cardEmblems[i] = emb.AddComponent<Image>();
         cardEmblems[i].raycastTarget = false;
         cardEmblems[i].preserveAspect = true;
 
         // 顶部稀有度丝带：宽 w-48、高 7、距顶 16、两端渐隐
         var rib = CreateUI("Ribbon", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 240.5f), new Vector2(332f, 7f));
+            new Vector2(0f, 215f), new Vector2(297f, 6f));
         cardRibbons[i] = rib.AddComponent<Image>();
         cardRibbons[i].sprite = RibbonSprite();
         cardRibbons[i].raycastTarget = false;
 
         // 标题：font 32，中心距顶 176
-        PlaceTop(playerTitles[i], 156f, 340f, 40f);
-        playerTitles[i].fontSize = 32;
+        PlaceTop(playerTitles[i], 139f, 304f, 36f);
+        playerTitles[i].fontSize = 29;
         playerTitles[i].alignment = TextAnchor.MiddleCenter;
 
         // 类型 · 稀有度：font 16，中心距顶 218
-        cardMetas[i] = CreateLabel(cards[i].transform, "Meta", "", 16, FontStyle.Bold,
+        cardMetas[i] = CreateLabel(cards[i].transform, "Meta", "", 14, FontStyle.Bold,
             new Color(0.62f, 0.66f, 0.72f), TextAnchor.MiddleCenter);
-        PlaceTop(cardMetas[i], 206f, 340f, 24f);
+        PlaceTop(cardMetas[i], 184f, 304f, 22f);
 
         // 主数值：font 54，中心距顶 252
-        cardValues[i] = CreateLabel(cards[i].transform, "Value", "", 54, FontStyle.Bold,
+        cardValues[i] = CreateLabel(cards[i].transform, "Value", "", 48, FontStyle.Bold,
             new Color(0.498f, 0.878f, 0.541f), TextAnchor.MiddleCenter);
-        PlaceTop(cardValues[i], 222f, 340f, 60f);
+        PlaceTop(cardValues[i], 198f, 304f, 54f);
 
         // 描述：两行，设计稿 336 / 366、行高 30
-        PlaceTop(playerDescs[i], 315f, 320f, 72f);
-        playerDescs[i].fontSize = 19;
-        playerDescs[i].lineSpacing = 1.12f;
+        PlaceTop(playerDescs[i], 282f, 286f, 64f);
+        playerDescs[i].fontSize = 17;
+        playerDescs[i].lineSpacing = 1.13f;
         playerDescs[i].alignment = TextAnchor.MiddleCenter;
         playerDescs[i].color = new Color(0.808f, 0.816f, 0.824f);
 
@@ -444,16 +486,24 @@ public class BuffChoiceUI : MonoBehaviour
         if (lineT != null) lineT.gameObject.SetActive(false);
 
         // 代价单行：font 15，中心距顶 436
-        PlaceTop(enemyNames[i], 424f, 380f, 24f);
-        enemyNames[i].fontSize = 15;
+        PlaceTop(enemyNames[i], 379f, 340f, 22f);
+        enemyNames[i].fontSize = 13;
         enemyNames[i].alignment = TextAnchor.MiddleCenter;
 
         // 层数：距顶 470
-        PlaceTop(enemyStacks[i], 459f, 380f, 22f);
-        enemyStacks[i].fontSize = 12;
+        PlaceTop(enemyStacks[i], 410f, 340f, 20f);
+        enemyStacks[i].fontSize = 11;
         enemyStacks[i].alignment = TextAnchor.MiddleCenter;
 
         if (enemyTexts[i] != null) enemyTexts[i].gameObject.SetActive(false);
+
+        // 【v0.2dn】选中外发光：环形柔光贴图，最后建 → 画在最上层（中间全透明，不遮字）
+        var glow = CreateUI("Glow", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(CardW + 36f, CardH + 36f));
+        var glowImg = glow.AddComponent<Image>();
+        glowImg.raycastTarget = false;
+        glowImg.enabled = false;
+        cardGlows[i] = glowImg;
     }
 
     /// <summary>按「距卡片顶部多少像素」定位：top 锚点 + 上沿对齐。</summary>
@@ -530,6 +580,13 @@ public class BuffChoiceUI : MonoBehaviour
 
         var ol = cards[i].GetComponent<Outline>();
         if (ol != null) ol.effectColor = new Color(rc.r, rc.g, rc.b, 0.22f);
+
+        // 【v0.2dn】选中发光按稀有度色
+        if (cardGlows[i] != null)
+        {
+            cardGlows[i].sprite = GlowSprite();
+            cardGlows[i].color = new Color(rc.r, rc.g, rc.b, 0.95f);
+        }
     }
 
     // ---------- 程序化贴图（v0.2dm 重做） ----------
@@ -563,7 +620,7 @@ public class BuffChoiceUI : MonoBehaviour
         int W = (int)CardW, H = (int)CardH;
         Color top = new Color(0.149f, 0.176f, 0.227f);   // 设计稿 (38,45,58)
         Color bot = new Color(0.063f, 0.075f, 0.098f);   // 设计稿 (16,19,25)
-        const float R = 18f;                             // 设计稿圆角 18
+        const float R = 16f;                             // 设计稿圆角 18 × 0.895
         var px = new Color32[W * H];
         for (int y = 0; y < H; y++)
         {
@@ -574,13 +631,13 @@ public class BuffChoiceUI : MonoBehaviour
                 float d = RoundRectDist(x + 0.5f, y + 0.5f, W, H, R);
                 if (d <= -1.2f) { px[row + x] = new Color32(0, 0, 0, 0); continue; }
                 Color c = baseC;
-                if (d < 2.6f) c = Color.Lerp(c, rarityColor, 0.60f);
-                else if (d < 5.2f) c = Color.Lerp(c, typeColor, 0.30f);
+                if (d < 2.3f) c = Color.Lerp(c, rarityColor, 0.60f);
+                else if (d < 4.7f) c = Color.Lerp(c, typeColor, 0.30f);
 
                 // 【v0.2dm】分隔线直接烘进卡面：运行时 Image 的 alpha 混合结果不可控
                 //   （设 0.16 实测渲染出 0.40），烘进贴图才能保证和设计稿一致。
                 float dTop = (H - 1 - y);
-                if (dTop > 413f && dTop < 415f && x > 40 && x < W - 41)
+                if (dTop >= 370f && dTop < 371f && x > 36 && x < W - 37)
                     c = Color.Lerp(c, Color.white, 0.10f);
 
                 px[row + x] = new Color(c.r, c.g, c.b, Mathf.Clamp01(d + 0.6f));
@@ -595,13 +652,45 @@ public class BuffChoiceUI : MonoBehaviour
         return sp;
     }
 
+    static Sprite glowSprite;
+
+    /// <summary>【v0.2dn】选中外发光：沿卡面圆角的环形柔光，中间透明（画在上层也不遮字）。
+    ///   贴图只烘一张白图，颜色由 Image.color 按稀有度染。</summary>
+    static Sprite GlowSprite()
+    {
+        if (glowSprite != null) return glowSprite;
+
+        int W = (int)CardW + 36, H = (int)CardH + 36;
+        float R = 26f;
+        var px = new Color32[W * H];
+        for (int y = 0; y < H; y++)
+        {
+            int row = y * W;
+            for (int x = 0; x < W; x++)
+            {
+                float d = RoundRectDist(x + 0.5f, y + 0.5f, W, H, R);
+                float t = (d - 2f) / 11f;
+                float a = Mathf.Exp(-t * t) - 0.18f;
+                a = Mathf.Clamp01(a);
+                px[row + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
+        tex.SetPixels32(px);
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        var sp = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
+        glowSprite = sp;
+        return sp;
+    }
+
     static Sprite ribbonSprite;
     /// <summary>丝带：圆角白条 + 两端 48px 渐隐，按稀有度色染色。</summary>
     static Sprite RibbonSprite()
     {
         if (ribbonSprite != null) return ribbonSprite;
-        int W = 332, H = 7;
-        const float R = 3.5f, Fade = 40f;
+        int W = 297, H = 6;
+        const float R = 3f, Fade = 36f;
         var px = new Color32[W * H];
         for (int y = 0; y < H; y++)
         {
@@ -753,29 +842,18 @@ public class BuffChoiceUI : MonoBehaviour
 
     void FitCard(int i)
     {
-        // 【v0.2dj】v2 版式改成绝对定位，不再按文字高度撑开卡片（保留方法名给旧调用点）
-        if (cards != null) return;
+        // 【v0.2dn】v2 版式是绝对定位，不再按文字高度撑开卡片；保留方法名给旧调用点
+    }
 
-        if (cards[i] == null)
-            return;
-        var rt = cards[i].GetComponent<RectTransform>();
-        // 先让宽度定下来（VerticalLayoutGroup 会改子物体宽度），preferredHeight 才准
-        LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
-
-        FitLabel(playerTitles[i], 40f);
-        FitLabel(playerDescs[i], 84f);
-        FitLabel(enemyNames[i], 30f);
-        FitLabel(enemyTexts[i], 92f);
-        FitLabel(enemyStacks[i], 96f);
-
-        float need = 44f + 10f * 5f + 4f
-            + playerTitles[i].GetComponent<LayoutElement>().preferredHeight
-            + playerDescs[i].GetComponent<LayoutElement>().preferredHeight
-            + enemyNames[i].GetComponent<LayoutElement>().preferredHeight
-            + enemyTexts[i].GetComponent<LayoutElement>().preferredHeight
-            + enemyStacks[i].GetComponent<LayoutElement>().preferredHeight;
-        rt.sizeDelta = new Vector2(rt.sizeDelta.x, Mathf.Clamp(need, 500f, 620f));
-        LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+    /// <summary>【v0.2dn】描述最多两行：按「两行的高度」做容限，而不是拍一个固定值。
+    ///   Unity 行高约 1.45 em，再乘 lineSpacing 1.13，两行约 55，旧阈值 44 把两行误判成三行，直接缩到 13px。</summary>
+    void FitDesc(int i)
+    {
+        Text t = playerDescs[i];
+        if (t == null) return;
+        t.fontSize = 17;
+        if (t.preferredHeight > 2f * 17f * 1.45f * 1.13f + 4f) t.fontSize = 15;
+        if (t.preferredHeight > 2f * 15f * 1.45f * 1.13f + 4f) t.fontSize = 13;
     }
 
     static void AddLayout(GameObject go, float height)
@@ -881,11 +959,18 @@ public class BuffChoiceUI : MonoBehaviour
         }
 
         panel.transform.SetAsLastSibling();
+
+        // 【v0.2dn】先定遮罩色再显示，避免第一帧用旧/淡的 alpha
+        if (overlayImg != null) overlayImg.color = new Color(0f, 0f, 0f, 0.72f);
+        hoverIdx = -1;
         panel.SetActive(true);
         // 【P2.5-78】适配必须放在「面板激活之后」：面板 inactive 时布局不参与计算，
         //   量到的宽度是 RectTransform 默认的 100 ⇒ preferredHeight 全错（实测框高恒为 100）。
         for (int i = 0; i < 3; i++)
             FitCard(i);
+        for (int i = 0; i < 3; i++)
+            FitDesc(i);
+        ApplyPadHighlight();
         UiSfx.Open();   // 【P2.5-80】
         BuffRuntime.uiOpen = true;
         PauseHub.Acquire("buff");
@@ -975,6 +1060,7 @@ public class BuffChoiceUI : MonoBehaviour
         if (BuffRuntime.pendingOffers > 0)
             BuffRuntime.pendingOffers--;
 
+        hoverIdx = -1;
         if (panel != null)
             panel.SetActive(false);
         UiSfx.Close();   // 【P2.5-80】
