@@ -25,6 +25,7 @@ public class BuffChoiceUI : MonoBehaviour
     Text[] cardValues = new Text[3];
     Image[] cardRibbons = new Image[3];
     Image[] cardEmblems = new Image[3];
+    Image[] cardHalos = new Image[3];
 
     // 【v0.2de】手柄选卡：LB/RB 移动，A 确认，B 跳过
     int padSel = -1;
@@ -362,6 +363,19 @@ public class BuffChoiceUI : MonoBehaviour
         var crt = cards[i].GetComponent<RectTransform>();
         crt.sizeDelta = new Vector2(380f, 500f);
 
+        // 【v0.2dl】卡面垂直渐变（原图里有，第一版漏了）
+        var cimg = cards[i].GetComponent<Image>();
+        if (cimg != null) { cimg.sprite = GradientSprite(); cimg.color = Color.white; }
+
+        // 【v0.2dl】徽记后面的同色光晕（原图里有）
+        var halo = CreateUI("EmblemHalo", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 142f), new Vector2(124f, 124f));
+        var haloImg = halo.AddComponent<Image>();
+        haloImg.raycastTarget = false;
+        haloImg.preserveAspect = true;
+        haloImg.color = new Color(1f, 1f, 1f, 0.22f);
+        cardHalos[i] = haloImg;
+
         // 顶部稀有度丝带
         var rib = CreateUI("Ribbon", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0f, 232f), new Vector2(340f, 6f));
@@ -377,9 +391,9 @@ public class BuffChoiceUI : MonoBehaviour
         cardEmblems[i].preserveAspect = true;
 
         // 大数值
-        cardValues[i] = CreateLabel(cards[i].transform, "Value", "", 46, FontStyle.Bold,
+        cardValues[i] = CreateLabel(cards[i].transform, "Value", "", 52, FontStyle.Bold,
             new Color(0.50f, 0.88f, 0.54f), TextAnchor.MiddleCenter);
-        PlaceTop(cardValues[i], 252f, 340f, 64f);
+        PlaceTop(cardValues[i], 252f, 340f, 68f);
 
         // 类型 · 稀有度
         cardMetas[i] = CreateLabel(cards[i].transform, "Meta", "", 15, FontStyle.Bold,
@@ -467,6 +481,7 @@ public class BuffChoiceUI : MonoBehaviour
         if (cardMetas[i] != null) { cardMetas[i].text = kind + " · " + rarity; cardMetas[i].color = rc; }
         if (cardRibbons[i] != null) cardRibbons[i].color = rc;
         if (cardEmblems[i] != null) { cardEmblems[i].sprite = EmblemSprite(emblem); cardEmblems[i].color = kc; }
+        if (cardHalos[i] != null) { cardHalos[i].sprite = cardEmblems[i] != null ? cardEmblems[i].sprite : null; cardHalos[i].color = new Color(kc.r, kc.g, kc.b, 0.22f); }
         if (cardValues[i] != null) cardValues[i].text = ExtractValue(id, desc);
 
         var ol = cards[i].GetComponent<Outline>();
@@ -474,6 +489,26 @@ public class BuffChoiceUI : MonoBehaviour
     }
 
     // ---------- 程序化徽记 ----------
+
+    static Sprite gradSprite;
+    static Sprite GradientSprite()
+    {
+        if (gradSprite != null) return gradSprite;
+        const int H = 128;
+        var tex = new Texture2D(1, H, TextureFormat.RGBA32, false);
+        var px = new Color32[H];
+        for (int y = 0; y < H; y++)
+        {
+            float k = (float)y / (H - 1);
+            Color c = Color.Lerp(new Color(0.15f, 0.18f, 0.23f), new Color(0.06f, 0.075f, 0.10f), k);
+            px[y] = c;
+        }
+        tex.SetPixels32(px);
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        gradSprite = Sprite.Create(tex, new Rect(0, 0, 1, H), new Vector2(0.5f, 0.5f));
+        return gradSprite;
+    }
 
     static readonly System.Collections.Generic.Dictionary<string, Sprite> embCache =
         new System.Collections.Generic.Dictionary<string, Sprite>();

@@ -184,7 +184,9 @@ public class SoundLibrary : ScriptableObject
         {
             var a = go.AddComponent<AudioSource>();
             a.playOnAwake = false;
-            a.spatialBlend = 1f;
+            // 【v0.2dl】必须 2D：枪声是玩家自己的声音，坐标传的是相机位置，
+            //   开 spatialBlend=1 会随镜头移动左右摆 → 听众听到“一会左耳一会右耳”。
+            a.spatialBlend = 0f;
             a.rolloffMode = AudioRolloffMode.Linear;
             a.minDistance = 6f;
             a.maxDistance = 45f;
