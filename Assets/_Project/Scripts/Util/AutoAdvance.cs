@@ -73,7 +73,8 @@ public class AutoAdvance : MonoBehaviour
             if (GunSelectUI.IsShowing)
             {
                 var gsel = Object.FindObjectOfType<GunSelectUI>(true);
-                if (gsel != null) gsel.Hide();
+                if (gsel != null) gsel.CancelFusion();
+                Time.timeScale = 1f;
             }
 
             // 把场上所有敌人打掉

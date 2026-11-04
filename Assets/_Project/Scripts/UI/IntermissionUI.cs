@@ -409,8 +409,8 @@ public class IntermissionUI : MonoBehaviour
         subText = MakeLabel(card.transform, "Sub", "", 22, FontStyle.Normal,
             new Color(0.85f, 0.83f, 0.80f), new Vector2(0f, -106f), new Vector2(800f, 32f));
 
-        string[] labels = { "强化 · 双选", "补给 · +20 料", "修补 · +25 血" };
-        string[] notes = { "两次三选一 · 敌人也会跟着变强", "换成子弹（这关不强化）", "回血后仍给一次强化" };
+        string[] labels = { "强化 · 双选", "补给 · 补齐弹药", "修补 · +25 血" };
+        string[] notes = { "两次三选一 · 敌人也会跟着变强", "补到本层需求（存量高时给 10%）", "回血后仍给一次强化" };
         Color[] cols = {
             new Color(0.32f, 0.42f, 0.62f, 1f),
             new Color(0.30f, 0.42f, 0.32f, 1f),

@@ -152,6 +152,11 @@ public class EnemyHealth : MonoBehaviour
             c = KindTint[i];
         }
         c *= TintScale;
+        // 【v0.2db】敌人与地面的分离度：饱和度 +8% / 亮度 +4%。
+        //   地面是暖灰石砖，敌人骨架也是暖灰 → 远看糊在一起（可读性问题，不是纯审美）。
+        float hh, ss, vv;
+        Color.RGBToHSV(c, out hh, out ss, out vv);
+        c = Color.HSVToRGB(hh, Mathf.Clamp01(ss * 1.08f), Mathf.Clamp01(vv * 1.04f));
         c.a = 1f;
         baseTint = c;
     }

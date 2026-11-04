@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2da";
+    public const string RunVersion = "0.2db";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -625,7 +625,17 @@ public class LevelDirector : MonoBehaviour
         ApplyLevelSpeed();   // 【P3-12】进入新关 -> 敌人移速乘区跟着关卡递进
         int lv = waves[waveIndex].level;
         bool sameLevel = waveIndex > 0 && waves[waveIndex - 1].level == lv;
-        if (!sameLevel) { ApplyLevelVisual(lv); TraceLevel(lv); }   // 【P4-4 · 2b】换层才改色温
+        if (!sameLevel)
+        {
+            ApplyLevelVisual(lv);
+            TraceLevel(lv);
+            // 【v0.2db】换层提示：左上角卡片 2.5s（色温微变 + 音乐之外的可读性锚点）
+            LevelDef bd = DefOf(lv);
+            LevelBannerUI.Show(lv, LevelCount(),
+                bd != null ? bd.name : "",
+                bd != null ? bd.subtitle : "",
+                bd != null ? bd.tint : Color.white);
+        }
         float t = sameLevel ? betweenWaveGap : prepareTime;
         phaseEnd = Time.time + t;
         Trace("准备 " + (waveIndex + 1) + "/" + waves.Length + "：" + waves[waveIndex].name
@@ -1167,8 +1177,17 @@ public class LevelDirector : MonoBehaviour
                 BuffRuntime.GrantOffer();   // 【v0.2cy】强化给两次，与「修补也送一次」拉开差距
                 return;                 // 交给 BuffChoiceUI；它关掉后本组件 Update 会 AfterUpgrade()
             case 1:
-                GrantSupply(intermissionSupply, "关间休整");
+            {
+                // 【v0.2db】补给改成「补齐到本层需求」：旧版固定 +20，后期材料 459/2041 时等于废选项。
+                //   未到目标 → 直接补到目标；已超目标 → 给现有库存的 10%（不少于 15），仍然有用。
+                int lvNow = Mathf.Max(1, WaveLevel);
+                int target = 80 + 40 * (lvNow - 1);          // L1 80 / L3 160 / L5 240
+                int cur = (int)MaterialWallet.mat;
+                int add = cur >= target ? Mathf.Max(15, Mathf.RoundToInt(cur * 0.10f)) : (target - cur);
+                add = Mathf.Min(add, 240);
+                GrantSupply(add, "关间休整·补给（第 " + lvNow + " 层目标 " + target + "）");
                 break;
+            }
             default:
                 // 【P3-12】消灭「死选项」：满血时不再白选 —— 折算成料，永远有用。
                 PlayerHealth ph = Object.FindObjectOfType<PlayerHealth>();

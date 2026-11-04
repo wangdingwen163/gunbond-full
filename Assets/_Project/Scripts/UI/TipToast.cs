@@ -158,6 +158,9 @@ public class TipToast : MonoBehaviour
 
     // ---------------------------------------------------------------- 构建
 
+    /// <summary>【v0.2db】外部组件（层名提示）复用同一张圆角贴图，避免重复生成。</summary>
+    public static Sprite RoundedSprite() { return Rounded(); }
+
     /// <summary>运行时生成 9-slice 圆角贴图（不新增美术资源）。</summary>
     static Sprite s_round;
     static Sprite Rounded()
