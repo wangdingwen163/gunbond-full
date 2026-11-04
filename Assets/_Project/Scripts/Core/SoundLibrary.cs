@@ -130,4 +130,66 @@ public class SoundLibrary : ScriptableObject
         AudioManager.PlayOneShotAt(c, pos, VolumeOf(id) * g * Mathf.Clamp01(volMul));
         return true;
     }
+
+    // ---------------- 【v0.2dk】叠音限制 ----------------
+    //
+    // 【为什么】火焰枪射速 20 发/秒、单发样本长 0.60s ⇒ 稳态 12 层同响，
+    //   即使单发比步枪低 4dB，叠加后（√12 ≈ +10.8dB）反而高 7dB。
+    //   这里给一条「固定声道池」：只保留 maxVoices 个 AudioSource 轮换，
+    //   再叠一个最小触发间隔。两层一起管，叠音就有硬上限。
+
+    class LimitPool
+    {
+        public AudioSource[] srcs;
+        public int next;
+        public float last;
+    }
+
+    static readonly System.Collections.Generic.Dictionary<string, LimitPool> limitPools =
+        new System.Collections.Generic.Dictionary<string, LimitPool>();
+
+    /// <summary>限流 3D 播放。返回 true 表示「已处理」（含被节流），调用方不要再回退旧 clip。</summary>
+    public static bool PlayAtLimited(string id, Vector3 pos, float volMul, float minInterval, int maxVoices)
+    {
+        float g;
+        AudioClip c = ClipWithGain(id, out g);
+        if (c == null) return false;
+
+        LimitPool p;
+        if (!limitPools.TryGetValue(id, out p) || p == null || p.srcs == null || p.srcs.Length != maxVoices)
+        {
+            p = BuildPool(id, maxVoices);
+            limitPools[id] = p;
+        }
+
+        float now = Time.unscaledTime;
+        if (now - p.last < minInterval) return true;   // 节流：这发不出声
+        p.last = now;
+
+        AudioSource s = p.srcs[p.next];
+        p.next = (p.next + 1) % p.srcs.Length;
+        s.transform.position = pos;
+        s.Stop();                                      // 硬上限：复用最老的一路
+        s.volume = VolumeOf(id) * g * Mathf.Clamp01(volMul) * AudioManager.SfxVolume;
+        s.PlayOneShot(c, 1f);
+        return true;
+    }
+
+    static LimitPool BuildPool(string id, int n)
+    {
+        var go = new GameObject("SFX_Limit_" + id);
+        UnityEngine.Object.DontDestroyOnLoad(go);
+        var p = new LimitPool { srcs = new AudioSource[Mathf.Max(1, n)] };
+        for (int i = 0; i < p.srcs.Length; i++)
+        {
+            var a = go.AddComponent<AudioSource>();
+            a.playOnAwake = false;
+            a.spatialBlend = 1f;
+            a.rolloffMode = AudioRolloffMode.Linear;
+            a.minDistance = 6f;
+            a.maxDistance = 45f;
+            p.srcs[i] = a;
+        }
+        return p;
+    }
 }

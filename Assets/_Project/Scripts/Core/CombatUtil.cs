@@ -232,6 +232,13 @@ public static class CombatUtil
         Vector3 p0 = Vector3.zero;
         if (Camera.main != null) p0 = Camera.main.transform.position;
         else if (src != null) p0 = src.transform.position;
+        // 【v0.2dk】火焰枪：20 发/秒 × 0.6s 样本 ≈ 12 层叠音，先过限流（节流 0.12s + 最多 3 路同响）
+        if (!string.IsNullOrEmpty(eventId) && eventId.StartsWith("SFX_Fire_FT"))
+        {
+            SoundLibrary.PlayAtLimited(eventId, p0, 1f, 0.12f, 3);
+            return;
+        }
+
         if (!string.IsNullOrEmpty(eventId) && SoundLibrary.PlayAt(eventId, p0, 1f))
             return;
 
