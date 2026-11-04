@@ -105,7 +105,7 @@ public class UpgradeManager : MonoBehaviour
 
         // 【P2-A4 · 2026-10-02】不再自动弹窗、不再"一局只能一次"。
         // 材料够了就解锁入口，由玩家按 fusionKey 自己开 —— 把时机还给玩家。
-        if (FusionUnlocked && Input.GetKeyDown(fusionKey))
+        if (FusionUnlocked && InputHub.Down(fusionKey, InputHub.PadY))
             OpenFusion();
 
         // 【R6】第一次材料到线：自动弹一次面板，教会玩家 E 是干什么的（本机只弹一次）

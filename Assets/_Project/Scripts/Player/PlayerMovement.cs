@@ -67,8 +67,10 @@ public class PlayerMovement : MonoBehaviour
 
     private void FixedUpdate()
     {
-        float h = Input.GetAxisRaw("Horizontal");
-        float v = Input.GetAxisRaw("Vertical");
+        // 【v0.2de】走 InputHub：键盘 WASD 与手柄左摇杆走同一条读取
+        Vector2 mv = InputHub.Move;
+        float h = mv.x;
+        float v = mv.y;
         move(h, v);
         Anima(h,v);
     }

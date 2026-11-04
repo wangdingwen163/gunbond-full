@@ -46,6 +46,10 @@ public class IntermissionUI : MonoBehaviour
     Text titleText;
     Text subText;
     Button[] optBtns = new Button[3];   // 【甲】超时那波要把「强化」灰掉
+
+    // 【v0.2de】手柄选卡：LB/RB 移动，A 确认。padSel = -1 表示还没动过手柄
+    int padSel = -1;
+    Outline[] optOutlines = new Outline[3];
     bool upgradeAllowed = true;
 
     static float openedAt;
@@ -115,6 +119,49 @@ public class IntermissionUI : MonoBehaviour
         else if (Input.GetKeyDown(KeyCode.Keypad1)) { Debug.Log("[P3-11·来源] 小键盘 1"); Pick(0); }
         else if (Input.GetKeyDown(KeyCode.Keypad2)) { Debug.Log("[P3-11·来源] 小键盘 2"); Pick(1); }
         else if (Input.GetKeyDown(KeyCode.Keypad3)) { Debug.Log("[P3-11·来源] 小键盘 3"); Pick(2); }
+
+        // 【v0.2de】手柄：LB/RB 换选，A 确认（和上面键盘分支并行，互不干扰）
+        UpdatePadSelect();
+    }
+
+    void UpdatePadSelect()
+    {
+        bool changed = false;
+        if (InputHub.PadDown(InputHub.PadLB)) { padSel = StepPadSel(padSel, -1); changed = true; }
+        if (InputHub.PadDown(InputHub.PadRB)) { padSel = StepPadSel(padSel, +1); changed = true; }
+        if (changed) { ApplyPadHighlight(); UiSfx.Click(); }
+
+        if (padSel >= 0 && InputHub.PadDown(InputHub.PadA))
+        {
+            if (!upgradeAllowed && padSel == 0)
+            {
+                Debug.Log("[P3-11] 本波超时，强化不可选");
+            }
+            else
+            {
+                Debug.Log("[P3-11·来源] 手柄 A → " + padSel);
+                Pick(padSel);
+            }
+        }
+    }
+
+    /// <summary>沿一个方向找下一个可点的选项（超时那波 Opt0 被灰掉，要跳过）。</summary>
+    int StepPadSel(int cur, int d)
+    {
+        const int n = 3;
+        if (cur < 0) return d > 0 ? 0 : n - 1;
+        for (int k = 1; k <= n; k++)
+        {
+            int i = ((cur + d * k) % n + n) % n;
+            if (optBtns[i] != null && optBtns[i].interactable) return i;
+        }
+        return cur;
+    }
+
+    void ApplyPadHighlight()
+    {
+        for (int i = 0; i < 3; i++)
+            if (optOutlines[i] != null) optOutlines[i].enabled = (i == padSel);
     }
 
     /// <summary>关清波后由 LevelDirector 调。no = 0 基。</summary>
@@ -426,8 +473,8 @@ public class IntermissionUI : MonoBehaviour
                 () => { Debug.Log("[P3-11·来源] 鼠标点选项 " + captured); Pick(captured); });
         }
 
-        MakeLabel(card.transform, "Hint", "（按 1 / 2 / 3 也行）", 18, FontStyle.Normal,
-            new Color(0.7f, 0.68f, 0.65f), new Vector2(0f, -520f), new Vector2(600f, 26f));
+        MakeLabel(card.transform, "Hint", "（键盘 1 / 2 / 3 ｜ 手柄 LB/RB 选择 · A 确认）", 18, FontStyle.Normal,
+            new Color(0.7f, 0.68f, 0.65f), new Vector2(0f, -520f), new Vector2(760f, 26f));
 
         panel.SetActive(false);
     }
@@ -451,6 +498,17 @@ public class IntermissionUI : MonoBehaviour
 
         Button btn = go.AddComponent<Button>();
         btn.targetGraphic = img;
+
+        // 【v0.2de】手柄选中框：平时关着，padSel 命中时打开（三张卡各一个）
+        Outline ol = go.AddComponent<Outline>();
+        ol.effectColor = new Color(1f, 0.89f, 0.55f, 1f);
+        ol.effectDistance = new Vector2(3f, -3f);
+        ol.enabled = false;
+        if (name.Length == 4 && name.StartsWith("Opt"))
+        {
+            int idx = name[3] - '0';
+            if (idx >= 0 && idx < 3) optOutlines[idx] = ol;
+        }
         ColorBlock cb = btn.colors;
         cb.normalColor = Color.white;
         cb.highlightedColor = new Color(0.92f, 0.90f, 0.85f, 1f);

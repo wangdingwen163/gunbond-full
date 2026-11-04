@@ -53,7 +53,8 @@ public static class AimSolver
         Camera cam = Camera.main;
         if (cam == null) { HasSolution = false; return; }
 
-        ScreenPoint = ScreenOverride.HasValue ? ScreenOverride.Value : (Vector2)Input.mousePosition;
+        // 【v0.2de】手柄右摇杆由 InputHub 换算成等价的屏幕点，解算数学仍然只有这一份
+        ScreenPoint = ScreenOverride.HasValue ? ScreenOverride.Value : InputHub.AimScreen;
         CameraRay = cam.ScreenPointToRay(ScreenPoint);
 
         // 【关键】相机是 orthographic（scene 实测 orthographic=1, size=6.75）。

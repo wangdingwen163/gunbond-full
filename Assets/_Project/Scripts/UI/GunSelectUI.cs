@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 public class GunSelectUI : MonoBehaviour
 {
@@ -59,6 +60,10 @@ public class GunSelectUI : MonoBehaviour
     //   按住开火 → 开面板 → 松手，那次按压早于 openedAt，直接挡掉。
     float openedAt = -999f;
     float lastPressAt = -999f;
+    // 【v0.2de】手柄选枪：LB/RB 换选（用 Unity Selectable 自带高亮），A 确认
+    int padSel = -1;
+    readonly System.Collections.Generic.List<Button> padBtns = new System.Collections.Generic.List<Button>();
+
     const float ClickDelay = 0.35f;   // 【P2-C5】0.15 → 0.35：开合成面板时也少一点误触（但它是玩家主动按 E 开的，不用等太久）
 
     void ArmPanel()
@@ -82,6 +87,9 @@ public class GunSelectUI : MonoBehaviour
         else if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) n = 4;
         else if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) n = 5;
 
+        // 【v0.2de】手柄换选/确认（与数字键并行，谁先动算谁）
+        HandlePad();
+
         if (n < 0)
             return;
 
@@ -99,6 +107,38 @@ public class GunSelectUI : MonoBehaviour
         else if (firstPanel != null && firstPanel.activeSelf)
         {
             PickFirstDirect(n);
+        }
+    }
+
+    /// <summary>【v0.2de】手柄选卡：LB/RB 循环并把焦点交给 Unity 的高亮，A 直接确认。</summary>
+    void HandlePad()
+    {
+        int pc = padBtns.Count;
+        if (pc == 0) return;
+
+        bool moved = false;
+        if (InputHub.PadDown(InputHub.PadLB))
+        {
+            padSel = (padSel < 0) ? pc - 1 : (padSel + pc - 1) % pc;
+            moved = true;
+        }
+        if (InputHub.PadDown(InputHub.PadRB))
+        {
+            padSel = (padSel < 0) ? 0 : (padSel + 1) % pc;
+            moved = true;
+        }
+        if (moved)
+        {
+            Button b = padBtns[padSel];
+            if (b != null && EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(b.gameObject);
+            UiSfx.Click();
+        }
+
+        if (padSel >= 0 && padSel < pc && InputHub.PadDown(InputHub.PadA))
+        {
+            Button b = padBtns[padSel];
+            if (b != null && b.interactable) b.onClick.Invoke();
         }
     }
 
@@ -239,6 +279,7 @@ public class GunSelectUI : MonoBehaviour
             ComputeRow(n, 410f, out step, out cardW);
             DebugLayoutFirst = n + " 张 · 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0");
             float left = -((n - 1) * step) * 0.5f;
+            padBtns.Clear();   // 【v0.2de】重建卡阵时重置手柄索引
             for (int i = 0; i < n; i++)
             {
                 int orig = shown[i];
@@ -440,6 +481,7 @@ public class GunSelectUI : MonoBehaviour
         ComputeRow(n, 430f, out step, out cardW);
         DebugLayoutFusion = n + " 张 · 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0");
         float left = -((n - 1) * step) * 0.5f;
+        padBtns.Clear();   // 【v0.2de】重建卡阵时重置手柄索引
         for (int i = 0; i < n; i++)
         {
             WeaponDefinition d = defs[i];
@@ -518,6 +560,7 @@ public class GunSelectUI : MonoBehaviour
 
         var btn = card.AddComponent<Button>();
         btn.targetGraphic = img;
+        padBtns.Add(btn);   // 【v0.2de】手柄顺序 = 创建顺序 = 数字键顺序
         var colors = btn.colors;
         colors.highlightedColor = new Color(0.92f, 0.9f, 0.86f, 1f);
         colors.pressedColor = new Color(0.75f, 0.72f, 0.68f, 1f);

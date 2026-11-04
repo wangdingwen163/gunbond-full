@@ -173,7 +173,7 @@ public class WeaponRuntime : MonoBehaviour
             return;
         }
 
-        bool wantFire = Input.GetButton("Fire1");
+        bool wantFire = InputHub.FireHeld;
         bool starving = MaterialWallet.mat <= 0m;   // 【P3-7 B】0 料 => 走保底弱射击
         bool hold = wantFire && !starving;
 
@@ -183,7 +183,7 @@ public class WeaponRuntime : MonoBehaviour
         //   做法：记住「刚才想开火」0.25s，冷好立刻补发（按住本来就连发，不必缓冲）。
         //   只在「按下那一帧」记缓冲：按住靠 hold 本身就连发了，不需要再刷缓冲，
         //   否则松手后还会多打一发（0.2s 的枪尤其明显）。
-        if (Input.GetButtonDown("Fire1")) fireBufferedUntil = Time.time + FireBuffer;
+        if (InputHub.FireDown) fireBufferedUntil = Time.time + FireBuffer;
         bool wantShot = hold || Time.time <= fireBufferedUntil;
 
         if (def.fireMode == WeaponFireMode.Jet)

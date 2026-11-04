@@ -82,9 +82,10 @@ public class PauseMenu : MonoBehaviour
 
     bool PressedEsc()
     {
-        if (Input.GetKeyDown(KeyCode.Escape))
+        // 【v0.2de】走 InputHub：Esc / ` / Cancel / 手柄 Start
+        if (InputHub.Down(KeyCode.Escape, InputHub.PadStart))
             return true;
-        if (Input.GetKeyDown(KeyCode.BackQuote))
+        if (InputHub.Down(KeyCode.BackQuote))
             return true;
         try
         {

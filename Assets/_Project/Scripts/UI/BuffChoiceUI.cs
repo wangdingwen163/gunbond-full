@@ -19,6 +19,10 @@ public class BuffChoiceUI : MonoBehaviour
     GameObject panel;
     GameObject[] cards = new GameObject[3];
     Image[] cardImgs = new Image[3];    // 【P2-C5b】锁定期间卡片变暗，解锁后变亮
+
+    // 【v0.2de】手柄选卡：LB/RB 移动，A 确认，B 跳过
+    int padSel = -1;
+    Outline[] cardOutlines = new Outline[3];
     Text[] playerTitles = new Text[3];
     Text[] playerDescs = new Text[3];
     Text[] enemyNames = new Text[3];   // 【P2-C2】敌人名 + Lv.当前 → Lv.本次
@@ -81,6 +85,31 @@ public class BuffChoiceUI : MonoBehaviour
             Choose(2);
         else if (Input.GetKeyDown(KeyCode.Space))
             Skip();
+
+        // 【v0.2de】手柄：LB/RB 换选、A 确认、B 跳过
+        bool changed = false;
+        if (InputHub.PadDown(InputHub.PadLB)) { padSel = (padSel < 0) ? 2 : (padSel + 2) % 3; changed = true; }
+        if (InputHub.PadDown(InputHub.PadRB)) { padSel = (padSel < 0) ? 0 : (padSel + 1) % 3; changed = true; }
+        if (changed) { ApplyPadHighlight(); UiSfx.Click(); }
+
+        if (padSel >= 0 && InputHub.PadDown(InputHub.PadA))
+        {
+            if (CanClick()) { Debug.Log("[BUFF·来源] 手柄 A → " + padSel); Choose(padSel); }
+            else UiSfx.Error();
+        }
+        if (InputHub.PadDown(InputHub.PadB)) Skip();
+    }
+
+    void ApplyPadHighlight()
+    {
+        for (int i = 0; i < cardOutlines.Length; i++)
+        {
+            if (cardOutlines[i] == null) continue;
+            cardOutlines[i].effectColor = (i == padSel)
+                ? new Color(1f, 0.89f, 0.55f, 1f)
+                : new Color(0.45f, 0.75f, 1f, 0.7f);
+            cardOutlines[i].effectDistance = (i == padSel) ? new Vector2(5f, -5f) : new Vector2(3f, -3f);
+        }
     }
 
 
