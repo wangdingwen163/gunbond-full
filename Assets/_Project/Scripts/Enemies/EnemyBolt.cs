@@ -25,6 +25,9 @@ public class EnemyBolt : MonoBehaviour
     public static void Launch(Vector3 from, Vector3 to, int damage, float radius, float flight)
     {
         GameObject go = new GameObject("EnemyBolt");
+        // 【v0.2di】先定位再建视觉：否则 TrailRenderer 加在世界原点，首帧瞬移到术士手上时
+        //   会把这段位移也记成一节拖尾 —— 近距离施法时就表现为一条紫色长线。
+        go.transform.position = from;
         EnemyBolt b = go.AddComponent<EnemyBolt>();
         b.from = from;
         b.to = to;
@@ -65,7 +68,7 @@ public class EnemyBolt : MonoBehaviour
         GameObject ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         ball.name = "Ball";
         ball.transform.SetParent(transform, false);
-        ball.transform.localScale = Vector3.one * 0.30f;
+        ball.transform.localScale = Vector3.one * 0.20f;   // 【v0.2di】0.30 → 0.20：弹体偏大，缩小后仍明显
 
         Collider col = ball.GetComponent<Collider>();
         if (col != null) Destroy(col);
@@ -80,7 +83,16 @@ public class EnemyBolt : MonoBehaviour
         }
 
         TrailRenderer trail = gameObject.AddComponent<TrailRenderer>();
-        trail.time = 0.12f;
+        // 【v0.2di】拖尾改成「固定米数」而不是固定秒数。
+        //   原来写死 time = 0.12s：拖尾长度 = 速度 × 0.12，速度一变长线就变长。
+        //   dur 被 Clamp 到 0.25s 时速度翻 3 倍 + 首帧瞬移，就是那条紫色长线。
+        //   现在按 tailMeters / speed 反算时间，无论快慢，尾巴都是 1.6 米。
+        float speed = dur > 0.01f ? Vector3.Distance(from, to) / dur : 20f;
+        trail.time = Mathf.Clamp(1.6f / Mathf.Max(1f, speed), 0.02f, 0.12f);
+        if (System.Environment.GetEnvironmentVariable("GB_BOLTLOG") == "1")
+            Debug.Log("[BOLT] 速度 " + speed.ToString("F1") + " m/s · 拖尾 "
+                + trail.time.ToString("F3") + "s → 实际长 " + (speed * trail.time).ToString("F2") + " m");
+        trail.Clear();   // 新建就清一次：不继承任何上一帧的顶点
         trail.minVertexDistance = 0.04f;
         trail.startWidth = 0.16f;
         trail.endWidth = 0f;

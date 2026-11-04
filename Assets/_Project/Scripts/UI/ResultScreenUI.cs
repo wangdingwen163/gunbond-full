@@ -229,16 +229,27 @@ public class ResultScreenUI : MonoBehaviour
                 if (MetaUnlock.IsUnlocked(MetaUnlock.Nodes[i].node)) continue;
                 if (!has || MetaUnlock.Nodes[i].cost < best.cost) { best = MetaUnlock.Nodes[i]; has = true; }
             }
-            if (has)
+            // 【v0.2di】入口常驻。原来的 else 分支直接 SetActive(false)：
+            //   全部解锁后，这行文字连同点击区一起消失 —— 全解锁的玩家反而点不进
+            //   结算屏上唯一的军械库入口。现在四种状态都保留这行，只是文案不同。
+            unlockText.gameObject.SetActive(true);
+            if (!has)
+            {
+                unlockText.text = "▸ 军械库：已全部解锁　点这里去看看";
+            }
+            else
             {
                 int diff = best.cost - SaveSystem.Data.echo;
-                unlockText.text = diff <= 150
-                    ? ("▸ 可解锁：" + best.title + (diff > 0 ? "（还差 " + diff + "）" : "（现在就能买）") + "　点这里去军械库")
-                    : ("▸ 下一个解锁项：" + best.title + "（还差 " + diff + "）");
-                unlockText.gameObject.SetActive(true);
+                if (diff <= 0)
+                    unlockText.text = "▸ 可解锁：" + best.title + "（现在就能买）　点这里去军械库";
+                else if (diff <= 150)
+                    unlockText.text = "▸ 可解锁：" + best.title + "（还差 " + diff + "）　点这里去军械库";
+                else
+                    unlockText.text = "▸ 下一个解锁项：" + best.title + "（还差 " + diff + "）　点这里去军械库";
             }
-            else unlockText.gameObject.SetActive(false);
         }
+
+        Debug.Log("[RESULT] 解锁行：" + (unlockText != null ? unlockText.text : "(空)"));
 
         rowValues[3].fontSize = 24;
 
