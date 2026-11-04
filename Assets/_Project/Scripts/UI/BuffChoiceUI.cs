@@ -112,11 +112,17 @@ public class BuffChoiceUI : MonoBehaviour
     {
         for (int i = 0; i < cardOutlines.Length; i++)
         {
-            if (cardOutlines[i] == null) continue;
-            cardOutlines[i].effectColor = (i == padSel)
-                ? new Color(1f, 0.89f, 0.55f, 1f)
-                : new Color(0.45f, 0.75f, 1f, 0.7f);
-            cardOutlines[i].effectDistance = (i == padSel) ? new Vector2(5f, -5f) : new Vector2(3f, -3f);
+            bool sel = (i == padSel);
+            if (cardOutlines[i] != null)
+            {
+                cardOutlines[i].effectColor = sel
+                    ? new Color(1f, 0.89f, 0.55f, 1f)
+                    : new Color(1f, 1f, 1f, 0.18f);
+                cardOutlines[i].effectDistance = sel ? new Vector2(5f, -5f) : new Vector2(2f, -2f);
+            }
+            // 【v0.2dm】选中态：设计稿是放大 1.03 + 上浮（原来只改轮廓颜色，完全看不出来）
+            if (cards[i] != null)
+                cards[i].transform.localScale = sel ? new Vector3(1.03f, 1.03f, 1f) : Vector3.one;
         }
     }
 
@@ -261,11 +267,11 @@ public class BuffChoiceUI : MonoBehaviour
         nestedCanvas.sortingOrder = 200;
         panel.AddComponent<GraphicRaycaster>();
 
-        var title = CreateLabel(panel.transform, "Title", "选择一项增益", 40, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-        SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(900f, 56f));
+        var title = CreateLabel(panel.transform, "Title", "选择一项增益", 34, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+        SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -46f), new Vector2(900f, 48f));
 
-        var hint = CreateLabel(panel.transform, "Hint", "玩家增益会永久保留，同时会强化一种敌人", 20, FontStyle.Normal, new Color(0.85f, 0.85f, 0.85f), TextAnchor.MiddleCenter);
-        SetRect(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(1200f, 36f));
+        var hint = CreateLabel(panel.transform, "Hint", "玩家增益会永久保留，同时会强化一种敌人", 17, FontStyle.Normal, new Color(0.85f, 0.85f, 0.85f), TextAnchor.MiddleCenter);
+        SetRect(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(1200f, 32f));
         hintText = hint;
 
         float[] xs = { -430f, 0f, 430f };
@@ -349,10 +355,16 @@ public class BuffChoiceUI : MonoBehaviour
         return card;
     }
 
-    /// <summary>【v0.2dj】把 CreateCard 建出来的竖排布局改成 v2 版式：
-    ///   全居中、顶部稀有度丝带、图标徽记、大数值、代价压成一行。
-    ///   做法是关掉 VerticalLayoutGroup 后用绝对坐标重排 —— 不动原来创建代码，
-    ///   减少改坏 ClickStamp / Button 命中的风险。</summary>
+    // 【v0.2dm】canvas 实测 1600×900、scaleFactor 1.2 —— 设计稿像素就是 canvas 单位，
+    //   千万别再乘 1.2（上一版就是这样把卡放大到 547×749 屏幕像素）。
+    const float CardW = 380f;
+    const float CardH = 520f;
+    const float CardGap = 56f;
+
+    /// <summary>【v0.2dm】把 CreateCard 建出来的竖排布局改成 v2 版式。
+    ///   坐标全部按设计稿（1600×900 画布 / 卡 380×520 / 间距 56），游戏 1920×1080 → 一律 ×1.2。
+    ///   定位改成「距卡顶多少像素」的 top 锚点，从卡顶往下累加；
+    ///   上一版字叠在一起就是中心点算术错位（数值框 218..286 压住描述 252..348）。</summary>
     void DecorateCard(int i)
     {
         if (cards[i] == null) return;
@@ -361,71 +373,99 @@ public class BuffChoiceUI : MonoBehaviour
         if (layout != null) layout.enabled = false;
 
         var crt = cards[i].GetComponent<RectTransform>();
-        crt.sizeDelta = new Vector2(380f, 500f);
+        crt.sizeDelta = new Vector2(CardW, CardH);
+        crt.anchoredPosition = new Vector2((i - 1) * (CardW + CardGap), 40f);
 
-        // 【v0.2dl】卡面垂直渐变（原图里有，第一版漏了）
+        // 卡面兜底（真正的脸在 ApplyCardMeta 里按类型/稀有度烘焙）
         var cimg = cards[i].GetComponent<Image>();
-        if (cimg != null) { cimg.sprite = GradientSprite(); cimg.color = Color.white; }
+        if (cimg != null)
+        {
+            cimg.sprite = CardFaceSprite(new Color(0.91f, 0.42f, 0.20f), new Color(0.55f, 0.55f, 0.55f));
+            cimg.color = Color.white;
+            cimg.type = Image.Type.Simple;
+        }
 
-        // 【v0.2dl】徽记后面的同色光晕（原图里有）
+        // 轮廓只用于「选中发光」，不再充当稀有度边框（边框已烘进卡面）
+        var ol = cards[i].GetComponent<Outline>();
+        if (ol != null)
+        {
+            ol.effectDistance = new Vector2(2f, -2f);
+            ol.effectColor = new Color(1f, 1f, 1f, 0.18f);
+        }
+        cardOutlines[i] = ol;
+
+        // 徽记光晕（先建 → 落在徽记下面）；设计稿：距顶 108、直径 120
         var halo = CreateUI("EmblemHalo", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 142f), new Vector2(124f, 124f));
+            new Vector2(0f, 152f), new Vector2(120f, 120f));
         var haloImg = halo.AddComponent<Image>();
         haloImg.raycastTarget = false;
-        haloImg.preserveAspect = true;
-        haloImg.color = new Color(1f, 1f, 1f, 0.22f);
+        haloImg.sprite = HaloSprite();
+        haloImg.color = new Color(1f, 1f, 1f, 0.35f);
         cardHalos[i] = haloImg;
 
-        // 顶部稀有度丝带
-        var rib = CreateUI("Ribbon", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 232f), new Vector2(340f, 6f));
-        cardRibbons[i] = rib.AddComponent<Image>();
-        cardRibbons[i].sprite = whiteSprite;
-        cardRibbons[i].raycastTarget = false;
-
-        // 徽记
+        // 徽记：设计稿 r=40 → 直径 80
         var emb = CreateUI("Emblem", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 142f), new Vector2(84f, 84f));
+            new Vector2(0f, 152f), new Vector2(80f, 80f));
         cardEmblems[i] = emb.AddComponent<Image>();
         cardEmblems[i].raycastTarget = false;
         cardEmblems[i].preserveAspect = true;
 
-        // 大数值
-        cardValues[i] = CreateLabel(cards[i].transform, "Value", "", 52, FontStyle.Bold,
-            new Color(0.50f, 0.88f, 0.54f), TextAnchor.MiddleCenter);
-        PlaceTop(cardValues[i], 252f, 340f, 68f);
+        // 顶部稀有度丝带：宽 w-48、高 7、距顶 16、两端渐隐
+        var rib = CreateUI("Ribbon", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 240.5f), new Vector2(332f, 7f));
+        cardRibbons[i] = rib.AddComponent<Image>();
+        cardRibbons[i].sprite = RibbonSprite();
+        cardRibbons[i].raycastTarget = false;
 
-        // 类型 · 稀有度
-        cardMetas[i] = CreateLabel(cards[i].transform, "Meta", "", 15, FontStyle.Bold,
-            new Color(0.62f, 0.66f, 0.72f), TextAnchor.MiddleCenter);
-        PlaceTop(cardMetas[i], 210f, 340f, 24f);
-
-        // 既存标签重排
-        PlaceTop(playerTitles[i], 168f, 340f, 44f);
-        playerTitles[i].fontSize = 30;
+        // 标题：font 32，中心距顶 176
+        PlaceTop(playerTitles[i], 156f, 340f, 40f);
+        playerTitles[i].fontSize = 32;
         playerTitles[i].alignment = TextAnchor.MiddleCenter;
 
-        PlaceTop(playerDescs[i], 300f, 336f, 96f);
-        playerDescs[i].fontSize = 18;
-        playerDescs[i].alignment = TextAnchor.UpperCenter;
+        // 类型 · 稀有度：font 16，中心距顶 218
+        cardMetas[i] = CreateLabel(cards[i].transform, "Meta", "", 16, FontStyle.Bold,
+            new Color(0.62f, 0.66f, 0.72f), TextAnchor.MiddleCenter);
+        PlaceTop(cardMetas[i], 206f, 340f, 24f);
 
-        PlaceTop(enemyNames[i], 420f, 336f, 26f);
-        enemyNames[i].fontSize = 14;
+        // 主数值：font 54，中心距顶 252
+        cardValues[i] = CreateLabel(cards[i].transform, "Value", "", 54, FontStyle.Bold,
+            new Color(0.498f, 0.878f, 0.541f), TextAnchor.MiddleCenter);
+        PlaceTop(cardValues[i], 222f, 340f, 60f);
+
+        // 描述：两行，设计稿 336 / 366、行高 30
+        PlaceTop(playerDescs[i], 315f, 320f, 72f);
+        playerDescs[i].fontSize = 19;
+        playerDescs[i].lineSpacing = 1.12f;
+        playerDescs[i].alignment = TextAnchor.MiddleCenter;
+        playerDescs[i].color = new Color(0.808f, 0.816f, 0.824f);
+
+        // 分隔线：已烘进卡面贴图，这个旧对象关掉（避免又出一根亮线）
+        var lineT = cards[i].transform.Find("Line");
+        if (lineT != null) lineT.gameObject.SetActive(false);
+
+        // 代价单行：font 15，中心距顶 436
+        PlaceTop(enemyNames[i], 424f, 380f, 24f);
+        enemyNames[i].fontSize = 15;
         enemyNames[i].alignment = TextAnchor.MiddleCenter;
 
-        PlaceTop(enemyStacks[i], 446f, 336f, 40f);
+        // 层数：距顶 470
+        PlaceTop(enemyStacks[i], 459f, 380f, 22f);
         enemyStacks[i].fontSize = 12;
-        enemyStacks[i].alignment = TextAnchor.UpperCenter;
+        enemyStacks[i].alignment = TextAnchor.MiddleCenter;
 
         if (enemyTexts[i] != null) enemyTexts[i].gameObject.SetActive(false);
     }
 
-    /// <summary>按「距卡片顶部」定位（卡片高 500，中心在 250）。</summary>
+    /// <summary>按「距卡片顶部多少像素」定位：top 锚点 + 上沿对齐。</summary>
     void PlaceTop(Text t, float yFromTop, float w, float h)
     {
         if (t == null) return;
-        SetRect(t.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 250f - yFromTop), new Vector2(w, h));
+        var rt = t.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 1f);
+        rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0.5f, 1f);
+        rt.anchoredPosition = new Vector2(0f, -yFromTop);
+        rt.sizeDelta = new Vector2(w, h);
     }
 
     // ---------- v2 卡片元数据 ----------
@@ -480,40 +520,139 @@ public class BuffChoiceUI : MonoBehaviour
 
         if (cardMetas[i] != null) { cardMetas[i].text = kind + " · " + rarity; cardMetas[i].color = rc; }
         if (cardRibbons[i] != null) cardRibbons[i].color = rc;
+        if (cardHalos[i] != null) cardHalos[i].color = new Color(kc.r, kc.g, kc.b, 0.35f);
         if (cardEmblems[i] != null) { cardEmblems[i].sprite = EmblemSprite(emblem); cardEmblems[i].color = kc; }
-        if (cardHalos[i] != null) { cardHalos[i].sprite = cardEmblems[i] != null ? cardEmblems[i].sprite : null; cardHalos[i].color = new Color(kc.r, kc.g, kc.b, 0.22f); }
         if (cardValues[i] != null) cardValues[i].text = ExtractValue(id, desc);
 
+        // 【v0.2dm】卡面按「类型色内描边 + 稀有度外框」重新烘焙
+        var cimg = cards[i].GetComponent<Image>();
+        if (cimg != null) cimg.sprite = CardFaceSprite(kc, rc);
+
         var ol = cards[i].GetComponent<Outline>();
-        if (ol != null) ol.effectColor = new Color(rc.r, rc.g, rc.b, 0.60f);
+        if (ol != null) ol.effectColor = new Color(rc.r, rc.g, rc.b, 0.22f);
     }
 
-    // ---------- 程序化徽记 ----------
+    // ---------- 程序化贴图（v0.2dm 重做） ----------
 
-    static Sprite gradSprite;
-    static Sprite GradientSprite()
+    static string ColorKey(Color c)
     {
-        if (gradSprite != null) return gradSprite;
-        const int H = 128;
-        var tex = new Texture2D(1, H, TextureFormat.RGBA32, false);
-        var px = new Color32[H];
+        return ((int)(c.r * 255)).ToString("X2") + ((int)(c.g * 255)).ToString("X2") + ((int)(c.b * 255)).ToString("X2");
+    }
+
+    /// <summary>圆角矩形的有向距离：&gt;0 在内部（值=离边距离），&lt;0 在外部。</summary>
+    static float RoundRectDist(float x, float y, float w, float h, float r)
+    {
+        float qx = Mathf.Abs(x - w * 0.5f) - (w * 0.5f - r);
+        float qy = Mathf.Abs(y - h * 0.5f) - (h * 0.5f - r);
+        float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+        float d = Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        return -d;
+    }
+
+    static readonly System.Collections.Generic.Dictionary<string, Sprite> faceCache =
+        new System.Collections.Generic.Dictionary<string, Sprite>();
+
+    /// <summary>卡面整张烘焙：真圆角 + 垂直渐变 + 稀有度外框 + 类型内描边。
+    ///   一次画进贴图，替代「1px 精灵拉伸」（渐变失效）和「Outline 假边框」（四角毛边）。</summary>
+    static Sprite CardFaceSprite(Color typeColor, Color rarityColor)
+    {
+        string key = ColorKey(typeColor) + "|" + ColorKey(rarityColor);
+        Sprite cached;
+        if (faceCache.TryGetValue(key, out cached) && cached != null) return cached;
+
+        int W = (int)CardW, H = (int)CardH;
+        Color top = new Color(0.149f, 0.176f, 0.227f);   // 设计稿 (38,45,58)
+        Color bot = new Color(0.063f, 0.075f, 0.098f);   // 设计稿 (16,19,25)
+        const float R = 18f;                             // 设计稿圆角 18
+        var px = new Color32[W * H];
         for (int y = 0; y < H; y++)
         {
-            float k = (float)y / (H - 1);
-            Color c = Color.Lerp(new Color(0.15f, 0.18f, 0.23f), new Color(0.06f, 0.075f, 0.10f), k);
-            px[y] = c;
+            Color baseC = Color.Lerp(bot, top, (float)y / (H - 1));   // 贴图 y=0 是底部
+            int row = y * W;
+            for (int x = 0; x < W; x++)
+            {
+                float d = RoundRectDist(x + 0.5f, y + 0.5f, W, H, R);
+                if (d <= -1.2f) { px[row + x] = new Color32(0, 0, 0, 0); continue; }
+                Color c = baseC;
+                if (d < 2.6f) c = Color.Lerp(c, rarityColor, 0.60f);
+                else if (d < 5.2f) c = Color.Lerp(c, typeColor, 0.30f);
+
+                // 【v0.2dm】分隔线直接烘进卡面：运行时 Image 的 alpha 混合结果不可控
+                //   （设 0.16 实测渲染出 0.40），烘进贴图才能保证和设计稿一致。
+                float dTop = (H - 1 - y);
+                if (dTop > 413f && dTop < 415f && x > 40 && x < W - 41)
+                    c = Color.Lerp(c, Color.white, 0.10f);
+
+                px[row + x] = new Color(c.r, c.g, c.b, Mathf.Clamp01(d + 0.6f));
+            }
         }
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
         tex.SetPixels32(px);
         tex.Apply();
         tex.wrapMode = TextureWrapMode.Clamp;
-        gradSprite = Sprite.Create(tex, new Rect(0, 0, 1, H), new Vector2(0.5f, 0.5f));
-        return gradSprite;
+        var sp = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
+        faceCache[key] = sp;
+        return sp;
+    }
+
+    static Sprite ribbonSprite;
+    /// <summary>丝带：圆角白条 + 两端 48px 渐隐，按稀有度色染色。</summary>
+    static Sprite RibbonSprite()
+    {
+        if (ribbonSprite != null) return ribbonSprite;
+        int W = 332, H = 7;
+        const float R = 3.5f, Fade = 40f;
+        var px = new Color32[W * H];
+        for (int y = 0; y < H; y++)
+        {
+            int row = y * W;
+            for (int x = 0; x < W; x++)
+            {
+                float d = RoundRectDist(x + 0.5f, y + 0.5f, W, H, R);
+                float a = Mathf.Clamp01(d + 0.5f);
+                a *= Mathf.Clamp01(Mathf.Min(x / Fade, (W - 1 - x) / Fade));
+                px[row + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
+        tex.SetPixels32(px);
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        ribbonSprite = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
+        return ribbonSprite;
+    }
+
+    static Sprite haloSprite;
+    /// <summary>徽记背后的柔光（设计稿是高斯的圆），按类型色染色。</summary>
+    static Sprite HaloSprite()
+    {
+        if (haloSprite != null) return haloSprite;
+        const int N = 128;
+        var px = new Color32[N * N];
+        float c = (N - 1) * 0.5f;
+        for (int y = 0; y < N; y++)
+        {
+            int row = y * N;
+            for (int x = 0; x < N; x++)
+            {
+                float dx = (x - c) / c, dy = (y - c) / c;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Exp(-(2.1f * r) * (2.1f * r));
+                px[row + x] = new Color(1f, 1f, 1f, a);
+            }
+        }
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        tex.SetPixels32(px);
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        haloSprite = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100f);
+        return haloSprite;
     }
 
     static readonly System.Collections.Generic.Dictionary<string, Sprite> embCache =
         new System.Collections.Generic.Dictionary<string, Sprite>();
 
-    /// <summary>点到线段距离（归一到 [-1,1] 坐标系），用于拼箭头/描边类徽记。</summary>
+    /// <summary>点到线段距离（归一到 [-1,1] 坐标系），用于拼箭头类徽记。</summary>
     static float SegDist(float px, float py, float ax, float ay, float bx, float by)
     {
         float vx = bx - ax, vy = by - ay;
@@ -523,62 +662,77 @@ public class BuffChoiceUI : MonoBehaviour
         return Mathf.Sqrt(dx * dx + dy * dy);
     }
 
+    /// <summary>徽记是否落在形状内（dx,dy ∈ [-1,1]，y 向上）。形状按设计稿重画。</summary>
+    static bool EmblemHit(string kind, float dx, float dy)
+    {
+        if (kind == "chevron")
+        {
+            const float hw = 0.105f;   // 设计稿线宽 r*0.22 的一半
+            return SegDist(dx, dy, -0.52f, 0.20f, 0f, -0.30f) < hw
+                || SegDist(dx, dy, 0f, -0.30f, 0.52f, 0.20f) < hw
+                || SegDist(dx, dy, -0.52f, -0.24f, 0f, -0.74f) < hw
+                || SegDist(dx, dy, 0f, -0.74f, 0.52f, -0.24f) < hw;
+        }
+
+        float r = Mathf.Sqrt(dx * dx + dy * dy);
+
+        if (kind == "shield")
+        {
+            if (dy > 0.55f || dy < -0.60f) return false;
+            float wmax = dy < -0.12f ? 0.52f * (1f - (-0.12f - dy) / 0.48f) : 0.52f;
+            return Mathf.Abs(dx) < wmax;
+        }
+
+        if (kind == "coin")
+        {
+            return Mathf.Abs(r - 0.80f) < 0.10f || r < 0.36f;
+        }
+
+        // star / burst：16 尖爆裂星，中心镂空
+        if (r < 0.26f) return false;
+        float ang = Mathf.Atan2(dy, dx) + Mathf.PI * 0.5f;
+        const float seg = Mathf.PI / 8f;
+        float t2 = Mathf.Repeat(ang, seg) / seg;
+        return r < Mathf.Lerp(1f, 0.44f, t2);
+    }
+
+    /// <summary>徽记贴图：4× 超采样后盒式降采样，消除发丝笔画与锯齿（上一版看着糊的主因）。</summary>
     static Sprite EmblemSprite(string kind)
     {
         if (string.IsNullOrEmpty(kind)) kind = "star";
         Sprite s;
         if (embCache.TryGetValue(kind, out s) && s != null) return s;
 
-        const int N = 96;
-        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        const int N = 96, SS = 4;
+        int M = N * SS;
         var px = new Color32[N * N];
-        float c = (N - 1) * 0.5f;
+        float c = (M - 1) * 0.5f;
 
         for (int y = 0; y < N; y++)
         {
+            int row = y * N;
             for (int x = 0; x < N; x++)
             {
-                float dx = (x - c) / c;
-                float dy = (y - c) / c;
-                bool on = false;
-
-                if (kind == "star")
+                int hit = 0;
+                for (int sy = 0; sy < SS; sy++)
                 {
-                    float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    float a = Mathf.Atan2(dy, dx);
-                    float k = Mathf.Cos(a * 4f);           // 8 尖
-                    float rr = 0.62f + 0.36f * k;
-                    on = r < rr && r > 0.16f;
-                    if (r < 0.16f) on = true;              // 中心实心
+                    float py = (y * SS + sy - c) / c;
+                    for (int sx = 0; sx < SS; sx++)
+                    {
+                        float pxx = (x * SS + sx - c) / c;
+                        if (EmblemHit(kind, pxx, py)) hit++;
+                    }
                 }
-                else if (kind == "chevron")
-                {
-                    // 双箭头（＞＞）：四段线，用点到线段距离判定
-                    on = SegDist(dx, dy, -0.55f, -0.52f, 0.02f, 0f) < 0.12f
-                      || SegDist(dx, dy, 0.02f, 0f, -0.55f, 0.52f) < 0.12f
-                      || SegDist(dx, dy, -0.05f, -0.52f, 0.52f, 0f) < 0.12f
-                      || SegDist(dx, dy, 0.52f, 0f, -0.05f, 0.52f) < 0.12f;
-                }
-                else if (kind == "shield")
-                {
-                    float ay = Mathf.Abs(dx);
-                    bool body = dy <= 0.60f && dy >= -0.62f && ay < 0.56f;
-                    bool taper = dy < -0.10f ? ay < 0.56f * (1f - (-0.10f - dy) / 0.62f) : true;
-                    on = body && taper;
-                }
-                else // coin
-                {
-                    float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    on = (r < 0.66f && r > 0.50f) || r < 0.20f;
-                }
-
-                px[y * N + x] = on ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+                px[row + x] = new Color(1f, 1f, 1f, hit / (float)(SS * SS));
             }
         }
 
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
         tex.SetPixels32(px);
         tex.Apply();
-        s = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        s = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100f);
         embCache[kind] = s;
         return s;
     }
@@ -736,6 +890,48 @@ public class BuffChoiceUI : MonoBehaviour
         BuffRuntime.uiOpen = true;
         PauseHub.Acquire("buff");
         ArmPanel();
+        DumpCardGeo("show");
+    }
+
+    /// <summary>【v0.2dm 自测】GB_CARDLOG=1：把三张卡及每个子元素的实测坐标打进日志，
+    ///   用来核对「设计稿坐标 → 屏幕像素」的换算是否准确（不再靠截图反推）。</summary>
+    void DumpCardGeo(string tag)
+    {
+        if (System.Environment.GetEnvironmentVariable("GB_CARDLOG") != "1") return;
+
+        Canvas cv = UiScaler.Main();
+        if (cv != null)
+        {
+            var cvrt = cv.GetComponent<RectTransform>();
+            Debug.Log("[CARDGEO] " + tag + " canvas=" + cvrt.rect.width + "x" + cvrt.rect.height + " scale=" + cv.scaleFactor);
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            if (cards[i] == null) continue;
+            var rt = cards[i].GetComponent<RectTransform>();
+            var c = new Vector3[4];
+            rt.GetWorldCorners(c);
+            Debug.Log("[CARDGEO] card" + i + " size=" + rt.sizeDelta + " pos=" + rt.anchoredPosition
+                      + " scale=" + rt.localScale + " 左下=" + c[0] + " 右上=" + c[2]);
+
+            for (int k = 0; k < rt.childCount; k++)
+            {
+                var kid = rt.GetChild(k);
+                var crt = kid as RectTransform;
+                if (crt == null) continue;
+                var img = kid.GetComponent<Image>();
+                var txt = kid.GetComponent<Text>();
+                string extra = "";
+                if (img != null)
+                    extra += " sprite=" + (img.sprite != null ? img.sprite.name + "(" + img.sprite.rect.width + "x" + img.sprite.rect.height + ")" : "NULL")
+                           + " color=" + img.color + " type=" + img.type;
+                if (txt != null)
+                    extra += " font=" + txt.fontSize + " text='" + txt.text + "'";
+                Debug.Log("[CARDGEO]   " + kid.name + " pos=" + crt.anchoredPosition + " size=" + crt.sizeDelta
+                          + " anchor=" + crt.anchorMin + " pivot=" + crt.pivot + extra);
+            }
+        }
     }
 
     /// <summary>【P2.5-82】无头试玩专用：直接选第 index 张。

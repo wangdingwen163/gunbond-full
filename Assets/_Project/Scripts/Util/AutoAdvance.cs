@@ -45,7 +45,16 @@ public class AutoAdvance : MonoBehaviour
         ld.prepareTime = 0.1f;
         ld.waveClearDelay = 0.1f;
 
+        // 【v0.2dm 自测】GB_BUFFSHOT=1：自动跑局不会拾取材料，直接发一张卡以验版式
+        if (System.Environment.GetEnvironmentVariable("GB_BUFFSHOT") == "1")
+        {
+            BuffRuntime.GrantOffer();
+            L("已发一张增益卡（版式验收）");
+        }
+
         bool shotInter = false;
+        bool shotBuff = false;
+        float buffSeenAt = -1f;
         string shotsDir = System.IO.Path.Combine(System.IO.Directory.GetParent(Application.dataPath).FullName, "shots");
         int killedWaves = 0;
         int lastWave = -1;
@@ -67,7 +76,20 @@ public class AutoAdvance : MonoBehaviour
                 }
                 ld.ChooseIntermission(1);
             }
-            if (BuffChoiceUI.instance != null && BuffRuntime.uiOpen) BuffChoiceUI.instance.AutoChoose(0);
+            if (BuffChoiceUI.instance != null && BuffRuntime.uiOpen)
+            {
+                // 【v0.2dm 自测】等防误触解锁（ArmDelay 0.8s）后再拍，否则卡片是压暗态
+                if (buffSeenAt < 0f) buffSeenAt = Time.realtimeSinceStartup;
+                if (!shotBuff && Time.realtimeSinceStartup - buffSeenAt > 1.1f)
+                {
+                    shotBuff = true;
+                    System.IO.Directory.CreateDirectory(shotsDir);
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(shotsDir, "buff_cards.png"));
+                    L("出图 增益卡面板");
+                    yield return new WaitForSecondsRealtime(0.3f);
+                }
+                if (shotBuff) BuffChoiceUI.instance.AutoChoose(0);
+            }
 
             // 【v0.2cy】融合教学会自己弹面板；无头验收里要能关掉，否则 timeScale=0 会卡住整局
             if (GunSelectUI.IsShowing)
