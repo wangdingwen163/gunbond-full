@@ -20,6 +20,12 @@ public class BuffChoiceUI : MonoBehaviour
     GameObject[] cards = new GameObject[3];
     Image[] cardImgs = new Image[3];    // 【P2-C5b】锁定期间卡片变暗，解锁后变亮
 
+    // 【v0.2dj】v2 卡面：类型徽记 + 稀有度丝带 + 大数值
+    Text[] cardMetas = new Text[3];
+    Text[] cardValues = new Text[3];
+    Image[] cardRibbons = new Image[3];
+    Image[] cardEmblems = new Image[3];
+
     // 【v0.2de】手柄选卡：LB/RB 移动，A 确认，B 跳过
     int padSel = -1;
     Outline[] cardOutlines = new Outline[3];
@@ -38,6 +44,7 @@ public class BuffChoiceUI : MonoBehaviour
     Font uiFont;
     Sprite whiteSprite;
     bool built;
+    bool autoShown;   // 【自测】GB_BUFFTEST=1 时的自动弹出标记
     // ---- 输入护栏（刻意不碰 GraphicRaycaster / CanvasGroup）----
     // 【P2-C5 修复】鼎文反馈：「面板弹出时我还在打，容易误触，等发现已经过去了」。
     //   三道防线：
@@ -140,6 +147,16 @@ public class BuffChoiceUI : MonoBehaviour
 
         if (!built || panel == null)
             return;
+
+        // 【自测】GB_BUFFTEST=1：开局 2 秒自动弹出增益卡，配合 GB_SHOTTEST 截图验收版式
+        if (!autoShown && System.Environment.GetEnvironmentVariable("GB_BUFFTEST") == "1"
+            && Time.unscaledTime > 2f)
+        {
+            autoShown = true;
+            ShowOffers();
+            Debug.Log("[BUFF] 自测：自动弹出增益卡");
+            return;
+        }
 
         if (panel.activeSelf)
         {
@@ -256,6 +273,7 @@ public class BuffChoiceUI : MonoBehaviour
             int index = i;
             cards[i] = CreateCard(panel.transform, xs[i], out playerTitles[i], out playerDescs[i],
                                   out enemyNames[i], out enemyTexts[i], out enemyStacks[i]);
+            DecorateCard(i);   // 【v0.2dj】重排成 v2 版式（绝对定位）
             cardImgs[i] = cards[i].GetComponent<Image>();
             cards[i].AddComponent<ClickStamp>();
             var btn = cards[i].GetComponent<Button>();
@@ -330,6 +348,206 @@ public class BuffChoiceUI : MonoBehaviour
         return card;
     }
 
+    /// <summary>【v0.2dj】把 CreateCard 建出来的竖排布局改成 v2 版式：
+    ///   全居中、顶部稀有度丝带、图标徽记、大数值、代价压成一行。
+    ///   做法是关掉 VerticalLayoutGroup 后用绝对坐标重排 —— 不动原来创建代码，
+    ///   减少改坏 ClickStamp / Button 命中的风险。</summary>
+    void DecorateCard(int i)
+    {
+        if (cards[i] == null) return;
+
+        var layout = cards[i].GetComponent<VerticalLayoutGroup>();
+        if (layout != null) layout.enabled = false;
+
+        var crt = cards[i].GetComponent<RectTransform>();
+        crt.sizeDelta = new Vector2(380f, 500f);
+
+        // 顶部稀有度丝带
+        var rib = CreateUI("Ribbon", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 232f), new Vector2(340f, 6f));
+        cardRibbons[i] = rib.AddComponent<Image>();
+        cardRibbons[i].sprite = whiteSprite;
+        cardRibbons[i].raycastTarget = false;
+
+        // 徽记
+        var emb = CreateUI("Emblem", cards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 142f), new Vector2(84f, 84f));
+        cardEmblems[i] = emb.AddComponent<Image>();
+        cardEmblems[i].raycastTarget = false;
+        cardEmblems[i].preserveAspect = true;
+
+        // 大数值
+        cardValues[i] = CreateLabel(cards[i].transform, "Value", "", 46, FontStyle.Bold,
+            new Color(0.50f, 0.88f, 0.54f), TextAnchor.MiddleCenter);
+        PlaceTop(cardValues[i], 252f, 340f, 64f);
+
+        // 类型 · 稀有度
+        cardMetas[i] = CreateLabel(cards[i].transform, "Meta", "", 15, FontStyle.Bold,
+            new Color(0.62f, 0.66f, 0.72f), TextAnchor.MiddleCenter);
+        PlaceTop(cardMetas[i], 210f, 340f, 24f);
+
+        // 既存标签重排
+        PlaceTop(playerTitles[i], 168f, 340f, 44f);
+        playerTitles[i].fontSize = 30;
+        playerTitles[i].alignment = TextAnchor.MiddleCenter;
+
+        PlaceTop(playerDescs[i], 300f, 336f, 96f);
+        playerDescs[i].fontSize = 18;
+        playerDescs[i].alignment = TextAnchor.UpperCenter;
+
+        PlaceTop(enemyNames[i], 420f, 336f, 26f);
+        enemyNames[i].fontSize = 14;
+        enemyNames[i].alignment = TextAnchor.MiddleCenter;
+
+        PlaceTop(enemyStacks[i], 446f, 336f, 40f);
+        enemyStacks[i].fontSize = 12;
+        enemyStacks[i].alignment = TextAnchor.UpperCenter;
+
+        if (enemyTexts[i] != null) enemyTexts[i].gameObject.SetActive(false);
+    }
+
+    /// <summary>按「距卡片顶部」定位（卡片高 500，中心在 250）。</summary>
+    void PlaceTop(Text t, float yFromTop, float w, float h)
+    {
+        if (t == null) return;
+        SetRect(t.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 250f - yFromTop), new Vector2(w, h));
+    }
+
+    // ---------- v2 卡片元数据 ----------
+
+    static void Describe(PlayerBuffId id, out string kind, out Color kindColor,
+        out string emblem, out string rarity, out Color rarityColor)
+    {
+        Color ATK = new Color(0.91f, 0.42f, 0.20f);
+        Color MOV = new Color(0.25f, 0.71f, 0.60f);
+        Color SUR = new Color(0.42f, 0.78f, 0.62f);
+        Color ECO = new Color(0.85f, 0.66f, 0.23f);
+        Color CTL = new Color(0.52f, 0.68f, 0.92f);
+
+        Color COMMON = new Color(0.55f, 0.55f, 0.55f);
+        Color RARE = new Color(0.31f, 0.64f, 0.91f);
+        Color LEGEND = new Color(0.91f, 0.72f, 0.31f);
+
+        switch (id)
+        {
+            case PlayerBuffId.FireRate: kind = "攻击"; kindColor = ATK; emblem = "chevron"; rarity = "普通"; rarityColor = COMMON; break;
+            case PlayerBuffId.Projectile: kind = "攻击"; kindColor = ATK; emblem = "star"; rarity = "稀有"; rarityColor = RARE; break;
+            case PlayerBuffId.MaxHp: kind = "生存"; kindColor = SUR; emblem = "shield"; rarity = "普通"; rarityColor = COMMON; break;
+            case PlayerBuffId.Regen: kind = "生存"; kindColor = SUR; emblem = "coin"; rarity = "普通"; rarityColor = COMMON; break;
+            case PlayerBuffId.Armor: kind = "生存"; kindColor = SUR; emblem = "shield"; rarity = "稀有"; rarityColor = RARE; break;
+            case PlayerBuffId.Lifesteal: kind = "生存"; kindColor = SUR; emblem = "coin"; rarity = "传说"; rarityColor = LEGEND; break;
+            case PlayerBuffId.Speed: kind = "机动"; kindColor = MOV; emblem = "chevron"; rarity = "普通"; rarityColor = COMMON; break;
+            case PlayerBuffId.Cost: kind = "经济"; kindColor = ECO; emblem = "coin"; rarity = "普通"; rarityColor = COMMON; break;
+            case PlayerBuffId.Freeze: kind = "控制"; kindColor = CTL; emblem = "star"; rarity = "稀有"; rarityColor = RARE; break;
+            default: kind = "攻击"; kindColor = ATK; emblem = "star"; rarity = "普通"; rarityColor = COMMON; break;
+        }
+    }
+
+    /// <summary>把描述里的第一个数字抽成大号数值（如「+18%」）。抽不到就不显示。</summary>
+    static string ExtractValue(PlayerBuffId id, string desc)
+    {
+        if (string.IsNullOrEmpty(desc)) return "";
+        var m = System.Text.RegularExpressions.Regex.Match(desc, @"[-+]?\d+(?:\.\d+)?%?");
+        if (!m.Success) return "";
+
+        string v = m.Value;
+        bool negative = id == PlayerBuffId.Cost || v.StartsWith("-");
+        if (v.StartsWith("-")) v = v.Substring(1);
+        if (v.StartsWith("+")) v = v.Substring(1);
+        return (negative ? "-" : "+") + v;
+    }
+
+    void ApplyCardMeta(int i, PlayerBuffId id, string desc)
+    {
+        string kind, emblem, rarity;
+        Color kc, rc;
+        Describe(id, out kind, out kc, out emblem, out rarity, out rc);
+
+        if (cardMetas[i] != null) { cardMetas[i].text = kind + " · " + rarity; cardMetas[i].color = rc; }
+        if (cardRibbons[i] != null) cardRibbons[i].color = rc;
+        if (cardEmblems[i] != null) { cardEmblems[i].sprite = EmblemSprite(emblem); cardEmblems[i].color = kc; }
+        if (cardValues[i] != null) cardValues[i].text = ExtractValue(id, desc);
+
+        var ol = cards[i].GetComponent<Outline>();
+        if (ol != null) ol.effectColor = new Color(rc.r, rc.g, rc.b, 0.60f);
+    }
+
+    // ---------- 程序化徽记 ----------
+
+    static readonly System.Collections.Generic.Dictionary<string, Sprite> embCache =
+        new System.Collections.Generic.Dictionary<string, Sprite>();
+
+    /// <summary>点到线段距离（归一到 [-1,1] 坐标系），用于拼箭头/描边类徽记。</summary>
+    static float SegDist(float px, float py, float ax, float ay, float bx, float by)
+    {
+        float vx = bx - ax, vy = by - ay;
+        float wx = px - ax, wy = py - ay;
+        float t = Mathf.Clamp01((wx * vx + wy * vy) / Mathf.Max(1e-6f, vx * vx + vy * vy));
+        float dx = wx - vx * t, dy = wy - vy * t;
+        return Mathf.Sqrt(dx * dx + dy * dy);
+    }
+
+    static Sprite EmblemSprite(string kind)
+    {
+        if (string.IsNullOrEmpty(kind)) kind = "star";
+        Sprite s;
+        if (embCache.TryGetValue(kind, out s) && s != null) return s;
+
+        const int N = 96;
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        var px = new Color32[N * N];
+        float c = (N - 1) * 0.5f;
+
+        for (int y = 0; y < N; y++)
+        {
+            for (int x = 0; x < N; x++)
+            {
+                float dx = (x - c) / c;
+                float dy = (y - c) / c;
+                bool on = false;
+
+                if (kind == "star")
+                {
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Atan2(dy, dx);
+                    float k = Mathf.Cos(a * 4f);           // 8 尖
+                    float rr = 0.62f + 0.36f * k;
+                    on = r < rr && r > 0.16f;
+                    if (r < 0.16f) on = true;              // 中心实心
+                }
+                else if (kind == "chevron")
+                {
+                    // 双箭头（＞＞）：四段线，用点到线段距离判定
+                    on = SegDist(dx, dy, -0.55f, -0.52f, 0.02f, 0f) < 0.12f
+                      || SegDist(dx, dy, 0.02f, 0f, -0.55f, 0.52f) < 0.12f
+                      || SegDist(dx, dy, -0.05f, -0.52f, 0.52f, 0f) < 0.12f
+                      || SegDist(dx, dy, 0.52f, 0f, -0.05f, 0.52f) < 0.12f;
+                }
+                else if (kind == "shield")
+                {
+                    float ay = Mathf.Abs(dx);
+                    bool body = dy <= 0.60f && dy >= -0.62f && ay < 0.56f;
+                    bool taper = dy < -0.10f ? ay < 0.56f * (1f - (-0.10f - dy) / 0.62f) : true;
+                    on = body && taper;
+                }
+                else // coin
+                {
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    on = (r < 0.66f && r > 0.50f) || r < 0.20f;
+                }
+
+                px[y * N + x] = on ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+            }
+        }
+
+        tex.SetPixels32(px);
+        tex.Apply();
+        s = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
+        embCache[kind] = s;
+        return s;
+    }
+
     /// <summary>【P2.5-78】按文字实际高度撑开标签框。
     ///   原来 Box 高度写死 + verticalOverflow=Overflow ⇒ 长文案会溢出到下一个元素上（「自动回复 15%」那张牌的字重叠）。</summary>
     static void FitLabel(Text t, float minH)
@@ -346,6 +564,9 @@ public class BuffChoiceUI : MonoBehaviour
 
     void FitCard(int i)
     {
+        // 【v0.2dj】v2 版式改成绝对定位，不再按文字高度撑开卡片（保留方法名给旧调用点）
+        if (cards != null) return;
+
         if (cards[i] == null)
             return;
         var rt = cards[i].GetComponent<RectTransform>();
@@ -450,6 +671,7 @@ public class BuffChoiceUI : MonoBehaviour
             var o = currentOffers[i];
             playerTitles[i].text = o.playerTitle;
             playerDescs[i].text = o.playerDesc;
+            ApplyCardMeta(i, o.playerId, o.playerDesc);   // 【v0.2dj】徽记/稀有度/大数值
 
             // 【P2-C2】敌人名 + 强化项 + 当前层数。层数**另起一行** ——
             //   实测「大象 (Elephant) 变强　Lv.27 → Lv.28」= 393px > 卡片可用 336px，
@@ -459,14 +681,14 @@ public class BuffChoiceUI : MonoBehaviour
                 ? "首次强化（Lv.0 → Lv.1）"
                 : ("Lv." + nowLayers + " → Lv." + (nowLayers + 1));
 
-            enemyNames[i].text = o.enemyTitle;   // "兔子 (Bunny) 变强"
+            // 【v0.2dj】代价压成一行：图标 + 敌方名，层数另起一行小字
+            enemyNames[i].text = "▲ 敌方：" + o.enemyTitle;
             // 颜色跟场上染色一致；未被强化过时退成橙红，保住“这是代价”的提示
             enemyNames[i].color = nowLayers > 0 ? BuffRuntime.EnemyTint(o.enemyKind)
                                                : new Color(1f, 0.55f, 0.4f);
 
-            enemyTexts[i].text = "本次 " + lv + "\n" + o.enemyDesc;
-            // 336px 里 "已有：" 本身占 ~51px，摘要按剩余 285px 预算裁
-            enemyStacks[i].text = "已有：" + BuffRuntime.EnemyBuffSummary(o.enemyKind, 672, 17);   // 【P2.5-78】285->672：由「裁成一行省略号」改成两行
+            enemyTexts[i].text = "";   // v2：本次明细不再单列，卡面只留一行代价 + 层数
+            enemyStacks[i].text = lv;
         }
 
         panel.transform.SetAsLastSibling();
