@@ -69,6 +69,9 @@ public class PauseMenu : MonoBehaviour
 
     void OnGUI()
     {
+        // 【v0.2dh】按键设置面板开着时，Esc 归面板处理（否则一次 Esc 关两层）
+        if (KeyBindUI.IsOpen) return;
+
         Event e = Event.current;
         if (e == null || e.type != EventType.KeyDown)
             return;
@@ -82,6 +85,10 @@ public class PauseMenu : MonoBehaviour
 
     bool PressedEsc()
     {
+        // 【v0.2dh】面板开着时不响应暂停键
+        if (KeyBindUI.IsOpen)
+            return false;
+
         // 【v0.2de】走 InputHub：Esc / ` / Cancel / 手柄 Start
         // 【v0.2dg】暂停键改由 Bindings 管（默认 Esc / 手柄 Start，可改键）
         if (InputHub.Down(GameAction.Pause))
