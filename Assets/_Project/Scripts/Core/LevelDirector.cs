@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2ec";
+    public const string RunVersion = "0.2ed";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -863,7 +863,7 @@ public class LevelDirector : MonoBehaviour
 
         SpawnOne(Req(EnemyKind.Elephant, true));
         BossIntroUI.Show(string.IsNullOrEmpty(bossName) ? "骷髅巨像" : bossName, "三阶段 · 免疫控制");
-        bossBarShowAt = Time.unscaledTime + 2.2f;
+        bossBarShowAt = Time.unscaledTime + 2.65f;   // 等登场字完全淡出（2.2 + 0.45）
         lastSpawnAt = Time.time;
         deadline = Time.time + bossTimeout;
         GrantSupply(waveSupply, "首领战");
@@ -1819,7 +1819,7 @@ public class LevelDirector : MonoBehaviour
         brt.anchorMax = new Vector2(0.5f, 1f);
         brt.pivot = new Vector2(0.5f, 1f);
         brt.anchoredPosition = new Vector2(0f, -104f);
-        brt.sizeDelta = new Vector2(800f, 52f);
+        brt.sizeDelta = new Vector2(800f, 72f);   // 【v0.2ed】容得下条(146~164)与标签(122~142)
 
         // 【v0.2ec】按图 B：阶段名贴左、血量贴右，都压在条上方
         bossLabel = MakeLabel(bossBar.transform, "BossPhase", "", 12, FontStyle.Bold,

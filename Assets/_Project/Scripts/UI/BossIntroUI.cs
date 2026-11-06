@@ -76,7 +76,8 @@ public class BossIntroUI : MonoBehaviour
         rt.SetParent(transform, false);
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
         rt.pivot = new Vector2(0.5f, 1f);
-        rt.anchoredPosition = new Vector2(0f, -196f);
+        // 【v0.2ed】挪到血条所在位置（104 起），避开上方「首领战」条（占 30~90）
+        rt.anchoredPosition = new Vector2(0f, -104f);
         rt.sizeDelta = new Vector2(1100f, 150f);
 
         tagText = MakeSpaced("Tag", 11, 4f, new Color(0.886f, 0.376f, 0.322f), FontStyle.Bold);
