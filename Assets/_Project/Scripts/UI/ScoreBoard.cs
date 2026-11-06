@@ -21,10 +21,12 @@ public class ScoreBoard : MonoBehaviour
             rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(1f, 1f);
             rt.anchoredPosition = new Vector2(-16f, -70f);   // 紧贴在「暂停 Esc」按钮下方（按钮 150x48，右上 -16,-16）
-            rt.sizeDelta = new Vector2(260f, 28f);
-            scroestext.alignment = TextAnchor.UpperRight;
-            scroestext.fontSize = 20;
-            scroestext.color = new Color(0.92f, 0.9f, 0.86f, 0.85f);
+            rt.sizeDelta = new Vector2(280f, 40f);
+            // 【v0.2dp】保持一行，但改成「小标签 + 大字数」：「得分  12,345」
+            scroestext.alignment = TextAnchor.MiddleRight;
+            scroestext.fontSize = 13;
+            scroestext.supportRichText = true;
+            scroestext.color = new Color(0.94f, 0.92f, 0.88f, 0.92f);
             scroestext.horizontalOverflow = HorizontalWrapMode.Overflow;
             scroestext.verticalOverflow = VerticalWrapMode.Overflow;
         }
@@ -33,7 +35,7 @@ public class ScoreBoard : MonoBehaviour
     void Update()
     {
         if (scroestext != null)
-            scroestext.text = $"score : {scroes}";
+            scroestext.text = "<color=#8E949E>得分</color>  <size=30>" + scroes.ToString("N0") + "</size>";
     }
 
     public void AddScore(int value)

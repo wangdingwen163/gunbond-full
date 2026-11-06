@@ -89,8 +89,7 @@ public class TipToast : MonoBehaviour
         Color accent;
         if (k == EnemyKind.Bunny)
         {
-            text = "突袭兵：成群的快怪，先清边缘别被绕后";
-            accent = new Color(0.95f, 0.55f, 0.22f);
+            text = "突袭兵：成群的快怪，先清边缘别被绕后";            accent = new Color(0.95f, 0.55f, 0.22f);
         }
         else if (k == EnemyKind.Bear)
         {
@@ -99,7 +98,7 @@ public class TipToast : MonoBehaviour
         }
         else
         {
-            text = "巨像：免疫控制（冰冻/减速无效）+ 骨甲，换高单发或穿透";
+            text = "巨像：免疫控制与骨甲，换高单发或穿透";
             accent = new Color(0.88f, 0.36f, 0.30f);
         }
         Show(text, accent);
@@ -230,7 +229,7 @@ public class TipToast : MonoBehaviour
         rt.anchorMax = new Vector2(1f, 0f);
         rt.pivot = new Vector2(1f, 0f);
         rt.anchoredPosition = new Vector2(-40f, 120f);
-        rt.sizeDelta = new Vector2(588f, 66f);
+        rt.sizeDelta = new Vector2(400f, 40f);
 
         // 投影（比卡片低 4px）
         shadow = Card(root.transform, "Shadow", new Color(0f, 0f, 0f, 0.38f));
@@ -254,22 +253,23 @@ public class TipToast : MonoBehaviour
         art.anchorMin = new Vector2(0f, 0f);
         art.anchorMax = new Vector2(0f, 1f);
         art.pivot = new Vector2(0f, 0.5f);
-        art.offsetMin = new Vector2(12f, 12f);
-        art.offsetMax = new Vector2(16f, -12f);
+        art.offsetMin = new Vector2(10f, 8f);
+        art.offsetMax = new Vector2(14f, -8f);
 
         label = new GameObject("T", typeof(RectTransform)).AddComponent<Text>();
         var lrt = label.GetComponent<RectTransform>();
         lrt.SetParent(root.transform, false);
         lrt.anchorMin = Vector2.zero;
         lrt.anchorMax = Vector2.one;
-        lrt.offsetMin = new Vector2(30f, 8f);
-        lrt.offsetMax = new Vector2(-20f, -8f);
+        lrt.offsetMin = new Vector2(24f, 0f);
+        lrt.offsetMax = new Vector2(-12f, 0f);
         label.font = CjkFont.Get();
-        label.fontSize = 18;
+        label.fontSize = 13;
         label.color = TextColor;
         label.alignment = TextAnchor.MiddleLeft;
-        label.horizontalOverflow = HorizontalWrapMode.Wrap;
-        label.verticalOverflow = VerticalWrapMode.Overflow;
+        // 【v0.2dp】必须一行：Wrap 会在 400 宽里折行 → 改用 Overflow（文案已按宽度卡过）
+        label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        label.verticalOverflow = VerticalWrapMode.Truncate;
         label.raycastTarget = false;
         label.supportRichText = true;
 
