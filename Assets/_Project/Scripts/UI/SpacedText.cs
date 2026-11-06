@@ -18,6 +18,7 @@ public class SpacedText : MonoBehaviour
     public Color color = new Color(0.961f, 0.937f, 0.882f);
     public FontStyle style = FontStyle.Bold;
     public bool useShadow;
+    public bool useOutline;   // 1px 暗描边（亮场景可读性）
 
     /// <summary>排完后的真实宽度（含字距，不含末尾 spacing）。</summary>
     public float Width { get; private set; }
@@ -36,6 +37,7 @@ public class SpacedText : MonoBehaviour
         }
     }
     readonly List<Text> _pool = new List<Text>();
+    readonly List<Outline> _outlines = new List<Outline>();
 
     string _lastText;
     int _lastSize = -1;
@@ -48,13 +50,14 @@ public class SpacedText : MonoBehaviour
         _rt = GetComponent<RectTransform>();
     }
 
-    public void Configure(int size, float sp, Color c, FontStyle st, bool shadow = false)
+    public void Configure(int size, float sp, Color c, FontStyle st, bool shadow = false, bool outline = false)
     {
         fontSize = size;
         spacing = sp;
         color = c;
         style = st;
         useShadow = shadow;
+        useOutline = outline;
     }
 
     public void Set(string s)
@@ -121,6 +124,10 @@ public class SpacedText : MonoBehaviour
         for (int i = used; i < _pool.Count; i++)
             if (_pool[i] != null) _pool[i].gameObject.SetActive(false);
 
+        // 描边开关跟着配置走（Configure 可能在 Set 之后被再次调用）
+        for (int i = 0; i < _outlines.Count; i++)
+            if (_outlines[i] != null) _outlines[i].enabled = useOutline;
+
         Width = s.Length > 0 ? Mathf.Max(0f, x - spacing) : 0f;
         if (_rt != null) _rt.sizeDelta = new Vector2(Mathf.Ceil(Width), Mathf.Ceil(Height));
     }
@@ -148,7 +155,13 @@ public class SpacedText : MonoBehaviour
             sh.effectDistance = new Vector2(2f, -2f);
             sh.enabled = useShadow;
 
+            var ol = go.AddComponent<Outline>();
+            ol.effectColor = new Color(0f, 0f, 0f, 0.45f);
+            ol.effectDistance = new Vector2(1f, -1f);
+            ol.enabled = useOutline;
+
             _pool.Add(t);
+            _outlines.Add(ol);
         }
         return _pool[i];
     }

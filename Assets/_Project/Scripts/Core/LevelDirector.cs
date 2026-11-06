@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2ea";
+    public const string RunVersion = "0.2eb";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -317,6 +317,7 @@ public class LevelDirector : MonoBehaviour
     Text dotText;
     Image hairTop, hairBot;
     string lastWaveMain = "", lastWaveSub = "";
+    bool waveBossStyle;   // 【v0.2eb】首领战单独一档样式
     GameObject bossBar;
     Text bossLabel;
     // 【v0.2ea】三段分块血条（DOOM 式）；登场播报 2.2s 期间先不显示血条
@@ -1770,7 +1771,7 @@ public class LevelDirector : MonoBehaviour
         hairBot = MakeHairline(hudRoot.transform, "HairBot", -86f);
 
         waveTitle = MakeSpaced(hudRoot.transform, "Wave", 32, 2f,
-            new Color(0.961f, 0.937f, 0.882f), FontStyle.Bold, true);
+            new Color(0.961f, 0.937f, 0.882f), FontStyle.Bold, true, true);
         waveSub = MakeSpaced(hudRoot.transform, "Remain", 15, 1f,
             new Color(0.769f, 0.714f, 0.596f), FontStyle.Normal, false);
 
@@ -1883,6 +1884,13 @@ public class LevelDirector : MonoBehaviour
     /// <summary>【v0.2dx】④ 排版：主标题 · 剩余敌人 同一行居中；左缘 &lt; 470 时砍掉括号。</summary>
     void SetWaveLine(string main, string sub)
     {
+        bool boss = main == "首领战";
+        if (boss != waveBossStyle)
+        {
+            ApplyWaveStyle(boss);
+            lastWaveMain = "";   // 强制重排（字号/字距都变了）
+            lastWaveSub = "";
+        }
         if (main == lastWaveMain && sub == lastWaveSub) return;
         lastWaveMain = main;
         lastWaveSub = sub;
@@ -1936,7 +1944,8 @@ public class LevelDirector : MonoBehaviour
     }
 
     /// <summary>【v0.2dz】逐字文本容器。</summary>
-    SpacedText MakeSpaced(Transform parent, string name, int size, float sp, Color c, FontStyle st, bool shadow)
+    SpacedText MakeSpaced(Transform parent, string name, int size, float sp, Color c, FontStyle st,
+        bool shadow, bool outline = false)
     {
         var go = new GameObject(name, typeof(RectTransform));
         go.layer = 5;
@@ -1947,8 +1956,26 @@ public class LevelDirector : MonoBehaviour
         rt.anchoredPosition = new Vector2(0f, -58f);
         var comp = go.AddComponent<SpacedText>();
         comp.font = CjkFont.Get();
-        comp.Configure(size, sp, c, st, shadow);
+        comp.Configure(size, sp, c, st, shadow, outline);
         return comp;
+    }
+
+    /// <summary>【v0.2eb】首领战一套独立样式：34px / 字距 6 / 红线红点；打完切回 32/2 金。</summary>
+    void ApplyWaveStyle(bool boss)
+    {
+        waveBossStyle = boss;
+        waveTitle.Configure(boss ? 34 : 32, boss ? 6f : 2f,
+            new Color(0.961f, 0.937f, 0.882f), FontStyle.Bold, true, true);
+
+        if (dotText != null)
+            dotText.color = boss ? new Color(0.839f, 0.376f, 0.314f) : new Color(0.910f, 0.769f, 0.451f);
+
+        Color line = boss ? new Color(0.839f, 0.275f, 0.227f, 0.85f)
+                          : new Color(0.910f, 0.769f, 0.451f, 0.85f);
+        if (hairTop != null) hairTop.color = line;
+        if (hairBot != null) hairBot.color = line;
+
+        Debug.Log("[开波条] 样式 → " + (boss ? "首领战 34/字距6/红线" : "普通 32/字距2/金线"));
     }
 
     /// <summary>金细线：两端渐隐，收住视觉重量。</summary>

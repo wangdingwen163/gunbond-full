@@ -86,7 +86,7 @@ public class BossIntroUI : MonoBehaviour
         hairA = MakeHair("HairA", -32f);
         hairB = MakeHair("HairB", -100f);
 
-        nameText = MakeSpaced("Name", 40, 8f, new Color(0.933f, 0.910f, 0.839f), FontStyle.Bold, true);
+        nameText = MakeSpaced("Name", 40, 8f, new Color(0.933f, 0.910f, 0.839f), FontStyle.Bold, true, true);
         nameText.rect.anchoredPosition = new Vector2(0f, -66f);
 
         subText = MakeSpaced("Sub", 13, 2f, new Color(0.808f, 0.706f, 0.667f), FontStyle.Normal);
@@ -95,7 +95,7 @@ public class BossIntroUI : MonoBehaviour
         root.SetActive(false);
     }
 
-    SpacedText MakeSpaced(string name, int size, float sp, Color c, FontStyle st, bool shadow = false)
+    SpacedText MakeSpaced(string name, int size, float sp, Color c, FontStyle st, bool shadow = false, bool outline = false)
     {
         var go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(root.transform, false);
@@ -104,7 +104,7 @@ public class BossIntroUI : MonoBehaviour
         rt.pivot = new Vector2(0.5f, 0.5f);
         var comp = go.AddComponent<SpacedText>();
         comp.font = CjkFont.Get();
-        comp.Configure(size, sp, c, st, shadow);
+        comp.Configure(size, sp, c, st, shadow, outline);
         return comp;
     }
 

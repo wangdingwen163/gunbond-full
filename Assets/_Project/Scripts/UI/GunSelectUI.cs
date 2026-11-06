@@ -521,7 +521,7 @@ public class GunSelectUI : MonoBehaviour
         rt.SetSiblingIndex(0);
 
         var t = MakeSpaced(go.transform, "T", 36, 3f,
-            new Color(0.961f, 0.937f, 0.882f), FontStyle.Bold, true);
+            new Color(0.961f, 0.937f, 0.882f), FontStyle.Bold, true, true);
         t.Set(title);
         var r = MakeSpaced(go.transform, "R", 12, 1f,
             new Color(0.769f, 0.714f, 0.596f), FontStyle.Normal, false);
@@ -547,7 +547,8 @@ public class GunSelectUI : MonoBehaviour
             + Mathf.Ceil(800f - total * 0.5f) + " · 细线 " + Mathf.Ceil(hw));
     }
 
-    SpacedText MakeSpaced(Transform parent, string name, int size, float sp, Color c, FontStyle st, bool shadow)
+    SpacedText MakeSpaced(Transform parent, string name, int size, float sp, Color c, FontStyle st,
+        bool shadow, bool outline = false)
     {
         var go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(parent, false);
@@ -556,7 +557,7 @@ public class GunSelectUI : MonoBehaviour
         rt.pivot = new Vector2(0.5f, 0.5f);
         var comp = go.AddComponent<SpacedText>();
         comp.font = CjkFont.Get();
-        comp.Configure(size, sp, c, st, shadow);
+        comp.Configure(size, sp, c, st, shadow, outline);
         return comp;
     }
 
