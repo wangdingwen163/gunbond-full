@@ -276,7 +276,7 @@ public class GunSelectUI : MonoBehaviour
 
             int n = shown.Count;
             float step, cardW;
-            ComputeRow(n, 410f, out step, out cardW);
+            ComputeRow(n, 270f, 220f, out step, out cardW);
             DebugLayoutFirst = n + " 张 · 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0");
             float left = -((n - 1) * step) * 0.5f;
             padBtns.Clear();   // 【v0.2de】重建卡阵时重置手柄索引
@@ -480,7 +480,7 @@ public class GunSelectUI : MonoBehaviour
         }
         if (lockedRoutes > 0) Debug.Log("[P4-5b] 合成选项隐藏 " + lockedRoutes + " 条未解锁材料路线");
         float step, cardW;
-        ComputeRow(n, 430f, out step, out cardW);
+        ComputeRow(n, 214f, 196f, out step, out cardW);
         DebugLayoutFusion = n + " 张 · 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0");
         float left = -((n - 1) * step) * 0.5f;
         padBtns.Clear();   // 【v0.2de】重建卡阵时重置手柄索引
@@ -505,10 +505,10 @@ public class GunSelectUI : MonoBehaviour
     /// 规则：先用 preferredStep；总宽超出可用宽度就压 step；step 压到快贴上了就把卡片收窄。
     /// 保证 (n-1)*step + cardW ≤ rowUsableWidth → 左右都不会顶出画面。
     /// </summary>
-    void ComputeRow(int n, float preferredStep, out float step, out float cardW)
+    void ComputeRow(int n, float preferredStep, float preferredCardW, out float step, out float cardW)
     {
-        const float CARD_W = 260f;
-        const float GAP = 22f;
+        float CARD_W = preferredCardW;
+        const float GAP = 20f;
         cardW = CARD_W;
         step = preferredStep;
         if (n <= 1)
@@ -571,7 +571,7 @@ public class GunSelectUI : MonoBehaviour
         if (wd == null) return;
 
         Color color = wd.cardColor;
-        const float CH = 290f;
+        const float CH = 246f;
 
         var card = CreateUI(wd.displayName, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             pos, new Vector2(cardW, CH));
@@ -617,7 +617,7 @@ public class GunSelectUI : MonoBehaviour
 
         // 顶部色条（距顶 12、高 6、左右各缩 16）
         var bar = CreateUI("Bar", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -15f), new Vector2(cardW - 32f, 6f));
+            new Vector2(0f, -12f), new Vector2(cardW - 28f, 6f));
         var barImg = bar.AddComponent<Image>();
         barImg.sprite = whiteSprite;
         barImg.color = color;
@@ -625,11 +625,11 @@ public class GunSelectUI : MonoBehaviour
 
         // 枪名（中心距顶 32）
         var t = CreateLabel(card.transform, "T", wd.displayName, titleSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-        SetRect(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -32f), new Vector2(cardW - 16f, 32f));
+        SetRect(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(cardW - 14f, 32f));
 
         // 模式 · 射速（中心 62）
         var mode = CreateLabel(card.transform, "Mode", FireModeLine(wd), modeSize, FontStyle.Bold, color, TextAnchor.MiddleCenter);
-        SetRect(mode.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -62f), new Vector2(cardW - 16f, 20f));
+        SetRect(mode.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(cardW - 14f, 20f));
 
         // 大数值（中心 92）＋ 小标签（中心 122）
         float dmg = wd.damage > 0f ? wd.damage : wd.explosionDamage;
@@ -638,11 +638,11 @@ public class GunSelectUI : MonoBehaviour
             : "—";
         var val = CreateLabel(card.transform, "Dmg", dmgText, valueSize, FontStyle.Bold,
             new Color(0.498f, 0.878f, 0.541f), TextAnchor.MiddleCenter);
-        SetRect(val.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(cardW - 16f, valueSize + 6f));
+        SetRect(val.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(cardW - 14f, valueSize + 6f));
 
         var valLabel = CreateLabel(card.transform, "DmgLabel", wd.damage > 0f ? "伤害 / 发" : "爆炸伤害",
             smallSize, FontStyle.Normal, new Color(0.60f, 0.63f, 0.68f), TextAnchor.MiddleCenter);
-        SetRect(valLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -122f), new Vector2(cardW - 16f, 16f));
+        SetRect(valLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -118f), new Vector2(cardW - 14f, 16f));
 
         // 描述：上沿锚点，从距顶 136 开始，最多两行，超了缩字
         string descText = wd.description ?? "";
@@ -651,7 +651,7 @@ public class GunSelectUI : MonoBehaviour
 
         var d = CreateLabel(card.transform, "D", descText, descSize, FontStyle.Normal,
             new Color(0.86f, 0.85f, 0.83f), TextAnchor.UpperCenter);
-        PlaceTop(d.rectTransform, 136f, cardW - 20f, 46f);
+        PlaceTop(d.rectTransform, 132f, cardW - 18f, 44f);
         d.horizontalOverflow = HorizontalWrapMode.Wrap;
         d.verticalOverflow = VerticalWrapMode.Overflow;
 
@@ -663,7 +663,7 @@ public class GunSelectUI : MonoBehaviour
 
         // 分隔线（距顶 190）
         var line = CreateUI("Line", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -190f), new Vector2(cardW - 40f, 1f));
+            new Vector2(0f, -178f), new Vector2(cardW - 34f, 1f));
         var lineImg = line.AddComponent<Image>();
         lineImg.sprite = whiteSprite;
         lineImg.color = new Color(1f, 1f, 1f, 0.14f);
@@ -672,34 +672,21 @@ public class GunSelectUI : MonoBehaviour
         // 用法（中心 202，金黄）
         var usage = CreateLabel(card.transform, "Usage", UsageLine(wd), cardW >= 200f ? 12 : 11, FontStyle.Bold,
             new Color(0.95f, 0.83f, 0.51f), TextAnchor.MiddleCenter);
-        SetRect(usage.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -202f), new Vector2(cardW - 16f, 20f));
+        SetRect(usage.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -190f), new Vector2(cardW - 14f, 20f));
 
         // 弹药（中心 224）
         var cost = CreateLabel(card.transform, "Cost", "每发消耗 " + wd.ammoCost.ToString("0.##") + " 材料",
             smallSize, FontStyle.Normal, new Color(0.60f, 0.63f, 0.68f), TextAnchor.MiddleCenter);
-        SetRect(cost.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -224f), new Vector2(cardW - 16f, 18f));
+        SetRect(cost.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -210f), new Vector2(cardW - 14f, 18f));
 
         // 穿透 / 爆炸 / 射程 / 元素（中心 244）
         var tags = CreateLabel(card.transform, "Tags", TagLine(wd), smallSize, FontStyle.Normal,
             new Color(0.62f, 0.74f, 0.86f), TextAnchor.MiddleCenter);
-        SetRect(tags.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -244f), new Vector2(cardW - 16f, 18f));
+        SetRect(tags.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -228f), new Vector2(cardW - 14f, 18f));
 
-        // 卡底：只给融合卡显示「用的什么材料」（基础枪那一行语义不对，已删）
-        if (!string.IsNullOrEmpty(materialName))
-        {
-            var dot = CreateUI("MatDot", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(-(cardW * 0.5f) + 36f, -266f), new Vector2(7f, 7f));
-            var dotImg = dot.AddComponent<Image>();
-            dotImg.sprite = whiteSprite;
-            dotImg.color = color;
-            dotImg.raycastTarget = false;
-
-            var f = CreateLabel(card.transform, "F", materialName, smallSize, FontStyle.Bold,
-                new Color(0.95f, 0.80f, 0.42f), TextAnchor.MiddleLeft);
-            SetRect(f.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(6f, -260f), new Vector2(cardW - 52f, 18f));
-            f.supportRichText = true;
-        }
+        // 【v0.2ds】材料行整块删除：六条融合路线里枪名已含材料词根
+        //   （灼焰核心→灼焰喷射 / 破片核心→破片霰弹），那一行是重复信息。
+        //   materialName 参数保留但不再绘制，若有路线名不含词根再单独补角标。
 
         if (isNew)
         {
@@ -807,7 +794,7 @@ public class GunSelectUI : MonoBehaviour
     /// <summary>卡面：圆角 10 + 垂直渐变 (38,45,58)→(16,19,25)，按卡宽缓存。</summary>
     static Sprite CardFaceSprite(float cardW)
     {
-        int W = Mathf.RoundToInt(cardW), H = 290;
+        int W = Mathf.RoundToInt(cardW), H = 246;
         Sprite cached;
         if (faceCache.TryGetValue(W, out cached) && cached != null) return cached;
 
@@ -840,7 +827,7 @@ public class GunSelectUI : MonoBehaviour
     /// <summary>选中柔光：圆角环形，中间透明。</summary>
     static Sprite CardGlowSprite(float cardW)
     {
-        int W = Mathf.RoundToInt(cardW) + 28, H = 290 + 28;
+        int W = Mathf.RoundToInt(cardW) + 28, H = 246 + 28;
         Sprite cached;
         if (glowCache.TryGetValue(W, out cached) && cached != null) return cached;
 
