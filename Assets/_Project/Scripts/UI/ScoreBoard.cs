@@ -5,12 +5,12 @@ using UnityEngine.UI;
 
 /// <summary>右上角分数显示。
 ///
-/// 【v0.2du】方案 B：RoR2 式切角板
-///   - 246x58 面板，右上 / 左下各切 13px（不是圆角，是硬切角）
-///   - 深色底 (9,12,17,0.80) + 1px 金色内描边
-///   - 左上小标签 "S C O R E"（模拟字距）+ 一条 58px 金色短线
-///   - 数字 30px 粗体，右对齐贴内边距 18
-///   - 面板与文字都烘焙/绘制在 1600x900 参考分辨率下的 1:1 像素尺寸
+/// 【v0.2dv】方案 B 收紧：
+///   - 整体按 0.78 缩小：246x58 -> 高 46、切角 10、数字 30->24、标签 10->8
+///   - 面板宽度改为**按内容自适应**：12 + 标签宽 + 12 + 数字宽 + 12
+///     （原来固定 246，分数是 0 或三位数时，标签与数字之间会空出一大片）
+///   - 标签与数字间距固定 12px，不再随位数变
+///   - 其余保持：切角板 + 1px 金内描边 + 金色短线，无新增美术资源
 /// </summary>
 public class ScoreBoard : MonoBehaviour
 {
@@ -18,9 +18,20 @@ public class ScoreBoard : MonoBehaviour
     public static int scroes = 0;        // ★ 分数
     public Text scroestext;              // ★ 分数文本
 
-    const float PlateW = 246f;
-    const float PlateH = 58f;
-    const float Cut = 13f;
+    const float PlateH = 46f;
+    const float Cut = 10f;
+    const float PadL = 12f;      // 标签左边距
+    const float PadR = 12f;      // 数字右边距
+    const float Inner = 12f;     // 标签与数字之间的固定间距
+    const int NumSize = 24;
+    const int LabSize = 8;
+    const string LabText = "S C O R E";
+
+    RectTransform plateRt;
+    Image plateImg;
+    Text label;
+    RectTransform labelRt, tickRt;
+    bool built;
 
     void Awake()
     {
@@ -32,62 +43,62 @@ public class ScoreBoard : MonoBehaviour
 
         RectTransform rt = scroestext.rectTransform;
 
-        // ---- 切角底板（放在文字之前，作为父级）----
+        // ---- 切角底板 ----
         var plateGo = new GameObject("ScorePlate", typeof(RectTransform));
-        var prt = plateGo.GetComponent<RectTransform>();
-        prt.SetParent(rt.parent, false);
-        prt.anchorMin = prt.anchorMax = new Vector2(1f, 1f);
-        prt.pivot = new Vector2(1f, 1f);
-        prt.anchoredPosition = new Vector2(-10f, -70f);   // 紧贴在「暂停 Esc」(150x48, -16,-16) 下方
-        prt.sizeDelta = new Vector2(PlateW, PlateH);
-        prt.SetSiblingIndex(Mathf.Max(0, rt.GetSiblingIndex()));
+        plateRt = plateGo.GetComponent<RectTransform>();
+        plateRt.SetParent(rt.parent, false);
+        plateRt.anchorMin = plateRt.anchorMax = new Vector2(1f, 1f);
+        plateRt.pivot = new Vector2(1f, 1f);
+        plateRt.anchoredPosition = new Vector2(-10f, -70f);   // 紧贴「暂停 Esc」下方
+        plateRt.sizeDelta = new Vector2(160f, PlateH);
+        plateRt.SetSiblingIndex(Mathf.Max(0, rt.GetSiblingIndex()));
 
-        var pimg = plateGo.AddComponent<Image>();
-        pimg.sprite = CutPlateSprite();
-        pimg.color = Color.white;
-        pimg.raycastTarget = false;
+        plateImg = plateGo.AddComponent<Image>();
+        plateImg.sprite = CutPlateSprite(160, (int)PlateH, (int)Cut);
+        plateImg.color = Color.white;
+        plateImg.raycastTarget = false;
 
-        // ---- 左上小标签：S C O R E（用空格模拟字距）----
+        // ---- 左上小标签 ----
         var labGo = new GameObject("ScoreLabel", typeof(RectTransform));
-        var lrt = labGo.GetComponent<RectTransform>();
-        lrt.SetParent(prt, false);
-        lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 1f);
-        lrt.pivot = new Vector2(0f, 1f);
-        lrt.anchoredPosition = new Vector2(16f, -12f);
-        lrt.sizeDelta = new Vector2(150f, 14f);
-        var lab = labGo.AddComponent<Text>();
-        lab.font = CjkFont.Get();
-        lab.fontSize = 10;
-        lab.text = "S C O R E";
-        lab.color = new Color(0.46f, 0.48f, 0.53f, 1f);
-        lab.alignment = TextAnchor.MiddleLeft;
-        lab.horizontalOverflow = HorizontalWrapMode.Overflow;
-        lab.verticalOverflow = VerticalWrapMode.Overflow;
-        lab.raycastTarget = false;
-        lab.supportRichText = false;
+        labelRt = labGo.GetComponent<RectTransform>();
+        labelRt.SetParent(plateRt, false);
+        labelRt.anchorMin = labelRt.anchorMax = new Vector2(0f, 1f);
+        labelRt.pivot = new Vector2(0f, 1f);
+        labelRt.anchoredPosition = new Vector2(PadL, -8f);
+        labelRt.sizeDelta = new Vector2(60f, 12f);
+        label = labGo.AddComponent<Text>();
+        label.font = CjkFont.Get();
+        label.fontSize = LabSize;
+        label.text = LabText;
+        label.color = new Color(0.46f, 0.48f, 0.53f, 1f);
+        label.alignment = TextAnchor.MiddleLeft;
+        label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
+        label.raycastTarget = false;
+        label.supportRichText = false;
 
-        // ---- 标签下的金色短线 ----
+        // ---- 标签下的金色短线（宽度跟随标签）----
         var tickGo = new GameObject("ScoreTick", typeof(RectTransform));
-        var trt = tickGo.GetComponent<RectTransform>();
-        trt.SetParent(prt, false);
-        trt.anchorMin = trt.anchorMax = new Vector2(0f, 1f);
-        trt.pivot = new Vector2(0f, 1f);
-        trt.anchoredPosition = new Vector2(16f, -34f);
-        trt.sizeDelta = new Vector2(58f, 1f);
+        tickRt = tickGo.GetComponent<RectTransform>();
+        tickRt.SetParent(plateRt, false);
+        tickRt.anchorMin = tickRt.anchorMax = new Vector2(0f, 1f);
+        tickRt.pivot = new Vector2(0f, 1f);
+        tickRt.anchoredPosition = new Vector2(PadL, -22f);
+        tickRt.sizeDelta = new Vector2(46f, 1f);
         var tick = tickGo.AddComponent<Image>();
         tick.color = new Color(0.91f, 0.77f, 0.45f, 0.45f);
         tick.raycastTarget = false;
 
-        // ---- 数字：挪进面板，右对齐 ----
-        rt.SetParent(prt, false);
+        // ---- 数字：挪进面板，右对齐、垂直居中 ----
+        rt.SetParent(plateRt, false);
         rt.anchorMin = rt.anchorMax = new Vector2(1f, 0.5f);
         rt.pivot = new Vector2(1f, 0.5f);
-        rt.anchoredPosition = new Vector2(-18f, -2f);
-        rt.sizeDelta = new Vector2(200f, 44f);
+        rt.anchoredPosition = new Vector2(-PadR, -1f);
+        rt.sizeDelta = new Vector2(200f, 34f);
 
         scroestext.alignment = TextAnchor.MiddleRight;
         scroestext.font = CjkFont.Get();
-        scroestext.fontSize = 30;
+        scroestext.fontSize = NumSize;
         scroestext.fontStyle = FontStyle.Bold;
         scroestext.color = new Color(0.96f, 0.945f, 0.93f, 1f);
         scroestext.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -100,29 +111,51 @@ public class ScoreBoard : MonoBehaviour
         sh.effectColor = new Color(0f, 0f, 0f, 0.75f);
         sh.effectDistance = new Vector2(1f, -1f);
 
-        Debug.Log("[SCORE] 切角面板 " + PlateW + "x" + PlateH + " · 切角 " + Cut
-            + " · 数字字号 " + scroestext.fontSize
-            + " · 文本宽 " + scroestext.preferredWidth.ToString("F0")
-            + "（可用 " + (PlateW - 18f - 16f) + "）");
+        built = true;
+        Layout();
     }
 
-    static Sprite s_plate;
-
-    /// <summary>246x58 切角板：右上/左下切 13px，深底 + 1px 金色内描边（3x3 超采样）。</summary>
-    static Sprite CutPlateSprite()
+    /// <summary>按当前内容算面板宽度并摆位；宽度没变就什么都不做。</summary>
+    void Layout()
     {
-        if (s_plate != null) return s_plate;
+        if (!built) return;
 
-        const int W = 246, H = 58;
-        float c = Cut;
-        // 多边形（y 向上为正）：左下切、右上切
+        float labW = label.preferredWidth;
+        float numW = scroestext.preferredWidth;
+        float W = PadL + labW + Inner + numW + PadR;
+        W = Mathf.Clamp(W, 74f, 260f);
+
+        if (Mathf.Abs(plateRt.sizeDelta.x - W) > 0.5f)
+        {
+            plateRt.sizeDelta = new Vector2(W, PlateH);
+            plateImg.sprite = CutPlateSprite(Mathf.RoundToInt(W), (int)PlateH, (int)Cut);
+        }
+
+        labelRt.sizeDelta = new Vector2(Mathf.Ceil(labW) + 2f, 12f);
+        tickRt.sizeDelta = new Vector2(Mathf.Ceil(labW), 1f);
+
+        Debug.Log("[SCORE] 切角板 " + Mathf.Ceil(W) + "x" + PlateH
+            + " · 标签宽 " + labW.ToString("F0")
+            + " · 数字宽 " + numW.ToString("F0")
+            + " · 间距 " + Inner + " · 字号 " + NumSize);
+    }
+
+    static readonly Dictionary<int, Sprite> plateCache = new Dictionary<int, Sprite>();
+
+    /// <summary>切角板：右上/左下切 cut px，深底 + 1px 金色内描边（3x3 超采样，按宽度缓存）。</summary>
+    static Sprite CutPlateSprite(int W, int H, int cut)
+    {
+        Sprite cached;
+        if (plateCache.TryGetValue(W, out cached) && cached != null) return cached;
+
+        float c = cut;
         Vector2[] poly =
         {
-            new Vector2(0f, c),                 // 左下切点（上端）
-            new Vector2(c, 0f),                 // 左下切点（右端）
+            new Vector2(0f, c),
+            new Vector2(c, 0f),
             new Vector2(W, 0f),
-            new Vector2(W, H - c),              // 右上切点（下端）
-            new Vector2(W - c, H),              // 右上切点（左端）
+            new Vector2(W, H - c),
+            new Vector2(W - c, H),
             new Vector2(0f, H),
         };
 
@@ -135,15 +168,12 @@ public class ScoreBoard : MonoBehaviour
             int row = y * W;
             for (int x = 0; x < W; x++)
             {
-                // 3x3 超采样算覆盖率
                 int inCnt = 0;
                 for (int sy = 0; sy < 3; sy++)
                 {
                     for (int sx = 0; sx < 3; sx++)
                     {
-                        float px0 = x + (sx + 0.5f) / 3f;
-                        float py0 = y + (sy + 0.5f) / 3f;
-                        if (InsidePoly(poly, new Vector2(px0, py0))) inCnt++;
+                        if (InsidePoly(poly, new Vector2(x + (sx + 0.5f) / 3f, y + (sy + 0.5f) / 3f))) inCnt++;
                     }
                 }
                 if (inCnt == 0) { px[row + x] = new Color32(0, 0, 0, 0); continue; }
@@ -170,8 +200,9 @@ public class ScoreBoard : MonoBehaviour
         tex.Apply();
         tex.wrapMode = TextureWrapMode.Clamp;
         tex.filterMode = FilterMode.Bilinear;
-        s_plate = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
-        return s_plate;
+        var sp = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
+        plateCache[W] = sp;
+        return sp;
     }
 
     static bool InsidePoly(Vector2[] poly, Vector2 p)
@@ -204,8 +235,13 @@ public class ScoreBoard : MonoBehaviour
 
     void Update()
     {
-        if (scroestext != null)
-            scroestext.text = scroes.ToString("N0");
+        if (scroestext == null) return;
+        string t = scroes.ToString("N0");
+        if (scroestext.text != t)
+        {
+            scroestext.text = t;
+            Layout();
+        }
     }
 
     public void AddScore(int value)
