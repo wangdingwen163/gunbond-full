@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2dz";
+    public const string RunVersion = "0.2ea";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -319,7 +319,10 @@ public class LevelDirector : MonoBehaviour
     string lastWaveMain = "", lastWaveSub = "";
     GameObject bossBar;
     Text bossLabel;
-    RectTransform bossFill;
+    // 【v0.2ea】三段分块血条（DOOM 式）；登场播报 2.2s 期间先不显示血条
+    readonly RectTransform[] bossSegFills = new RectTransform[3];
+    readonly Image[] bossSegBgs = new Image[3];
+    float bossBarShowAt;
 
     /// <summary>导演的全过程记录（无头试玩时由 harness 取出来看）。</summary>
     [System.NonSerialized] public List<string> trace = new List<string>();
@@ -857,6 +860,8 @@ public class LevelDirector : MonoBehaviour
         for (int i = 0; i < list.Count; i++) queue.Enqueue(list[i]);
 
         SpawnOne(Req(EnemyKind.Elephant, true));
+        BossIntroUI.Show(string.IsNullOrEmpty(bossName) ? "骷髅巨像" : bossName, "三阶段 · 免疫控制");
+        bossBarShowAt = Time.unscaledTime + 2.2f;
         lastSpawnAt = Time.time;
         deadline = Time.time + bossTimeout;
         GrantSupply(waveSupply, "首领战");
@@ -1663,10 +1668,10 @@ public class LevelDirector : MonoBehaviour
             mainTxt = "首领战";
             subTxt = "剩余敌人 " + Remaining() + "（还有 "
                 + Mathf.CeilToInt(Mathf.Max(0f, deadline - Time.time)) + "s 结算）";
-            bossBar.SetActive(true);
+            if (!bossBar.activeSelf && Time.unscaledTime >= bossBarShowAt) bossBar.SetActive(true);
             bossLabel.text = bossName + (bossPhase != null ? "    第 " + bossPhase.phase + " 阶段" : "")
                 + "    " + hp + " / " + mx;
-            bossFill.anchorMax = new Vector2(Mathf.Clamp01((float)hp / mx), 1f);
+            ApplyBossSegments((float)hp / mx);
         }
         else
         {
@@ -1684,19 +1689,34 @@ public class LevelDirector : MonoBehaviour
         if (phase != Phase.Boss && bossBar.activeSelf) bossBar.SetActive(false);
     }
 
-    /// <summary>【P4-3·3a】血条几何自检：无头批处理截不到 Screen Space Overlay，只能把关键锚点打出来。</summary>
+    /// <summary>【v0.2ea】三段分块：当前段亮、已破段只剩暗框。</summary>
+    void ApplyBossSegments(float ratio)
+    {
+        ratio = Mathf.Clamp01(ratio);
+        for (int i = 0; i < 3; i++)
+        {
+            float lo = i / 3f, hi = (i + 1) / 3f;
+            float f = Mathf.Clamp01((ratio - lo) * 3f);
+            if (bossSegFills[i] != null)
+                bossSegFills[i].anchorMax = new Vector2(f, 1f);
+
+            bool broken = ratio <= lo + 0.0001f;
+            bool cur = ratio > lo && ratio <= hi + 0.0001f;
+            if (bossSegBgs[i] != null)
+                bossSegBgs[i].color = broken
+                    ? new Color(0.10f, 0.075f, 0.075f, 0.92f)
+                    : (cur ? new Color(0.34f, 0.14f, 0.13f, 1f) : new Color(0.19f, 0.10f, 0.10f, 0.95f));
+        }
+    }
+
+    /// <summary>血条几何自检：无头批处理截不到 Screen Space Overlay，只能把关键值打出来。</summary>
     public string BossBarDump()
     {
-        if (bossBar == null || bossFill == null) return "no bar";
+        if (bossBar == null) return "no bar";
         string seg = "";
-        var rts = bossBar.GetComponentsInChildren<RectTransform>(true);
-        for (int i = 0; i < rts.Length; i++)
-        {
-            if (rts[i].name == "Seg1" || rts[i].name == "Seg2")
-                seg += rts[i].name + " anchorX=" + rts[i].anchorMin.x.ToString("F2") + "  ";
-        }
-        return "fill=" + bossFill.anchorMax.x.ToString("F3")
-            + "  label=\"" + (bossLabel != null ? bossLabel.text : "") + "\"  " + seg
+        for (int i = 0; i < bossSegFills.Length; i++)
+            seg += "Seg" + i + "=" + (bossSegFills[i] != null ? bossSegFills[i].anchorMax.x.ToString("F2") : "-") + "  ";
+        return "label=\"" + (bossLabel != null ? bossLabel.text : "") + "\"  " + seg
             + " barActive=" + bossBar.activeSelf;
     }
     void BuildHud()
@@ -1759,7 +1779,7 @@ public class LevelDirector : MonoBehaviour
         SetRect(dotText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -58f), new Vector2(26f, 42f));
 
-        // ---- 首领血条 ----
+        // ---- 首领血条（v0.2ea 三段分块，DOOM 式）----
         bossBar = new GameObject("BossBar", typeof(RectTransform));
         bossBar.layer = 5;
         bossBar.transform.SetParent(hudRoot.transform, false);
@@ -1770,55 +1790,55 @@ public class LevelDirector : MonoBehaviour
         brt.anchoredPosition = new Vector2(0f, -104f);
         brt.sizeDelta = new Vector2(800f, 52f);
 
-        bossLabel = MakeLabel(bossBar.transform, "BossName", "", 22, FontStyle.Bold,
-            new Color(1f, 0.55f, 0.45f), TextAnchor.UpperCenter);
+        bossLabel = MakeLabel(bossBar.transform, "BossName", "", 20, FontStyle.Bold,
+            new Color(1f, 0.62f, 0.52f), TextAnchor.UpperCenter);
         SetRect(bossLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -12f), new Vector2(800f, 28f));
+            new Vector2(0f, -12f), new Vector2(800f, 26f));
 
-        var barBg = new GameObject("BarBg", typeof(RectTransform));
-        barBg.layer = 5;
-        barBg.transform.SetParent(bossBar.transform, false);
-        var bgrt = barBg.GetComponent<RectTransform>();
-        bgrt.anchorMin = new Vector2(0.5f, 1f);
-        bgrt.anchorMax = new Vector2(0.5f, 1f);
-        bgrt.pivot = new Vector2(0.5f, 1f);
-        bgrt.anchoredPosition = new Vector2(0f, -40f);
-        bgrt.sizeDelta = new Vector2(800f, 20f);
-        Image bgImg = barBg.AddComponent<Image>();
-        bgImg.sprite = white;
-        bgImg.color = new Color(0.07f, 0.07f, 0.08f, 0.88f);
-        bgImg.raycastTarget = false;
+        var barRoot = new GameObject("BarRoot", typeof(RectTransform));
+        barRoot.layer = 5;
+        barRoot.transform.SetParent(bossBar.transform, false);
+        var rrt = barRoot.GetComponent<RectTransform>();
+        rrt.anchorMin = new Vector2(0.5f, 1f);
+        rrt.anchorMax = new Vector2(0.5f, 1f);
+        rrt.pivot = new Vector2(0.5f, 1f);
+        rrt.anchoredPosition = new Vector2(0f, -42f);
+        rrt.sizeDelta = new Vector2(800f, 18f);
 
-        var fillGo = new GameObject("Fill", typeof(RectTransform));
-        fillGo.layer = 5;
-        fillGo.transform.SetParent(barBg.transform, false);
-        bossFill = fillGo.GetComponent<RectTransform>();
-        bossFill.anchorMin = new Vector2(0f, 0f);
-        bossFill.anchorMax = new Vector2(1f, 1f);
-        bossFill.pivot = new Vector2(0f, 0.5f);
-        bossFill.offsetMin = new Vector2(2f, 2f);
-        bossFill.offsetMax = new Vector2(-2f, -2f);
-        Image fillImg = fillGo.AddComponent<Image>();
-        fillImg.sprite = white;
-        fillImg.color = new Color(0.85f, 0.18f, 0.12f, 0.95f);
-        fillImg.raycastTarget = false;
-
-        // 【P4-3】三段血条：50% / 25% 刻度（纯视觉，不挡射）
-        for (int i = 1; i <= 2; i++)
+        const float SegGap = 8f;
+        float segW = (800f - SegGap * 2f) / 3f;
+        for (int i = 0; i < 3; i++)
         {
-            var div = new GameObject("Seg" + i, typeof(RectTransform));
-            div.layer = 5;
-            div.transform.SetParent(barBg.transform, false);
-            var drt = div.GetComponent<RectTransform>();
-            float at = i == 1 ? 0.5f : 0.25f;
-            drt.anchorMin = new Vector2(at, 0f);
-            drt.anchorMax = new Vector2(at, 1f);
-            drt.pivot = new Vector2(0.5f, 0.5f);
-            drt.sizeDelta = new Vector2(2f, 0f);
-            var dimg = div.AddComponent<Image>();
-            dimg.sprite = white;
-            dimg.color = new Color(1f, 0.9f, 0.6f, 0.85f);
-            dimg.raycastTarget = false;
+            var segGo = new GameObject("SegB" + i, typeof(RectTransform));
+            segGo.layer = 5;
+            segGo.transform.SetParent(barRoot.transform, false);
+            var srt = segGo.GetComponent<RectTransform>();
+            srt.anchorMin = new Vector2(0f, 1f);
+            srt.anchorMax = new Vector2(0f, 1f);
+            srt.pivot = new Vector2(0f, 1f);
+            srt.anchoredPosition = new Vector2(i * (segW + SegGap), 0f);
+            srt.sizeDelta = new Vector2(segW, 18f);
+
+            var bg = segGo.AddComponent<Image>();
+            bg.sprite = white;
+            bg.color = new Color(0.16f, 0.10f, 0.10f, 0.95f);
+            bg.raycastTarget = false;
+            bossSegBgs[i] = bg;
+
+            var fGo = new GameObject("Fill", typeof(RectTransform));
+            fGo.layer = 5;
+            fGo.transform.SetParent(segGo.transform, false);
+            var frt = fGo.GetComponent<RectTransform>();
+            frt.anchorMin = new Vector2(0f, 0f);
+            frt.anchorMax = new Vector2(1f, 1f);
+            frt.pivot = new Vector2(0f, 0.5f);
+            frt.offsetMin = new Vector2(2f, 2f);
+            frt.offsetMax = new Vector2(-2f, -2f);
+            var fimg = fGo.AddComponent<Image>();
+            fimg.sprite = white;
+            fimg.color = new Color(0.85f, 0.18f, 0.12f, 0.96f);
+            fimg.raycastTarget = false;
+            bossSegFills[i] = frt;
         }
 
         bossBar.SetActive(false);
