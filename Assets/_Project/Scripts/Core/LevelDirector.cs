@@ -1735,13 +1735,21 @@ public class LevelDirector : MonoBehaviour
     /// 名字宽度由 SpacedText 按字距算，数字宽度取 preferredWidth（首帧兜底 92）。</summary>
     void ApplyBossTitle(string nm, int hp, int mx)
     {
-        if (bossNameLabel != null) bossNameLabel.Set(nm);
+        if (bossNameLabel != null)
+        {
+            bossNameLabel.Set(nm);
+            // 【v0.2ej】子字是懒创建的：每次刷新再同步一遍渐变，避免早于子字创建的那次配置丢失
+            bossNameLabel.SetGradient(new Color(1f, 0.957f, 0.863f),
+                new Color(0.851f, 0.682f, 0.384f));
+
+        }
 
         if (bossNum != null)
         {
-            bossNum.text = "<color=#CEBCA8>" + hp.ToString("N0") + "</color>"
-                         + "<color=#6E6660> / </color>"
-                         + "<color=#8E8478>" + mx.ToString("N0") + "</color>";
+            // 渐变色由 GradientText 乘算，这里只写 alpha：当前 100% / 斜杠 52% / 上限 74%
+            bossNum.text = "<color=#FFFFFFFF>" + hp.ToString("N0") + "</color>"
+                         + "<color=#85FFFFFF> / </color>"
+                         + "<color=#BDFFFFFF>" + mx.ToString("N0") + "</color>";
         }
 
         float nameW = bossNameLabel != null ? bossNameLabel.Width : 0f;
@@ -1756,7 +1764,7 @@ public class LevelDirector : MonoBehaviour
             if (on)
             {
                 bossHair.rectTransform.anchoredPosition = new Vector2(x0, -26f);
-                bossHair.rectTransform.sizeDelta = new Vector2(x1 - x0, 1f);
+                bossHair.rectTransform.sizeDelta = new Vector2(x1 - x0, 2f);
             }
         }
     }
@@ -1886,15 +1894,21 @@ public class LevelDirector : MonoBehaviour
 
         // 【v0.2ei】A 方案：名字靠左 · 数字靠右 · 中间渐隐发丝线
         bossNameLabel = MakeSpaced(bossBar.transform, "BossName", 22, 2f,
-            new Color(0.941f, 0.910f, 0.847f), FontStyle.Bold, false, true);
+            Color.white, FontStyle.Bold, false, true);
         var nrt = bossNameLabel.rect;
         nrt.anchorMin = nrt.anchorMax = new Vector2(0f, 1f);
         nrt.pivot = new Vector2(0f, 1f);
         nrt.anchoredPosition = new Vector2(8f, -10f);
+        // 【v0.2ej】渐变金色：顶 #FFF4DC → 底 #D9AE62
+        bossNameLabel.SetGradient(new Color(1f, 0.957f, 0.863f),
+            new Color(0.851f, 0.682f, 0.384f));
 
         bossNum = MakeLabel(bossBar.transform, "BossNum", "", 19, FontStyle.Normal,
-            new Color(0.808f, 0.737f, 0.659f), TextAnchor.MiddleRight);
+            Color.white, TextAnchor.MiddleRight);
         bossNum.supportRichText = true;
+        // 【v0.2ej】与名字同一条金色渐变（略暗一档，保证「名字 > 数字」的层级）
+        var bng = bossNum as GradText;
+        if (bng != null) bng.Apply(new Color(1f, 0.949f, 0.831f), new Color(0.788f, 0.616f, 0.322f));
         var nrt2 = bossNum.rectTransform;
         nrt2.anchorMin = nrt2.anchorMax = new Vector2(1f, 1f);
         nrt2.pivot = new Vector2(1f, 0.5f);
@@ -1911,10 +1925,10 @@ public class LevelDirector : MonoBehaviour
         hairt.anchorMin = hairt.anchorMax = new Vector2(0f, 1f);
         hairt.pivot = new Vector2(0f, 0.5f);
         hairt.anchoredPosition = new Vector2(8f, -26f);
-        hairt.sizeDelta = new Vector2(100f, 1f);
+        hairt.sizeDelta = new Vector2(100f, 2f);
         bossHair = hGo.AddComponent<Image>();
         bossHair.sprite = HairFadeSprite();
-        bossHair.color = new Color(0.784f, 0.667f, 0.510f, 0.47f);
+        bossHair.color = new Color(0.937f, 0.816f, 0.573f, 0.82f);
         bossHair.raycastTarget = false;
 
         // 【v0.2eh】B 金属刻痕：外框 2px 深色底座 + 1px 钛金描边
@@ -1928,7 +1942,7 @@ public class LevelDirector : MonoBehaviour
         basert.anchoredPosition = new Vector2(0f, -42f);
         basert.sizeDelta = new Vector2(804f, 24f);
         var baseImg = baseGo.AddComponent<Image>();
-        baseImg.sprite = RoundedSprite(804, 24, 5f, true, true);
+        baseImg.sprite = RoundedSprite(804, 24, 8f, true, true);
         baseImg.color = new Color(0.071f, 0.055f, 0.051f, 1f);
         baseImg.raycastTarget = false;
 
@@ -1942,7 +1956,7 @@ public class LevelDirector : MonoBehaviour
         bgrt.anchoredPosition = new Vector2(0f, -40f);
         bgrt.sizeDelta = new Vector2(800f, 20f);
         var bgImg = barBg.AddComponent<Image>();
-        bgImg.sprite = RoundedSprite(800, 20, 3f, true, true);
+        bgImg.sprite = RoundedSprite(800, 20, 6f, true, true);
         bgImg.color = new Color(0.094f, 0.059f, 0.055f, 1f);
         bgImg.raycastTarget = false;
 
@@ -1969,7 +1983,7 @@ public class LevelDirector : MonoBehaviour
 
             var fimg = fGo.AddComponent<Image>();
             // 【v0.2ei】只圆整条最外两端：第 1 段左角、第 3 段右角
-            fimg.sprite = RoundedSprite(innerW, 18, 3f, i == 0, i == 2, 0.55f);
+            fimg.sprite = RoundedSprite(innerW, 18, 6f, i == 0, i == 2, 0.55f);
             fimg.type = Image.Type.Filled;
             fimg.fillMethod = Image.FillMethod.Horizontal;
             fimg.fillOrigin = (int)Image.OriginHorizontal.Left;
@@ -2037,7 +2051,7 @@ public class LevelDirector : MonoBehaviour
         var go = new GameObject(name, typeof(RectTransform));
         go.layer = 5;
         go.transform.SetParent(parent, false);
-        Text t = go.AddComponent<Text>();
+        Text t = go.AddComponent<GradText>();
         t.text = content;
         t.font = uiFont;
         t.fontSize = size;

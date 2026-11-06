@@ -19,6 +19,10 @@ public class SpacedText : MonoBehaviour
     public FontStyle style = FontStyle.Bold;
     public bool useShadow;
     public bool useOutline;   // 1px 暗描边（亮场景可读性）
+    // 【v0.2ej】垂直渐变（逐字按同一高度插值，拼起来是一条连续渐变）
+    public bool useGradient;
+    public Color gradTop = Color.white;
+    public Color gradBottom = Color.gray;
 
     /// <summary>排完后的真实宽度（含字距，不含末尾 spacing）。</summary>
     public float Width { get; private set; }
@@ -38,6 +42,7 @@ public class SpacedText : MonoBehaviour
     }
     readonly List<Text> _pool = new List<Text>();
     readonly List<Outline> _outlines = new List<Outline>();
+    readonly List<GradText> _grads = new List<GradText>();
 
     string _lastText;
     int _lastSize = -1;
@@ -73,6 +78,16 @@ public class SpacedText : MonoBehaviour
         _lastColor = color;
         _lastStyle = style;
         Rebuild(s);
+    }
+
+    /// <summary>【v0.2ej】开渐变：子字的顶点色会乘以 top→bottom 的垂直插值。</summary>
+    public void SetGradient(Color top, Color bottom)
+    {
+        useGradient = true;
+        gradTop = top;
+        gradBottom = bottom;
+        for (int i = 0; i < _grads.Count; i++)
+            if (_grads[i] != null) _grads[i].Apply(top, bottom);
     }
 
     public void SetColor(Color c)
@@ -124,9 +139,14 @@ public class SpacedText : MonoBehaviour
         for (int i = used; i < _pool.Count; i++)
             if (_pool[i] != null) _pool[i].gameObject.SetActive(false);
 
-        // 描边开关跟着配置走（Configure 可能在 Set 之后被再次调用）
+        // 描边 / 渐变开关跟着配置走（Configure 可能在 Set 之后被再次调用）
         for (int i = 0; i < _outlines.Count; i++)
             if (_outlines[i] != null) _outlines[i].enabled = useOutline;
+        for (int i = 0; i < _grads.Count; i++)
+        {
+            if (_grads[i] == null) continue;
+            if (useGradient) _grads[i].Apply(gradTop, gradBottom);
+        }
 
         Width = s.Length > 0 ? Mathf.Max(0f, x - spacing) : 0f;
         if (_rt != null) _rt.sizeDelta = new Vector2(Mathf.Ceil(Width), Mathf.Ceil(Height));
@@ -142,7 +162,7 @@ public class SpacedText : MonoBehaviour
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
             rt.pivot = new Vector2(0f, 0.5f);
 
-            var t = go.AddComponent<Text>();
+            var t = go.AddComponent<GradText>();
             t.font = font;
             t.alignment = TextAnchor.MiddleLeft;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -160,8 +180,11 @@ public class SpacedText : MonoBehaviour
             ol.effectDistance = new Vector2(1f, -1f);
             ol.enabled = useOutline;
 
+            var gt = t as GradText;
+
             _pool.Add(t);
             _outlines.Add(ol);
+            if (gt != null) _grads.Add(gt);
         }
         return _pool[i];
     }
