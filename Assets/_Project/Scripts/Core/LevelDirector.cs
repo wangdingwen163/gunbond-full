@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2eb";
+    public const string RunVersion = "0.2ec";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -319,7 +319,8 @@ public class LevelDirector : MonoBehaviour
     string lastWaveMain = "", lastWaveSub = "";
     bool waveBossStyle;   // 【v0.2eb】首领战单独一档样式
     GameObject bossBar;
-    Text bossLabel;
+    Text bossLabel;      // 左侧：阶段名
+    Text bossHpLabel;    // 右侧：8,420 / 12,000
     // 【v0.2ea】三段分块血条（DOOM 式）；登场播报 2.2s 期间先不显示血条
     readonly RectTransform[] bossSegFills = new RectTransform[3];
     readonly Image[] bossSegBgs = new Image[3];
@@ -1670,8 +1671,8 @@ public class LevelDirector : MonoBehaviour
             subTxt = "剩余敌人 " + Remaining() + "（还有 "
                 + Mathf.CeilToInt(Mathf.Max(0f, deadline - Time.time)) + "s 结算）";
             if (!bossBar.activeSelf && Time.unscaledTime >= bossBarShowAt) bossBar.SetActive(true);
-            bossLabel.text = bossName + (bossPhase != null ? "    第 " + bossPhase.phase + " 阶段" : "")
-                + "    " + hp + " / " + mx;
+            bossLabel.text = bossPhase != null ? "第 " + bossPhase.phase + " 阶段" : "首领战";
+            bossHpLabel.text = hp.ToString("N0") + " / " + mx.ToString("N0");
             ApplyBossSegments((float)hp / mx);
         }
         else
@@ -1688,6 +1689,35 @@ public class LevelDirector : MonoBehaviour
         SetWaveLine(mainTxt, subTxt);
 
         if (phase != Phase.Boss && bossBar.activeSelf) bossBar.SetActive(false);
+    }
+
+    static Sprite s_segRound;
+
+    /// <summary>【v0.2ec】血条段用的圆角贴图（64x64，半径 8，9-slice）。</summary>
+    static Sprite SegRoundSprite()
+    {
+        if (s_segRound != null) return s_segRound;
+        const int S = 64, R = 8;
+        var px = new Color32[S * S];
+        for (int y = 0; y < S; y++)
+        {
+            for (int x = 0; x < S; x++)
+            {
+                float qx = Mathf.Abs(x + 0.5f - S * 0.5f) - (S * 0.5f - R);
+                float qy = Mathf.Abs(y + 0.5f - S * 0.5f) - (S * 0.5f - R);
+                float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+                float d = -(Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - R);
+                px[y * S + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(d + 0.6f) * 255f));
+            }
+        }
+        var tex = new Texture2D(S, S, TextureFormat.RGBA32, false);
+        tex.name = "T_BossSeg";
+        tex.SetPixels32(px);
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        s_segRound = Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f), 100f, 0,
+            SpriteMeshType.FullRect, new Vector4(R, R, R, R));
+        return s_segRound;
     }
 
     /// <summary>【v0.2ea】三段分块：当前段亮、已破段只剩暗框。</summary>
@@ -1791,10 +1821,18 @@ public class LevelDirector : MonoBehaviour
         brt.anchoredPosition = new Vector2(0f, -104f);
         brt.sizeDelta = new Vector2(800f, 52f);
 
-        bossLabel = MakeLabel(bossBar.transform, "BossName", "", 20, FontStyle.Bold,
-            new Color(1f, 0.62f, 0.52f), TextAnchor.UpperCenter);
+        // 【v0.2ec】按图 B：阶段名贴左、血量贴右，都压在条上方
+        bossLabel = MakeLabel(bossBar.transform, "BossPhase", "", 12, FontStyle.Bold,
+            new Color(0.886f, 0.549f, 0.494f), TextAnchor.UpperLeft);
         SetRect(bossLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -12f), new Vector2(800f, 26f));
+            new Vector2(-400f, -18f), new Vector2(400f, 20f));
+        bossLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
+
+        bossHpLabel = MakeLabel(bossBar.transform, "BossHp", "", 13, FontStyle.Normal,
+            new Color(0.886f, 0.839f, 0.808f), TextAnchor.UpperRight);
+        SetRect(bossHpLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(400f, -18f), new Vector2(400f, 20f));
+        bossHpLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
 
         var barRoot = new GameObject("BarRoot", typeof(RectTransform));
         barRoot.layer = 5;
@@ -1821,7 +1859,8 @@ public class LevelDirector : MonoBehaviour
             srt.sizeDelta = new Vector2(segW, 18f);
 
             var bg = segGo.AddComponent<Image>();
-            bg.sprite = white;
+            bg.sprite = SegRoundSprite();
+            bg.type = Image.Type.Sliced;
             bg.color = new Color(0.16f, 0.10f, 0.10f, 0.95f);
             bg.raycastTarget = false;
             bossSegBgs[i] = bg;
@@ -1836,7 +1875,8 @@ public class LevelDirector : MonoBehaviour
             frt.offsetMin = new Vector2(2f, 2f);
             frt.offsetMax = new Vector2(-2f, -2f);
             var fimg = fGo.AddComponent<Image>();
-            fimg.sprite = white;
+            fimg.sprite = SegRoundSprite();
+            fimg.type = Image.Type.Sliced;
             fimg.color = new Color(0.85f, 0.18f, 0.12f, 0.96f);
             fimg.raycastTarget = false;
             bossSegFills[i] = frt;
