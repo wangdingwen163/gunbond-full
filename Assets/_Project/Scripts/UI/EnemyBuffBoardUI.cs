@@ -43,22 +43,22 @@ public class EnemyBuffBoardUI : MonoBehaviour
     const float WidthCompact = 404f;
     const float WidthDetail = 430f;
     const float TitleH = 26f;
-    const float RowHCompact = 30f;
-    const float DetailNameH = 28f;
+    const float RowHCompact = 26f;
+    const float DetailNameH = 26f;
     const float DetailLineH = 22f;
-    const float NameColW = 78f;
-    const float PadTop = 11f;
-    const float PadBottom = 11f;
+    const float NameColW = 66f;
+    const float PadTop = 9f;
+    const float PadBottom = 9f;
     const float RadiusPx = 9f;          // 屏上 ≈ 6px
 
     const float PipW = 6f;
     const float PipGap = 4f;
 
     // 字号（单位空间；屏上 = ×0.65）
-    const int TitlePx = 25;
-    const int NamePx = 20;
-    const int BodyPx = 16;
-    const int HintPx = 14;
+    const int TitlePx = 22;
+    const int NamePx = 18;
+    const int BodyPx = 14;
+    const int HintPx = 13;
 
     static readonly Color ColTitle = new Color(0.910f, 0.769f, 0.451f);
     static readonly Color ColName = new Color(0.941f, 0.910f, 0.847f);
@@ -82,7 +82,6 @@ public class EnemyBuffBoardUI : MonoBehaviour
     Text[] nameTexts = new Text[RowCount];
     Text[] bodyTexts = new Text[RowCount];
     readonly Image[,] pips = new Image[RowCount, 4];
-    readonly Image[] seps = new Image[RowCount];
 
     Font font;
     Sprite white;
@@ -209,7 +208,9 @@ public class EnemyBuffBoardUI : MonoBehaviour
         title = CreateLabel(root.transform, "Title", "", TitlePx, FontStyle.Bold,
             ColTitle, TextAnchor.MiddleLeft);
         hint = CreateLabel(root.transform, "Hint", "", HintPx, FontStyle.Normal,
-            ColHint, TextAnchor.UpperRight);
+            ColHint, TextAnchor.MiddleRight);
+        hint.horizontalOverflow = HorizontalWrapMode.Overflow;
+
 
         var ruleGo = new GameObject("TitleRule", typeof(RectTransform));
         ruleGo.layer = 5;
@@ -238,14 +239,6 @@ public class EnemyBuffBoardUI : MonoBehaviour
                 pips[i, k] = pi;
             }
 
-            var sGo = new GameObject("Sep" + i, typeof(RectTransform));
-            sGo.layer = 5;
-            sGo.transform.SetParent(root.transform, false);
-            var si = sGo.AddComponent<Image>();
-            si.sprite = white;
-            si.color = new Color(1f, 1f, 1f, 0.13f);
-            si.raycastTarget = false;
-            seps[i] = si;
         }
 
         detailed = false;
@@ -268,7 +261,7 @@ public class EnemyBuffBoardUI : MonoBehaviour
 
         SetTopLeft(title.rectTransform, 12f, -PadTop, w - 76f, TitleH);
         if (hint != null)
-            SetTopLeft(hint.rectTransform, w - 66f, -PadTop + 3f, 54f, 18f);
+            SetTopLeft(hint.rectTransform, w - 96f, -PadTop + 4f, 84f, 18f);
         SetTopLeft(titleRule.rectTransform, 12f, -(PadTop + TitleH) + 4f, 40f, 3f);
 
         float y = -(PadTop + TitleH + 6f);
@@ -285,9 +278,9 @@ public class EnemyBuffBoardUI : MonoBehaviour
             {
                 // 【v0.2el】单行：名字 | 摘要 | 方块。摘要是 bestFit，
                 //   强化变多时自动缩字而不是换行压到下一行。
-                SetTopLeft(nameTexts[i].rectTransform, 12f, rowTop, NameColW, 24f);
-                SetTopLeft(bodyTexts[i].rectTransform, 12f + NameColW + 6f, rowTop + 2f,
-                           Mathf.Max(24f, textRight - (12f + NameColW + 6f)), 22f);
+                SetTopLeft(nameTexts[i].rectTransform, 12f, rowTop, NameColW, 22f);
+                SetTopLeft(bodyTexts[i].rectTransform, 12f + NameColW + 6f, rowTop + 1f,
+                           Mathf.Max(24f, textRight - (12f + NameColW + 6f)), 20f);
                 bodyTexts[i].resizeTextForBestFit = true;
                 bodyTexts[i].resizeTextMinSize = 11;
                 bodyTexts[i].resizeTextMaxSize = BodyPx;
@@ -311,18 +304,7 @@ public class EnemyBuffBoardUI : MonoBehaviour
             for (int k = 0; k < 4; k++)
                 SetTopLeft(pips[i, k].rectTransform,
                     12f + (w - 24f) - pipBlock + k * (PipW + PipGap),
-                    rowTop + (detailed ? 8f : 7f), PipW, PipW);
-
-            // 行间发丝线（最后一行不画）
-            if (i < RowCount - 1)
-            {
-                SetTopLeft(seps[i].rectTransform, 12f, rowTop - rowH + 2f, w - 24f, 1f);
-                seps[i].gameObject.SetActive(true);
-            }
-            else
-            {
-                seps[i].gameObject.SetActive(false);
-            }
+                    rowTop + (detailed ? 7f : 8f), PipW, PipW);
 
             y -= rowH;
             if (detailed) y -= 4f;
@@ -414,9 +396,12 @@ public class EnemyBuffBoardUI : MonoBehaviour
         int tw = Mathf.Clamp(Mathf.RoundToInt(w), 8, 1024);
         int th = Mathf.Clamp(Mathf.RoundToInt(h), 8, 1024);
 
-        Color top = new Color(0.122f, 0.137f, 0.169f, 0.95f);
-        Color bot = new Color(0.055f, 0.067f, 0.086f, 0.95f);
-        Color edge = new Color(0.549f, 0.627f, 0.706f, 0.30f);
+        // 【v0.2em】改藏青蓝：与黑色的关卡提示卡区分开
+        Color top = new Color(0.149f, 0.212f, 0.310f, 0.95f);   // #26364F
+        Color bot = new Color(0.067f, 0.102f, 0.157f, 0.96f);   // #111A28
+        Color edge = new Color(0.470f, 0.627f, 0.824f, 0.35f);  // 冷蓝
+
+        // 行间分隔线：v0.2em 起全部删除，靠行距与方块分行
 
         var px = new Color32[tw * th];
         for (int y = 0; y < th; y++)

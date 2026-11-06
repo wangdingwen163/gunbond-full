@@ -79,8 +79,9 @@ public class LevelBannerUI : MonoBehaviour
         rt.anchorMin = new Vector2(0f, 1f);
         rt.anchorMax = new Vector2(0f, 1f);
         rt.pivot = new Vector2(0f, 1f);
-        rt.anchoredPosition = new Vector2(44f, -96f);
-        rt.sizeDelta = new Vector2(380f, 96f);
+        // 【v0.2em】缩小并下移，避开左上进化板（板底 y≈115）
+        rt.anchoredPosition = new Vector2(44f, -136f);
+        rt.sizeDelta = new Vector2(320f, 80f);
 
         var bg = NewImage(root.transform, "BG", BgColor);
         var brt = bg.rectTransform;
@@ -94,24 +95,24 @@ public class LevelBannerUI : MonoBehaviour
         art.anchorMin = new Vector2(0f, 0f);
         art.anchorMax = new Vector2(0f, 1f);
         art.pivot = new Vector2(0f, 0.5f);
-        art.offsetMin = new Vector2(12f, 12f);
-        art.offsetMax = new Vector2(16f, -12f);
+        art.offsetMin = new Vector2(10f, 10f);
+        art.offsetMax = new Vector2(13f, -10f);
 
-        title = NewText(root.transform, "Title", 26, TitleColor);
+        title = NewText(root.transform, "Title", 22, TitleColor);
         var trt = title.rectTransform;
         trt.anchorMin = new Vector2(0f, 1f);
         trt.anchorMax = new Vector2(1f, 1f);
         trt.pivot = new Vector2(0f, 1f);
-        trt.offsetMin = new Vector2(32f, -54f);
-        trt.offsetMax = new Vector2(-16f, -14f);
+        trt.offsetMin = new Vector2(26f, -44f);
+        trt.offsetMax = new Vector2(-12f, -10f);
 
-        sub = NewText(root.transform, "Sub", 15, SubColor);
+        sub = NewText(root.transform, "Sub", 13, SubColor);
         var srt = sub.rectTransform;
         srt.anchorMin = new Vector2(0f, 0f);
         srt.anchorMax = new Vector2(1f, 0f);
         srt.pivot = new Vector2(0f, 0f);
-        srt.offsetMin = new Vector2(32f, 12f);
-        srt.offsetMax = new Vector2(-16f, 40f);
+        srt.offsetMin = new Vector2(26f, 8f);
+        srt.offsetMax = new Vector2(-12f, 32f);
 
         root.SetActive(false);
     }
