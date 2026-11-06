@@ -11,7 +11,7 @@ using UnityEngine.UI;
 ///   缺了这块，取舍仍然是盲选（验收标准就是"陌生人 3 分钟后能自己说出敌人也在变强"）。
 ///
 /// 内容（全部从 BuffRuntime.Enemies[] 读，本组件**不持有任何游戏状态**）：
-///   * 收起态（默认）：3 行，每行「敌人名 + Lv.层数 + 各项累计」—— 一眼扫完
+///   * 收起态（默认）：3 行，每行「敌人名 + 4 格层数 + 一行摘要」
 ///   * 展开态（Tab）：每类敌人逐项列出被加强过的副作用 + 各自层数 + 累计数值
 ///   * 层数刚变化的那一行会闪一下（纯视觉，不弹窗、不打断）
 ///
@@ -20,6 +20,15 @@ using UnityEngine.UI;
 ///   * 嵌套 Canvas sortingOrder = 100：压在主 HUD(0) 之上，选卡(200)/弹窗(900)/暂停(5000) 之下
 ///   * 布局全用显式 anchoredPosition（本工程吃过 LayoutGroup 在"未完成布局时读到 0"的亏），
 ///     并自动纳入 DebugPanel 的「UI 出界自查」（它是 FindObjectsOfType&lt;RectTransform&gt; 动态扫的）
+///
+/// 【v0.2ek】视觉改 B 方案（2026-11-07 鼎文选）：
+///   * 底板：垂直渐变 (31,35,43) → (14,17,22)、6px 圆角、1px 冷灰细边（烘进运行时贴图）
+///     —— 旧的 2px 橙红 Outline 是"发光重影"廉价感的来源，已删
+///   * 标题：金色 #E8C474 + 下方 40×3（屏上 26×2）金短线
+///   * 层数：4 格方块（实心金 = 已叠），比 "Lv.N" 更快扫
+///   * 整卡：alpha 0.35 → 0.92，scale 0.5 → 0.65（+30%）
+///   * 字号在单位空间里**超采样**（÷0.65）后再被 scale 缩小 —— 否则字体图集按小字号栅格化，
+///     缩完必然糊：现在 28 单位字缩到屏上 18px，等于用 28px 的图集画 18px 的字
 /// </summary>
 public class EnemyBuffBoardUI : MonoBehaviour
 {
@@ -29,16 +38,35 @@ public class EnemyBuffBoardUI : MonoBehaviour
     public KeyCode toggleKey = KeyCode.Tab;
 
     const int RowCount = 3;
-    // 【B 包】缩版：框变小 + 行高压低（字号在上面的 Build 里同步降），整体透明度 0.6
+
+    // 单位空间尺寸（×0.65 后才是屏幕像素：404→262、198→129）
     const float WidthCompact = 404f;
     const float WidthDetail = 430f;
     const float TitleH = 26f;
-    const float RowHCompact = 24f;
-    const float DetailNameH = 24f;   // 展开态的"名字行"高
-    const float DetailLineH = 26f;   // 展开态每项占一行
-    const float PadTop = 8f;
-    const float PadBottom = 8f;
-    const float NameColW = 124f;     // 「兔子　Lv.12」实测 112px，留 12px 余量
+    const float RowHCompact = 49f;
+    const float DetailNameH = 34f;
+    const float DetailLineH = 30f;
+    const float PadTop = 11f;
+    const float PadBottom = 11f;
+    const float RadiusPx = 9f;          // 屏上 ≈ 6px
+
+    const float PipW = 6f;
+    const float PipGap = 4f;
+
+    // 字号（单位空间；屏上 = ×0.65）
+    const int TitlePx = 28;
+    const int NamePx = 28;
+    const int BodyPx = 24;
+    const int HintPx = 16;
+
+    static readonly Color ColTitle = new Color(0.910f, 0.769f, 0.451f);
+    static readonly Color ColName = new Color(0.941f, 0.910f, 0.847f);
+    static readonly Color ColBody = new Color(0.573f, 0.604f, 0.651f);
+    static readonly Color ColBodyDim = new Color(0.400f, 0.420f, 0.460f);
+    static readonly Color ColHint = new Color(0.431f, 0.463f, 0.510f);
+    static readonly Color ColFlash = new Color(1f, 0.92f, 0.55f);
+    static readonly Color ColPipOn = new Color(0.910f, 0.769f, 0.451f, 0.95f);
+    static readonly Color ColPipOff = new Color(1f, 1f, 1f, 0.10f);
 
     static readonly EnemyKind[] Kinds =
     {
@@ -46,19 +74,25 @@ public class EnemyBuffBoardUI : MonoBehaviour
     };
 
     GameObject root;
+    Image panel;
+    Image titleRule;
     Text title;
-    Text hint;                        // 右上角的「Tab 展开」（标题拆两截 —— "敌人进化 共 27 层 被强化 3/3（Tab 收起）" 实测 433px 超宽）
+    Text hint;
     Text[] nameTexts = new Text[RowCount];
     Text[] bodyTexts = new Text[RowCount];
+    readonly Image[,] pips = new Image[RowCount, 4];
+    readonly Image[] seps = new Image[RowCount];
 
     Font font;
     Sprite white;
+    Sprite panelSprite;
+    Texture2D panelTex;
     bool built;
     bool detailed;
 
     readonly int[] lastLayers = new int[RowCount];
     readonly float[] flashUntil = new float[RowCount];
-    readonly int[] layoutCounts = new int[RowCount];   // 【P2-C2】上次重排时各类敌人的项数（变了才重排）
+    readonly int[] layoutCounts = new int[RowCount];
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset()
@@ -93,6 +127,8 @@ public class EnemyBuffBoardUI : MonoBehaviour
     {
         if (instance == this)
             instance = null;
+        if (panelTex != null)
+            Destroy(panelTex);
     }
 
     void Update()
@@ -163,81 +199,124 @@ public class EnemyBuffBoardUI : MonoBehaviour
         nested.overrideSorting = true;
         nested.sortingOrder = 100;
 
-        var bg = root.AddComponent<Image>();
-        bg.sprite = white;
-        bg.color = new Color(0.04f, 0.05f, 0.07f, 0.66f);
-        bg.raycastTarget = false;
+        // 底板：贴图在 Layout() 里按实际尺寸重建（渐变 + 圆角 + 1px 冷边都在图里）
+        panel = root.AddComponent<Image>();
+        panel.sprite = white;
+        panel.color = Color.white;
+        panel.raycastTarget = false;
 
-        var outline = root.AddComponent<Outline>();
-        outline.effectColor = new Color(1f, 0.45f, 0.3f, 0.45f);
-        outline.effectDistance = new Vector2(2f, -2f);
+        title = CreateLabel(root.transform, "Title", "", TitlePx, FontStyle.Bold,
+            ColTitle, TextAnchor.MiddleLeft);
+        hint = CreateLabel(root.transform, "Hint", "", HintPx, FontStyle.Normal,
+            ColHint, TextAnchor.UpperRight);
 
-        title = CreateLabel(root.transform, "Title", "", 19, FontStyle.Bold,
-            new Color(0.95f, 0.72f, 0.35f), TextAnchor.MiddleLeft);
-        hint = CreateLabel(root.transform, "Hint", "", 16, FontStyle.Normal,
-            new Color(0.62f, 0.66f, 0.72f), TextAnchor.UpperRight);
+        var ruleGo = new GameObject("TitleRule", typeof(RectTransform));
+        ruleGo.layer = 5;
+        ruleGo.transform.SetParent(root.transform, false);
+        titleRule = ruleGo.AddComponent<Image>();
+        titleRule.sprite = white;
+        titleRule.color = ColTitle;
+        titleRule.raycastTarget = false;
 
         for (int i = 0; i < RowCount; i++)
         {
-            nameTexts[i] = CreateLabel(root.transform, "N" + i, "", 19, FontStyle.Bold,
-                Color.white, TextAnchor.UpperLeft);
-            bodyTexts[i] = CreateLabel(root.transform, "B" + i, "", 18, FontStyle.Normal,
-                new Color(0.86f, 0.88f, 0.92f), TextAnchor.UpperLeft);
+            nameTexts[i] = CreateLabel(root.transform, "N" + i, "", NamePx, FontStyle.Bold,
+                ColName, TextAnchor.UpperLeft);
+            bodyTexts[i] = CreateLabel(root.transform, "B" + i, "", BodyPx, FontStyle.Normal,
+                ColBody, TextAnchor.UpperLeft);
+
+            for (int k = 0; k < 4; k++)
+            {
+                var pGo = new GameObject("Pip" + i + "_" + k, typeof(RectTransform));
+                pGo.layer = 5;
+                pGo.transform.SetParent(root.transform, false);
+                var pi = pGo.AddComponent<Image>();
+                pi.sprite = white;
+                pi.color = ColPipOff;
+                pi.raycastTarget = false;
+                pips[i, k] = pi;
+            }
+
+            var sGo = new GameObject("Sep" + i, typeof(RectTransform));
+            sGo.layer = 5;
+            sGo.transform.SetParent(root.transform, false);
+            var si = sGo.AddComponent<Image>();
+            si.sprite = white;
+            si.color = new Color(1f, 1f, 1f, 0.13f);
+            si.raycastTarget = false;
+            seps[i] = si;
         }
 
         detailed = false;
         Layout();
 
-        // 【修3】★ 原来把 CanvasGroup 挂在本组件所在对象（EnemyBuffBoardUI）上，
-        //   可见的画布根却是 root（EnemyBuffBoardRoot）⇒ 透明度一点没生效。
-        //   缩小的做法也错了：只改宽度常量，字号没动 ⇒ 看起来"没变化"。
-        //   现在：整体等比缩放 0.5（pivot 在左上角，缩完仍贴左上）+ alpha 0.35。
         var cg = root.GetComponent<CanvasGroup>();
         if (cg == null) cg = root.AddComponent<CanvasGroup>();
-        cg.alpha = 0.35f;
-        root.transform.localScale = Vector3.one * 0.5f;
+        cg.alpha = 0.92f;
+        // 【v0.2ek】整卡 0.5 → 0.65（+30%），pivot 在左上，位置不动
+        root.transform.localScale = Vector3.one * 0.65f;
         built = true;
     }
 
-    /// <summary>重排。两种模式的行高差别很大（收起 28 / 展开**按实际项数**），
+    /// <summary>重排。两种模式的行高差别很大（收起 49 / 展开**按实际项数**），
     ///   而且展开态行数会变（最多 7 项）—— 行高写死会直接压到下一行，必须显式重算。</summary>
     void Layout()
     {
         var rt = root.GetComponent<RectTransform>();
         float w = detailed ? WidthDetail : WidthCompact;
 
-        // 标题 + 右上角提示：同一行、两个 label（合一个会超宽）。
-        //   ⚠️ 【P2-C2 事故修复】锚点是 (0,1) 即**非拉伸** → sizeDelta 就是宽高，**必须为正**。
-        //   第一版照搬"拉伸锚点"的写法传了 -20（本意左右各内缩 10）→
-        //   宽度变成 -20 → Text(Wrap) 每字折一行 → 文字竖着糊在屏幕左侧（鼎文实测到）。
-        SetTopLeft(title.rectTransform, 10f, -PadTop, w - 130f, TitleH);
+        SetTopLeft(title.rectTransform, 12f, -PadTop, w - 76f, TitleH);
         if (hint != null)
-            SetTopLeft(hint.rectTransform, w - 120f, -PadTop, 110f, TitleH);
+            SetTopLeft(hint.rectTransform, w - 66f, -PadTop + 3f, 54f, 18f);
+        SetTopLeft(titleRule.rectTransform, 12f, -(PadTop + TitleH) + 4f, 40f, 3f);
 
-        if (!detailed)
-        {
-            float rowH = RowHCompact;
-            rt.sizeDelta = new Vector2(w, PadTop + TitleH + RowCount * rowH + PadBottom);
-            for (int i = 0; i < RowCount; i++)
-            {
-                float y = -(PadTop + TitleH + i * rowH);
-                SetTopLeft(nameTexts[i].rectTransform, 10f, y, NameColW, rowH);
-                SetTopLeft(bodyTexts[i].rectTransform, 10f + NameColW, y,
-                           w - NameColW - 20f, rowH);
-            }
-            return;
-        }
+        float y = -(PadTop + TitleH + 6f);
 
-        float yy = -(PadTop + TitleH);
         for (int i = 0; i < RowCount; i++)
         {
-            int n = Mathf.Max(1, BuffRuntime.EnemyBuffLineCount(Kinds[i]));
-            float bodyH = n * DetailLineH;
-            SetTopLeft(nameTexts[i].rectTransform, 10f, yy, w - 20f, DetailNameH);
-            SetTopLeft(bodyTexts[i].rectTransform, 10f, yy - DetailNameH, w - 20f, bodyH);
-            yy -= DetailNameH + bodyH;
+            float rowTop = y;
+            float rowH;
+
+            if (!detailed)
+            {
+                SetTopLeft(nameTexts[i].rectTransform, 12f, rowTop, w - 68f, 26f);
+                SetTopLeft(bodyTexts[i].rectTransform, 12f, rowTop - 25f, w - 24f, 22f);
+                rowH = RowHCompact;
+            }
+            else
+            {
+                int n = Mathf.Max(1, BuffRuntime.EnemyBuffLineCount(Kinds[i]));
+                SetTopLeft(nameTexts[i].rectTransform, 12f, rowTop, w - 68f, DetailNameH);
+                SetTopLeft(bodyTexts[i].rectTransform, 12f, rowTop - DetailNameH, w - 24f,
+                           n * DetailLineH);
+                rowH = DetailNameH + n * DetailLineH;
+            }
+
+            // 右侧 4 格层数方块：与名字行垂直居中对齐
+            float pipBlock = 4f * PipW + 3f * PipGap;
+            for (int k = 0; k < 4; k++)
+                SetTopLeft(pips[i, k].rectTransform,
+                    12f + (w - 24f) - pipBlock + k * (PipW + PipGap),
+                    rowTop + 9f, PipW, PipW);
+
+            // 行间发丝线（最后一行不画）
+            if (i < RowCount - 1)
+            {
+                SetTopLeft(seps[i].rectTransform, 12f, rowTop - rowH + 2f, w - 24f, 1f);
+                seps[i].gameObject.SetActive(true);
+            }
+            else
+            {
+                seps[i].gameObject.SetActive(false);
+            }
+
+            y -= rowH;
+            if (detailed) y -= 4f;
         }
-        rt.sizeDelta = new Vector2(w, -yy + PadBottom);
+
+        float h = -y + PadBottom - 4f;
+        rt.sizeDelta = new Vector2(w, h);
+        RebuildPanel(w, h);
     }
 
     void Refresh()
@@ -253,30 +332,28 @@ public class EnemyBuffBoardUI : MonoBehaviour
         }
 
         if (detailed && DetailLayoutChanged())
-            Layout();   // 【P2-C2】展开态行高随项数变（最多 7 项）—— 不重排会压到下一行
+            Layout();
 
-        title.text = "敌人进化　共 " + totalLayers + " 层　被强化 " + buffedKinds + "/3";
+        title.text = "敌人进化　共 " + totalLayers + " 层 · " + buffedKinds + "/3";
         if (hint != null)
-            hint.text = toggleKey + (detailed ? " 收起" : " 展开");
+            hint.text = (detailed ? "Tab 收起" : "Tab 展开");
 
         for (int i = 0; i < RowCount; i++)
         {
             EnemyKind k = Kinds[i];
             var s = BuffRuntime.Get(k);
 
-            // 层数刚变化 → 这一行闪 0.9 秒（不弹窗、不打断）
             if (lastLayers[i] >= 0 && s.buffLayers > lastLayers[i])
                 flashUntil[i] = Time.unscaledTime + 0.9f;
             lastLayers[i] = s.buffLayers;
 
             bool flash = Time.unscaledTime < flashUntil[i];
 
-            Color tint = BuffRuntime.EnemyTint(k);
-            nameTexts[i].color = flash
-                ? Color.Lerp(tint, new Color(1f, 0.95f, 0.5f), 0.7f)
-                : tint;
+            nameTexts[i].color = flash ? Color.Lerp(ColName, ColFlash, 0.85f) : ColName;
+            nameTexts[i].text = BuffRuntime.KindShortName(k);
 
-            nameTexts[i].text = BuffRuntime.KindShortName(k) + "　Lv." + s.buffLayers;
+            for (int p = 0; p < 4; p++)
+                pips[i, p].color = p < s.buffLayers ? ColPipOn : ColPipOff;
 
             if (detailed)
             {
@@ -293,8 +370,8 @@ public class EnemyBuffBoardUI : MonoBehaviour
             }
 
             bodyTexts[i].color = s.buffLayers <= 0
-                ? new Color(0.52f, 0.55f, 0.6f)
-                : (flash ? new Color(1f, 0.92f, 0.55f) : new Color(0.86f, 0.88f, 0.92f));
+                ? ColBodyDim
+                : (flash ? ColFlash : ColBody);
         }
     }
 
@@ -315,6 +392,74 @@ public class EnemyBuffBoardUI : MonoBehaviour
     }
 
     // ---------- 小工具（与工程其它运行时 UI 同一套写法） ----------
+
+    /// <summary>【v0.2ek】底板贴图：垂直渐变 + 圆角 + 1px 冷灰细边。
+    /// 尺寸随重排变化，旧贴图必须销毁，否则每次切展开态都会漏一张。</summary>
+    void RebuildPanel(float w, float h)
+    {
+        int tw = Mathf.Clamp(Mathf.RoundToInt(w), 8, 1024);
+        int th = Mathf.Clamp(Mathf.RoundToInt(h), 8, 1024);
+
+        Color top = new Color(0.122f, 0.137f, 0.169f, 0.95f);
+        Color bot = new Color(0.055f, 0.067f, 0.086f, 0.95f);
+        Color edge = new Color(0.549f, 0.627f, 0.706f, 0.30f);
+
+        var px = new Color32[tw * th];
+        for (int y = 0; y < th; y++)
+        {
+            float t = th > 1 ? y / (float)(th - 1) : 1f;
+            Color fill = Color.Lerp(bot, top, t);
+            for (int x = 0; x < tw; x++)
+            {
+                float cx = x + 0.5f, cy = y + 0.5f;
+                float distIn;
+
+                bool cornerX = cx < RadiusPx || cx > tw - RadiusPx;
+                bool cornerY = cy < RadiusPx || cy > th - RadiusPx;
+                if (cornerX && cornerY)
+                {
+                    float ox = cx < RadiusPx ? RadiusPx : tw - RadiusPx;
+                    float oy = cy < RadiusPx ? RadiusPx : th - RadiusPx;
+                    float dx = cx - ox, dy = cy - oy;
+                    distIn = RadiusPx - Mathf.Sqrt(dx * dx + dy * dy);
+                }
+                else
+                {
+                    distIn = Mathf.Min(Mathf.Min(cx, tw - cx), Mathf.Min(cy, th - cy));
+                }
+
+                float alpha = Mathf.Clamp01(distIn + 0.5f);
+                if (alpha <= 0.002f)
+                {
+                    px[y * tw + x] = new Color32(0, 0, 0, 0);
+                    continue;
+                }
+
+                bool ring = distIn < 1.2f;
+                Color col = ring ? edge : fill;
+                float a = ring ? Mathf.Max(edge.a, fill.a * 0.9f) : fill.a;
+                px[y * tw + x] = new Color32(
+                    (byte)Mathf.RoundToInt(col.r * 255f),
+                    (byte)Mathf.RoundToInt(col.g * 255f),
+                    (byte)Mathf.RoundToInt(col.b * 255f),
+                    (byte)Mathf.RoundToInt(a * alpha * 255f));
+            }
+        }
+
+        if (panelTex != null)
+            Destroy(panelTex);
+        if (panelSprite != null)
+            Destroy(panelSprite);
+
+        panelTex = new Texture2D(tw, th, TextureFormat.RGBA32, false);
+        panelTex.name = "T_BuffBoardPanel";
+        panelTex.SetPixels32(px);
+        panelTex.Apply();
+        panelTex.wrapMode = TextureWrapMode.Clamp;
+        panelSprite = Sprite.Create(panelTex, new Rect(0, 0, tw, th),
+            new Vector2(0.5f, 0.5f), 100f);
+        panel.sprite = panelSprite;
+    }
 
     static Sprite MakeWhiteSprite()
     {
@@ -351,7 +496,7 @@ public class EnemyBuffBoardUI : MonoBehaviour
         var go = new GameObject(name, typeof(RectTransform));
         go.layer = 5;
         go.transform.SetParent(parent, false);
-        var text = go.AddComponent<Text>();
+        var text = go.AddComponent<GradText>();
         text.text = content;
         text.font = font;
         text.fontSize = size;
