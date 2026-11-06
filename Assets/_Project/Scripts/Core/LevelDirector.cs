@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2dw";
+    public const string RunVersion = "0.2dx";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -313,11 +313,10 @@ public class LevelDirector : MonoBehaviour
     GameObject hudRoot;
     Text waveText;
     Text remainText;
-    // 【v0.2dw】开波斜切带：厚带 104 播报 1.6s，之后收成 40 薄带常驻
-    Image waveBand;
-    RectTransform waveBandRt;
-    bool waveBannerExpanded = false;
-    float waveBannerExpandUntil;
+    // 【v0.2dx】④ 排版：主标题 · 剩余敌人 同一行居中，上下金细线，无底板
+    Text dotText;
+    Image hairTop, hairBot;
+    string lastWaveMain = "", lastWaveSub = "";
     GameObject bossBar;
     Text bossLabel;
     RectTransform bossFill;
@@ -694,7 +693,6 @@ public class LevelDirector : MonoBehaviour
 
         waveTotal = list.Count;
         phase = Phase.Fighting;
-        waveBannerExpandUntil = Time.unscaledTime + 1.6f;   // 【v0.2dw】厚带播报 1.6s
         deadline = Time.time + waveTimeout;
         deadlineExtended = false;
         lastSpawnAt = Time.time - 999f;
@@ -1652,17 +1650,19 @@ public class LevelDirector : MonoBehaviour
         if (hudRoot.activeSelf != show) hudRoot.SetActive(show);
         if (!show) return;
 
+        string mainTxt, subTxt;
         if (phase == Phase.Prepare)
         {
-            waveText.text = waves[waveIndex].name + " 来袭";
-            remainText.text = "准备 " + Mathf.Max(0, Mathf.CeilToInt(phaseEnd - Time.time)) + " 秒";
+            mainTxt = waves[waveIndex].name + " 来袭";
+            subTxt = "准备 " + Mathf.Max(0, Mathf.CeilToInt(phaseEnd - Time.time)) + " 秒";
         }
         else if (phase == Phase.Boss)
         {
             int hp = bossRef != null ? Mathf.Max(0, bossRef.starth) : 0;
             int mx = bossRef != null ? Mathf.Max(1, bossRef.maxHp) : 1;
-            waveText.text = "首领战";
-            remainText.text = "剩余敌人 " + Remaining() + "     （还有 " + Mathf.CeilToInt(Mathf.Max(0f, deadline - Time.time)) + "s 结算）";
+            mainTxt = "首领战";
+            subTxt = "剩余敌人 " + Remaining() + "（还有 "
+                + Mathf.CeilToInt(Mathf.Max(0f, deadline - Time.time)) + "s 结算）";
             bossBar.SetActive(true);
             bossLabel.text = bossName + (bossPhase != null ? "    第 " + bossPhase.phase + " 阶段" : "")
                 + "    " + hp + " / " + mx;
@@ -1670,18 +1670,16 @@ public class LevelDirector : MonoBehaviour
         }
         else
         {
-            waveText.text = waves[waveIndex].name + "（第 " + waves[waveIndex].level + "/" + LevelCount()
+            mainTxt = waves[waveIndex].name + "（第 " + waves[waveIndex].level + "/" + LevelCount()
                 + " 关 · 波 " + WaveIndexInLevel(waveIndex) + "/" + WaveCountInLevel(waveIndex) + "）";
-            remainText.text = "剩余敌人 " + Remaining();
+            subTxt = "剩余敌人 " + Remaining();
         }
-
-        // 【v0.2dw】开波带：1.6s 内厚带，之后收成薄带常驻；首领战不展开（避开血条）
-        bool bannerExpand = Time.unscaledTime < waveBannerExpandUntil && phase != Phase.Boss;
-        if (bannerExpand != waveBannerExpanded) ApplyWaveBanner(bannerExpand);
 
         // 【P3-7】材料 = 子弹：见底时在 HUD 上直说（具体自救提示由 FamineGuard 的横幅负责）
         if ((float)MaterialWallet.mat <= (float)MaterialWallet.LowMatWarning)
-            remainText.text += "      【材料耗尽 · 打怪会回料】";
+            subTxt += "　【材料耗尽 · 打怪会回料】";
+
+        SetWaveLine(mainTxt, subTxt);
 
         if (phase != Phase.Boss && bossBar.activeSelf) bossBar.SetActive(false);
     }
@@ -1747,30 +1745,29 @@ public class LevelDirector : MonoBehaviour
         hudRoot.transform.SetParent(hudGo.transform, false);
         Stretch(hudRoot.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
 
-        // 【v0.2dw】开波播报改斜切带（方案 A，铺满屏宽）
-        var bandGo = new GameObject("WaveBand", typeof(RectTransform));
-        bandGo.layer = 5;
-        bandGo.transform.SetParent(hudRoot.transform, false);
-        waveBandRt = bandGo.GetComponent<RectTransform>();
-        waveBandRt.anchorMin = new Vector2(0f, 1f);
-        waveBandRt.anchorMax = new Vector2(1f, 1f);
-        waveBandRt.pivot = new Vector2(0.5f, 1f);
-        waveBandRt.anchoredPosition = Vector2.zero;
-        waveBandRt.sizeDelta = new Vector2(0f, SlashBand.TotalHeight(40, 10));
-        waveBand = bandGo.AddComponent<Image>();
-        waveBand.sprite = SlashBand.Get(40, 10);
-        waveBand.color = Color.white;
-        waveBand.raycastTarget = false;
+        // 【v0.2dx】发丝线横幅 + ④ 排版：整组居中，左缘 <470 时砍括号
+        hairTop = MakeHairline(hudRoot.transform, "HairTop", -30f);
+        hairBot = MakeHairline(hudRoot.transform, "HairBot", -86f);
 
-        waveText = MakeLabel(hudRoot.transform, "Wave", "", 34, FontStyle.Bold,
-            new Color(1f, 0.96f, 0.90f), TextAnchor.MiddleCenter);
+        waveText = MakeLabel(hudRoot.transform, "Wave", "", 32, FontStyle.Bold,
+            new Color(0.961f, 0.937f, 0.882f), TextAnchor.MiddleCenter);
         SetRect(waveText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -52f), new Vector2(1500f, 44f));
+            new Vector2(0f, -58f), new Vector2(400f, 42f));
+        waveText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        var wsh = waveText.gameObject.AddComponent<Shadow>();
+        wsh.effectColor = new Color(0f, 0f, 0f, 0.62f);
+        wsh.effectDistance = new Vector2(2f, -2f);
 
-        remainText = MakeLabel(hudRoot.transform, "Remain", "", 13, FontStyle.Normal,
-            new Color(0.74f, 0.76f, 0.80f), TextAnchor.MiddleCenter);
+        dotText = MakeLabel(hudRoot.transform, "WaveDot", "·", 32, FontStyle.Bold,
+            new Color(0.910f, 0.769f, 0.451f), TextAnchor.MiddleCenter);
+        SetRect(dotText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -58f), new Vector2(26f, 42f));
+
+        remainText = MakeLabel(hudRoot.transform, "Remain", "", 15, FontStyle.Normal,
+            new Color(0.769f, 0.714f, 0.596f), TextAnchor.MiddleCenter);
         SetRect(remainText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -88f), new Vector2(1500f, 26f));
+            new Vector2(0f, -58f), new Vector2(300f, 32f));
+        remainText.horizontalOverflow = HorizontalWrapMode.Overflow;
 
         // ---- 首领血条 ----
         bossBar = new GameObject("BossBar", typeof(RectTransform));
@@ -1873,55 +1870,101 @@ public class LevelDirector : MonoBehaviour
         return t;
     }
 
-    /// <summary>【v0.2dw】开波带两种形态：厚带（居中大标题）/ 薄带（左标题右计数）。</summary>
-    void ApplyWaveBanner(bool expand)
+    /// <summary>【v0.2dx】④ 排版：主标题 · 剩余敌人 同一行居中；左缘 &lt; 470 时砍掉括号。</summary>
+    void SetWaveLine(string main, string sub)
     {
-        waveBannerExpanded = expand;
-        if (waveBandRt == null || waveText == null || remainText == null) return;
+        if (main == lastWaveMain && sub == lastWaveSub) return;
+        lastWaveMain = main;
+        lastWaveSub = sub;
 
-        int bodyH = expand ? 104 : 40;
-        int skew = expand ? 16 : 10;
-        waveBandRt.sizeDelta = new Vector2(0f, SlashBand.TotalHeight(bodyH, skew));
-        waveBand.sprite = SlashBand.Get(bodyH, skew);
+        waveText.text = main;
+        remainText.text = sub;
+        if (dotText != null) dotText.gameObject.SetActive(!string.IsNullOrEmpty(sub));
 
-        if (expand)
-        {
-            waveText.fontSize = 34;
-            waveText.alignment = TextAnchor.MiddleCenter;
-            waveText.color = new Color(1f, 0.96f, 0.90f);
-            SetAnchored(waveText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -52f), new Vector2(1500f, 44f));
-
-            remainText.fontSize = 13;
-            remainText.alignment = TextAnchor.MiddleCenter;
-            remainText.color = new Color(0.74f, 0.76f, 0.80f);
-            SetAnchored(remainText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -88f), new Vector2(1500f, 26f));
-        }
-        else
-        {
-            waveText.fontSize = 18;
-            waveText.alignment = TextAnchor.MiddleLeft;
-            waveText.color = new Color(1f, 0.95f, 0.86f);
-            SetAnchored(waveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 0.5f),
-                new Vector2(40f, -25f), new Vector2(1100f, 30f));
-
-            remainText.fontSize = 18;
-            remainText.alignment = TextAnchor.MiddleRight;
-            remainText.color = new Color(0.86f, 0.83f, 0.76f);
-            SetAnchored(remainText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 0.5f),
-                new Vector2(-40f, -25f), new Vector2(600f, 30f));
-        }
-        Debug.Log("[开波带] " + (expand ? "展开 104" : "收拢 40") + " · 幅宽铺满");
+        ReflowWaveLine();
     }
 
-    static void SetAnchored(RectTransform rt, Vector2 a, Vector2 p, Vector2 pos, Vector2 size)
+    /// <summary>按真实字宽把三段（标题 / 中点 / 剩余）排成居中一行，细线跟着宽度走。</summary>
+    void ReflowWaveLine()
     {
-        rt.anchorMin = a;
-        rt.anchorMax = a;
-        rt.pivot = p;
-        rt.anchoredPosition = pos;
-        rt.sizeDelta = size;
+        const float Gap = 14f;
+        float tw = waveText.preferredWidth;
+        float dw = dotText != null ? dotText.preferredWidth : 0f;
+        float sw = string.IsNullOrEmpty(remainText.text) ? 0f : remainText.preferredWidth;
+        float total = tw + (sw > 0f ? Gap + dw + Gap + sw : 0f);
+
+        // 兜底：Tab 板展开到 x=446，整组左缘不得进入 470
+        if (800f - total * 0.5f < 470f)
+        {
+            string m = waveText.text;
+            int cut = m.IndexOf('（');
+            if (cut > 0)
+            {
+                waveText.text = m.Substring(0, cut);
+                tw = waveText.preferredWidth;
+                total = tw + (sw > 0f ? Gap + dw + Gap + sw : 0f);
+            }
+        }
+
+        float left = -total * 0.5f;
+        waveText.rectTransform.sizeDelta = new Vector2(Mathf.Ceil(tw) + 2f, 42f);
+        waveText.rectTransform.anchoredPosition = new Vector2(left + tw * 0.5f, -58f);
+
+        if (sw > 0f)
+        {
+            dotText.rectTransform.sizeDelta = new Vector2(Mathf.Ceil(dw) + 4f, 42f);
+            dotText.rectTransform.anchoredPosition = new Vector2(left + tw + Gap + dw * 0.5f, -58f);
+            remainText.rectTransform.sizeDelta = new Vector2(Mathf.Ceil(sw) + 2f, 30f);
+            remainText.rectTransform.anchoredPosition =
+                new Vector2(left + tw + Gap + dw + Gap + sw * 0.5f, -58f);
+        }
+
+        float hw = total + 120f;
+        if (hairTop != null) hairTop.rectTransform.sizeDelta = new Vector2(hw, 2f);
+        if (hairBot != null) hairBot.rectTransform.sizeDelta = new Vector2(hw, 2f);
+
+        Debug.Log("[开波条] 宽 " + Mathf.Ceil(total) + " · 左缘 " + Mathf.Ceil(800f - total * 0.5f)
+            + " · 文本 " + waveText.text + " | " + remainText.text);
+    }
+
+    /// <summary>金细线：两端渐隐，收住视觉重量。</summary>
+    Image MakeHairline(Transform parent, string name, float y)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.layer = 5;
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(0f, y);
+        rt.sizeDelta = new Vector2(480f, 2f);
+        var img = go.AddComponent<Image>();
+        img.sprite = HairFadeSprite();
+        img.color = new Color(0.910f, 0.769f, 0.451f, 0.85f);
+        img.raycastTarget = false;
+        return img;
+    }
+
+    static Sprite s_hairFade;
+    static Sprite HairFadeSprite()
+    {
+        if (s_hairFade != null) return s_hairFade;
+        const int W = 256, H = 2;
+        var px = new Color32[W * H];
+        for (int x = 0; x < W; x++)
+        {
+            float t = x / (float)(W - 1);
+            float k = 1f - Mathf.Abs(t * 2f - 1f);
+            byte a = (byte)Mathf.RoundToInt(255f * Mathf.Pow(k, 1.2f));
+            for (int y = 0; y < H; y++) px[y * W + x] = new Color32(255, 255, 255, a);
+        }
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
+        tex.name = "T_WaveHair";
+        tex.SetPixels32(px);
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        s_hairFade = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
+        return s_hairFade;
     }
 
     static void SetRect(RectTransform rt, Vector2 amin, Vector2 amax, Vector2 anchored, Vector2 size)
