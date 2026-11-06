@@ -56,4 +56,28 @@ public static class SlashBand
         cache[key] = sp;
         return sp;
     }
+
+    static Sprite s_hair;
+
+    /// <summary>两端渐隐的金色细线（宽 256、高 2），标题上下各一条。</summary>
+    public static Sprite HairFade()
+    {
+        if (s_hair != null) return s_hair;
+        const int W = 256, H = 2;
+        var px = new Color32[W * H];
+        for (int x = 0; x < W; x++)
+        {
+            float t = x / (float)(W - 1);
+            float k = 1f - Mathf.Abs(t * 2f - 1f);
+            byte a = (byte)Mathf.RoundToInt(255f * Mathf.Pow(k, 1.2f));
+            for (int y = 0; y < H; y++) px[y * W + x] = new Color32(255, 255, 255, a);
+        }
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
+        tex.name = "T_HairFade";
+        tex.SetPixels32(px);
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        s_hair = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
+        return s_hair;
+    }
 }

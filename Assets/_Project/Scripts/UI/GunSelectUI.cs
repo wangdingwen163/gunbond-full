@@ -253,7 +253,7 @@ public class GunSelectUI : MonoBehaviour
                 WeaponDefinition d0 = sw0[n0];
                 if (d0 != null && MetaUnlock.IsGunUnlocked(d0.id)) unlockedCount++;
             }
-        BuildTitleBand(firstPanel.transform, 197f, "选择初始枪械",
+        BuildHairTitle(firstPanel.transform, 189f, "选择初始枪械",
             "已解锁 " + unlockedCount + " 把", "材料 " + fusionTh + " · 合成 " + fusionCostV);
 
         // 【P2-B · M4】开局四选一完全由数据表决定（starterWeapons 的顺序 = 从左到右）
@@ -305,7 +305,7 @@ public class GunSelectUI : MonoBehaviour
 
 
         // 【v0.2dw】合成面板同款斜切带（卡片顶 345 → 带底 321）
-        BuildTitleBand(fusionPanel.transform, 235f, "合成第二把枪",
+        BuildHairTitle(fusionPanel.transform, 227f, "合成第二把枪",
             "消耗 " + fusionCostV + " 材料",
             "射速 +" + Mathf.RoundToInt((CombatUtil.fusionFireRateMul - 1f) * 100f) + "%");
 
@@ -509,36 +509,61 @@ public class GunSelectUI : MonoBehaviour
     /// 规则：先用 preferredStep；总宽超出可用宽度就压 step；step 压到快贴上了就把卡片收窄。
     /// 保证 (n-1)*step + cardW ≤ rowUsableWidth → 左右都不会顶出画面。
     /// </summary>
-    /// <summary>【v0.2dw】斜切标题带：34px 主标题 + 右端两行 11px。</summary>
-    void BuildTitleBand(Transform panel, float yFromTop, string title, string line1, string line2)
+    /// <summary>【v0.2dy】发丝线标题：36px 主标题 + 右上小字 + 上下金细线 + 下方副行。
+    ///   高度 94：细线/标题/细线/副行。调用方给 container 顶端，
+    ///   第一面板 189（卡片顶 307 - 24 间距 - 94 容器高），融合 227（卡片顶 345）。</summary>
+    void BuildHairTitle(Transform panel, float yFromTop, string title, string rightText, string sub)
     {
-        const int bodyH = 78, skew = 16;
-        var bandGo = CreateUI("TitleBand", panel, new Vector2(0f, 1f), new Vector2(1f, 1f),
-            Vector2.zero, new Vector2(0f, SlashBand.TotalHeight(bodyH, skew)));
-        var brt = bandGo.GetComponent<RectTransform>();
-        brt.pivot = new Vector2(0.5f, 1f);
-        brt.anchoredPosition = new Vector2(0f, -yFromTop);
-        brt.SetSiblingIndex(0);
+        var go = CreateUI("HairTitle", panel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -yFromTop), new Vector2(1600f, 94f));
+        var rt = go.GetComponent<RectTransform>();
+        rt.pivot = new Vector2(0.5f, 1f);
+        rt.SetSiblingIndex(0);
 
-        var bimg = bandGo.AddComponent<Image>();
-        bimg.sprite = SlashBand.Get(bodyH, skew);
-        bimg.color = Color.white;
-        bimg.raycastTarget = false;
+        var t = CreateLabel(go.transform, "T", title, 36, FontStyle.Bold,
+            new Color(0.961f, 0.937f, 0.882f), TextAnchor.MiddleLeft);
+        var r = CreateLabel(go.transform, "R", rightText, 12, FontStyle.Normal,
+            new Color(0.769f, 0.714f, 0.596f), TextAnchor.MiddleRight);
+        var s = CreateLabel(go.transform, "S", sub, 13, FontStyle.Normal,
+            new Color(0.769f, 0.714f, 0.596f), TextAnchor.MiddleCenter);
 
-        var t = CreateLabel(bandGo.transform, "BandTitle", title, 34, FontStyle.Bold,
-            new Color(0.98f, 0.96f, 0.91f), TextAnchor.MiddleLeft);
-        SetAnchored(t.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-            new Vector2(40f, 0f), new Vector2(1000f, 46f));
+        var sh = t.gameObject.AddComponent<Shadow>();
+        sh.effectColor = new Color(0f, 0f, 0f, 0.6f);
+        sh.effectDistance = new Vector2(2f, -2f);
 
-        var l1 = CreateLabel(bandGo.transform, "BandL1", line1, 11, FontStyle.Normal,
-            new Color(0.80f, 0.77f, 0.70f), TextAnchor.MiddleRight);
-        SetAnchored(l1.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-            new Vector2(-40f, 11f), new Vector2(620f, 16f));
+        float tw = t.preferredWidth;
+        float rw = r.preferredWidth;
+        float total = tw + 44f + rw;
+        float left = -total * 0.5f;
 
-        var l2 = CreateLabel(bandGo.transform, "BandL2", line2, 11, FontStyle.Normal,
-            new Color(0.62f, 0.64f, 0.68f), TextAnchor.MiddleRight);
-        SetAnchored(l2.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-            new Vector2(-40f, -11f), new Vector2(620f, 16f));
+        SetAnchored(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 0.5f),
+            new Vector2(left, -30f), new Vector2(Mathf.Ceil(tw) + 2f, 46f));
+        SetAnchored(r.rectTransform, new Vector2(0.5f, 1f), new Vector2(1f, 0.5f),
+            new Vector2(-left, -30f), new Vector2(Mathf.Ceil(rw) + 2f, 24f));
+        SetAnchored(s.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, -78f), new Vector2(900f, 24f));
+
+        float hw = total + 120f;
+        MakeHair(go.transform, "HairTop", -2f, hw);
+        MakeHair(go.transform, "HairBot", -56f, hw);
+
+        Debug.Log("[标题] " + title + " · 宽 " + Mathf.Ceil(total) + " · 左缘 "
+            + Mathf.Ceil(800f - total * 0.5f) + " · 细线 " + Mathf.Ceil(hw));
+    }
+
+    void MakeHair(Transform parent, string name, float y, float w)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(0f, y);
+        rt.sizeDelta = new Vector2(w, 2f);
+        var img = go.AddComponent<Image>();
+        img.sprite = SlashBand.HairFade();
+        img.color = new Color(0.910f, 0.769f, 0.451f, 0.85f);
+        img.raycastTarget = false;
     }
 
     static void SetAnchored(RectTransform rt, Vector2 a, Vector2 p, Vector2 pos, Vector2 size)
