@@ -103,9 +103,13 @@ public class AutoAdvance : MonoBehaviour
             // 【v0.2dd · 自测】GB_SPLITKEEP=1 时不清场，让怪物活到分裂计时（验收 TempVisual 剥离）
             if (System.Environment.GetEnvironmentVariable("GB_SPLITKEEP") != "1")
             {
+                // 【v0.2ei】GB_KEEPBOSS=1：自动跑只清小怪、不清首领，
+                //   否则首领登场那一帧就被 9999 打死，血条/三阶段根本没法验收。
+                bool keepBoss = System.Environment.GetEnvironmentVariable("GB_KEEPBOSS") == "1";
                 foreach (var eh in Object.FindObjectsOfType<EnemyHealth>())
                 {
                     if (eh == null) continue;
+                    if (keepBoss && eh.GetComponent<BossPhase>() != null) continue;
                     eh.takedamage(9999, eh.transform.position, 0f, false);
                 }
             }

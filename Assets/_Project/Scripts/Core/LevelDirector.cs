@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2eh";
+    public const string RunVersion = "0.2ei";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -319,10 +319,15 @@ public class LevelDirector : MonoBehaviour
     string lastWaveMain = "", lastWaveSub = "";
     bool waveBossStyle;   // 【v0.2eb】首领战单独一档样式
     GameObject bossBar;
-    Text bossLabel;      // 骷髅巨像 + 血量（22px，只加 1px 描边，其余同原样）
+    // 【v0.2ei】A 方案：名字靠左（暖白 · 字距 2 · 1px 描边），数字靠右（19px 三段色）
+    SpacedText bossNameLabel;
+    Text bossNum;
+    Image bossHair;      // 名字与数字之间的渐隐发丝线
     // 【v0.2eg】三阶段血条：800x20 拆三段，段缝 4px，只靠当前段变亮表达阶段
     readonly Image[] bossSegFills = new Image[3];
-    float bossSegW;   // 单段宽（三段 + 两条 4px 缝）
+    readonly Image[] bossSegEdges = new Image[3];   // 每段右缘 1px 金属高光
+    float bossSegW;   // 单段步进宽（含缝）
+    float bossSegInnerW;   // 单段实际绘制宽（步进 - 缝，缝才是 4px）
 
     /// <summary>导演的全过程记录（无头试玩时由 harness 取出来看）。</summary>
     [System.NonSerialized] public List<string> trace = new List<string>();
@@ -1324,6 +1329,18 @@ public class LevelDirector : MonoBehaviour
                 // 【P4-3】不再用 bossHpMul 乘 40，直接写绝对血（720），避免"守卫长 420 > Boss 160"倒挂
                 eh.starth = Mathf.Max(1, bossHp);
                 eh.maxHp = eh.starth;
+                // 【v0.2ei】GB_BOSSHP=0.45 → 首领以 45% 血登场，专供血条三阶段验收
+                string bhpEnv = System.Environment.GetEnvironmentVariable("GB_BOSSHP");
+                float bhpVal;
+                if (!string.IsNullOrEmpty(bhpEnv)
+                    && float.TryParse(bhpEnv, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out bhpVal)
+                    && bhpVal > 0f && bhpVal < 1f)
+                {
+                    eh.starth = Mathf.Max(1, Mathf.RoundToInt(bossHp * bhpVal));
+                    Trace("首领血量调试：GB_BOSSHP=" + bhpVal.ToString("F2")
+                        + " → " + eh.starth + "/" + eh.maxHp);
+                }
                 eh.ScaleSize(bossScale);
                 bossRef = eh;
 
@@ -1667,7 +1684,7 @@ public class LevelDirector : MonoBehaviour
             subTxt = "剩余敌人 " + Remaining() + "（还有 "
                 + Mathf.CeilToInt(Mathf.Max(0f, deadline - Time.time)) + "s 结算）";
             bossBar.SetActive(true);
-            bossLabel.text = bossName + "    " + hp.ToString("N0") + " / " + mx.ToString("N0");
+            ApplyBossTitle(bossName, hp, mx);
             ApplyBossSegments((float)hp / mx);
         }
         else
@@ -1686,48 +1703,99 @@ public class LevelDirector : MonoBehaviour
         if (phase != Phase.Boss && bossBar.activeSelf) bossBar.SetActive(false);
     }
 
-    /// <summary>【v0.2eh】三段：当前段亮、已过段暗、打掉的段归零。</summary>
+    /// <summary>【v0.2ei】三段：当前段亮、已过段暗、打掉的段归零；右缘高光跟着填充走。</summary>
     void ApplyBossSegments(float ratio)
     {
         ratio = Mathf.Clamp01(ratio);
+        float innerW = bossSegInnerW;
         for (int i = 0; i < 3; i++)
         {
             if (bossSegFills[i] == null) continue;
             float lo = i / 3f;
             float hi = (i + 1) / 3f;
             float f = Mathf.Clamp01((ratio - lo) * 3f);
-            bossSegFills[i].rectTransform.sizeDelta =
-                new Vector2(Mathf.Max(0f, (bossSegW - 2f) * f), 18f);
+            bossSegFills[i].fillAmount = f;
 
             bool cur = ratio > lo + 0.0001f && ratio <= hi + 0.0001f;
             bossSegFills[i].color = cur
                 ? new Color(0.95f, 0.26f, 0.18f, 1f)     // 当前段亮
                 : new Color(0.72f, 0.14f, 0.10f, 1f);    // 已过段暗
+
+            var e = bossSegEdges[i];
+            if (e == null) continue;
+            bool on = f > 0.005f;
+            e.gameObject.SetActive(on);
+            if (on)
+                e.rectTransform.anchoredPosition =
+                    new Vector2(Mathf.Max(0f, innerW * f - 0.5f), 0f);
         }
     }
 
-    static Sprite s_bossGrad;
-
-    /// <summary>【v0.2eh】血条填充渐变：上亮下暗（4x64，横向拉伸）。</summary>
-    static Sprite BossFillGradient()
+    /// <summary>【v0.2ei】A 方案：名字左缘 · 数字右缘 · 中间一条两端渐隐的发丝线。
+    /// 名字宽度由 SpacedText 按字距算，数字宽度取 preferredWidth（首帧兜底 92）。</summary>
+    void ApplyBossTitle(string nm, int hp, int mx)
     {
-        if (s_bossGrad != null) return s_bossGrad;
-        const int W = 4, H = 64;
-        var px = new Color32[W * H];
-        for (int y = 0; y < H; y++)
+        if (bossNameLabel != null) bossNameLabel.Set(nm);
+
+        if (bossNum != null)
         {
-            float t = y / (float)(H - 1);
-            byte v = (byte)Mathf.RoundToInt(255f * Mathf.Lerp(0.55f, 1f, t));
-            for (int x = 0; x < W; x++)
-                px[y * W + x] = new Color32(v, v, v, 255);
+            bossNum.text = "<color=#CEBCA8>" + hp.ToString("N0") + "</color>"
+                         + "<color=#6E6660> / </color>"
+                         + "<color=#8E8478>" + mx.ToString("N0") + "</color>";
         }
-        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
-        tex.name = "T_BossFillGrad";
+
+        float nameW = bossNameLabel != null ? bossNameLabel.Width : 0f;
+        float numW = bossNum != null ? bossNum.preferredWidth : 0f;
+        if (numW < 1f) numW = 92f;
+        float x0 = 8f + nameW + 18f;               // 名字右缘 + 18
+        float x1 = 800f - 8f - numW - 18f;         // 数字左缘 - 18
+        if (bossHair != null)
+        {
+            bool on = x1 - x0 >= 24f;
+            bossHair.gameObject.SetActive(on);
+            if (on)
+            {
+                bossHair.rectTransform.anchoredPosition = new Vector2(x0, -26f);
+                bossHair.rectTransform.sizeDelta = new Vector2(x1 - x0, 1f);
+            }
+        }
+    }
+
+    /// <summary>【v0.2ei】运行时圆角贴图（不新增美术资源）。
+    /// gradMin=1 → 纯白（靠 Image.color 上色）；&lt;1 → 纵向渐变（顶 100% → 底 gradMin）。
+    /// roundLeft / roundRight 只圆整条最外两端；内侧切口保持直角。</summary>
+    static Sprite RoundedSprite(int w, int h, float radius, bool roundLeft, bool roundRight,
+        float gradMin = 1f)
+    {
+        var px = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            float t = h > 1 ? y / (float)(h - 1) : 1f;
+            byte v = (byte)Mathf.RoundToInt(255f * Mathf.Lerp(gradMin, 1f, t));
+            bool topRow = y >= h - 2;              // 顶两行提亮 = 金属上沿高光
+            for (int x = 0; x < w; x++)
+            {
+                float a = 255f;
+                float cx = x + 0.5f, cy = y + 0.5f;
+                bool inLeft = roundLeft && cx < radius;
+                bool inRight = roundRight && cx > w - radius;
+                if ((inLeft || inRight) && (cy < radius || cy > h - radius))
+                {
+                    float ox = inLeft ? radius : w - radius;
+                    float oy = cy < radius ? radius : h - radius;
+                    float d = Mathf.Sqrt((cx - ox) * (cx - ox) + (cy - oy) * (cy - oy));
+                    a = Mathf.Clamp01(radius - d + 0.5f) * 255f;
+                }
+                byte vv = topRow ? (byte)255 : v;
+                px[y * w + x] = new Color32(vv, vv, vv, (byte)Mathf.RoundToInt(a));
+            }
+        }
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.name = "T_Round" + w + "x" + h;
         tex.SetPixels32(px);
         tex.Apply();
         tex.wrapMode = TextureWrapMode.Clamp;
-        s_bossGrad = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
-        return s_bossGrad;
+        return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
     }
 
     /// <summary>血条几何自检：无头批处理截不到 Screen Space Overlay，只能把关键值打出来。</summary>
@@ -1737,8 +1805,11 @@ public class LevelDirector : MonoBehaviour
         string seg = "";
         for (int i = 0; i < bossSegFills.Length; i++)
             seg += "Seg" + i + "=" + (bossSegFills[i] != null
-                ? bossSegFills[i].rectTransform.sizeDelta.x.ToString("F0") : "-") + "  ";
-        return "label=\"" + (bossLabel != null ? bossLabel.text : "") + "\"  " + seg
+                ? (bossSegFills[i].fillAmount * 100f).ToString("F0") + "%" : "-") + "  ";
+        return "label=\"" + (bossNameLabel != null ? bossNameLabel.Text : "") + "\""
+            + " num=\"" + (bossNum != null ? bossNum.text : "") + "\"  " + seg
+            + " hair=" + (bossHair != null && bossHair.gameObject.activeSelf
+                ? bossHair.rectTransform.sizeDelta.x.ToString("F0") : "off")
             + " barActive=" + bossBar.activeSelf;
     }
 
@@ -1813,14 +1884,38 @@ public class LevelDirector : MonoBehaviour
         brt.anchoredPosition = new Vector2(0f, -104f);
         brt.sizeDelta = new Vector2(800f, 52f);
 
-        bossLabel = MakeLabel(bossBar.transform, "BossName", "", 22, FontStyle.Bold,
-            new Color(1f, 0.55f, 0.45f), TextAnchor.UpperCenter);
-        SetRect(bossLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -12f), new Vector2(800f, 28f));
-        // 【v0.2eg】唯一改动：1px 暗描边，字号/颜色/位置保持原样
-        var bsh = bossLabel.gameObject.AddComponent<Outline>();
-        bsh.effectColor = new Color(0f, 0f, 0f, 0.45f);
-        bsh.effectDistance = new Vector2(1f, -1f);
+        // 【v0.2ei】A 方案：名字靠左 · 数字靠右 · 中间渐隐发丝线
+        bossNameLabel = MakeSpaced(bossBar.transform, "BossName", 22, 2f,
+            new Color(0.941f, 0.910f, 0.847f), FontStyle.Bold, false, true);
+        var nrt = bossNameLabel.rect;
+        nrt.anchorMin = nrt.anchorMax = new Vector2(0f, 1f);
+        nrt.pivot = new Vector2(0f, 1f);
+        nrt.anchoredPosition = new Vector2(8f, -10f);
+
+        bossNum = MakeLabel(bossBar.transform, "BossNum", "", 19, FontStyle.Normal,
+            new Color(0.808f, 0.737f, 0.659f), TextAnchor.MiddleRight);
+        bossNum.supportRichText = true;
+        var nrt2 = bossNum.rectTransform;
+        nrt2.anchorMin = nrt2.anchorMax = new Vector2(1f, 1f);
+        nrt2.pivot = new Vector2(1f, 0.5f);
+        nrt2.anchoredPosition = new Vector2(-8f, -26f);
+        nrt2.sizeDelta = new Vector2(320f, 26f);
+        var bno = bossNum.gameObject.AddComponent<Outline>();
+        bno.effectColor = new Color(0f, 0f, 0f, 0.43f);
+        bno.effectDistance = new Vector2(1f, -1f);
+
+        var hGo = new GameObject("BossHair", typeof(RectTransform));
+        hGo.layer = 5;
+        hGo.transform.SetParent(bossBar.transform, false);
+        var hairt = hGo.GetComponent<RectTransform>();
+        hairt.anchorMin = hairt.anchorMax = new Vector2(0f, 1f);
+        hairt.pivot = new Vector2(0f, 0.5f);
+        hairt.anchoredPosition = new Vector2(8f, -26f);
+        hairt.sizeDelta = new Vector2(100f, 1f);
+        bossHair = hGo.AddComponent<Image>();
+        bossHair.sprite = HairFadeSprite();
+        bossHair.color = new Color(0.784f, 0.667f, 0.510f, 0.47f);
+        bossHair.raycastTarget = false;
 
         // 【v0.2eh】B 金属刻痕：外框 2px 深色底座 + 1px 钛金描边
         var baseGo = new GameObject("BarBase", typeof(RectTransform));
@@ -1833,7 +1928,7 @@ public class LevelDirector : MonoBehaviour
         basert.anchoredPosition = new Vector2(0f, -42f);
         basert.sizeDelta = new Vector2(804f, 24f);
         var baseImg = baseGo.AddComponent<Image>();
-        baseImg.sprite = white;
+        baseImg.sprite = RoundedSprite(804, 24, 5f, true, true);
         baseImg.color = new Color(0.071f, 0.055f, 0.051f, 1f);
         baseImg.raycastTarget = false;
 
@@ -1847,7 +1942,7 @@ public class LevelDirector : MonoBehaviour
         bgrt.anchoredPosition = new Vector2(0f, -40f);
         bgrt.sizeDelta = new Vector2(800f, 20f);
         var bgImg = barBg.AddComponent<Image>();
-        bgImg.sprite = white;
+        bgImg.sprite = RoundedSprite(800, 20, 3f, true, true);
         bgImg.color = new Color(0.094f, 0.059f, 0.055f, 1f);
         bgImg.raycastTarget = false;
 
@@ -1855,8 +1950,12 @@ public class LevelDirector : MonoBehaviour
         frame.effectColor = new Color(0.588f, 0.470f, 0.329f, 0.35f);
         frame.effectDistance = new Vector2(1f, -1f);
 
+        // 段缝 4px：外侧各留 2px 给圆角，中间两条缝，剩下的三等分
         const float SegGap = 4f;
-        bossSegW = (800f - SegGap * 2f) / 3f;
+        const float EdgeInset = 2f;
+        bossSegW = (800f - EdgeInset * 2f - SegGap * 2f) / 3f;
+        bossSegInnerW = bossSegW;
+        int innerW = Mathf.RoundToInt(bossSegW);
         for (int i = 0; i < 3; i++)
         {
             var fGo = new GameObject("SegFill" + i, typeof(RectTransform));
@@ -1865,13 +1964,16 @@ public class LevelDirector : MonoBehaviour
             var frt = fGo.GetComponent<RectTransform>();
             frt.anchorMin = frt.anchorMax = new Vector2(0f, 0.5f);
             frt.pivot = new Vector2(0f, 0.5f);
-            frt.anchoredPosition = new Vector2(i * (bossSegW + SegGap) + 1f, 0f);
-            frt.sizeDelta = new Vector2(bossSegW - 2f, 18f);
+            frt.anchoredPosition = new Vector2(EdgeInset + i * (bossSegW + SegGap), 0f);
+            frt.sizeDelta = new Vector2(innerW, 18f);
 
             var fimg = fGo.AddComponent<Image>();
-            fimg.sprite = BossFillGradient();
-            fimg.type = Image.Type.Simple;
-            fimg.preserveAspect = false;
+            // 【v0.2ei】只圆整条最外两端：第 1 段左角、第 3 段右角
+            fimg.sprite = RoundedSprite(innerW, 18, 3f, i == 0, i == 2, 0.55f);
+            fimg.type = Image.Type.Filled;
+            fimg.fillMethod = Image.FillMethod.Horizontal;
+            fimg.fillOrigin = (int)Image.OriginHorizontal.Left;
+            fimg.fillAmount = 1f;
             fimg.color = new Color(0.72f, 0.14f, 0.10f, 1f);
             fimg.raycastTarget = false;
             bossSegFills[i] = fimg;
@@ -1881,14 +1983,15 @@ public class LevelDirector : MonoBehaviour
             eGo.layer = 5;
             eGo.transform.SetParent(fGo.transform, false);
             var ert = eGo.GetComponent<RectTransform>();
-            ert.anchorMin = ert.anchorMax = new Vector2(1f, 0.5f);
+            ert.anchorMin = ert.anchorMax = new Vector2(0f, 0.5f);
             ert.pivot = new Vector2(1f, 0.5f);
-            ert.anchoredPosition = Vector2.zero;
+            ert.anchoredPosition = new Vector2(innerW, 0f);
             ert.sizeDelta = new Vector2(1f, 18f);
             var eimg = eGo.AddComponent<Image>();
             eimg.sprite = white;
             eimg.color = new Color(1f, 0.769f, 0.667f, 0.75f);
             eimg.raycastTarget = false;
+            bossSegEdges[i] = eimg;
         }
 
         // 段缝亮线：两条 1px，把断口刻出来
