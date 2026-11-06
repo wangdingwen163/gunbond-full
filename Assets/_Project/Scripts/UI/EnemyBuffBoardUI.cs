@@ -43,9 +43,10 @@ public class EnemyBuffBoardUI : MonoBehaviour
     const float WidthCompact = 404f;
     const float WidthDetail = 430f;
     const float TitleH = 26f;
-    const float RowHCompact = 49f;
-    const float DetailNameH = 34f;
-    const float DetailLineH = 30f;
+    const float RowHCompact = 30f;
+    const float DetailNameH = 28f;
+    const float DetailLineH = 22f;
+    const float NameColW = 78f;
     const float PadTop = 11f;
     const float PadBottom = 11f;
     const float RadiusPx = 9f;          // 屏上 ≈ 6px
@@ -54,10 +55,10 @@ public class EnemyBuffBoardUI : MonoBehaviour
     const float PipGap = 4f;
 
     // 字号（单位空间；屏上 = ×0.65）
-    const int TitlePx = 28;
-    const int NamePx = 28;
-    const int BodyPx = 24;
-    const int HintPx = 16;
+    const int TitlePx = 25;
+    const int NamePx = 20;
+    const int BodyPx = 16;
+    const int HintPx = 14;
 
     static readonly Color ColTitle = new Color(0.910f, 0.769f, 0.451f);
     static readonly Color ColName = new Color(0.941f, 0.910f, 0.847f);
@@ -277,27 +278,40 @@ public class EnemyBuffBoardUI : MonoBehaviour
             float rowTop = y;
             float rowH;
 
+            float pipBlock = 4f * PipW + 3f * PipGap;
+            float textRight = w - 24f - pipBlock - 6f;
+
             if (!detailed)
             {
-                SetTopLeft(nameTexts[i].rectTransform, 12f, rowTop, w - 68f, 26f);
-                SetTopLeft(bodyTexts[i].rectTransform, 12f, rowTop - 25f, w - 24f, 22f);
+                // 【v0.2el】单行：名字 | 摘要 | 方块。摘要是 bestFit，
+                //   强化变多时自动缩字而不是换行压到下一行。
+                SetTopLeft(nameTexts[i].rectTransform, 12f, rowTop, NameColW, 24f);
+                SetTopLeft(bodyTexts[i].rectTransform, 12f + NameColW + 6f, rowTop + 2f,
+                           Mathf.Max(24f, textRight - (12f + NameColW + 6f)), 22f);
+                bodyTexts[i].resizeTextForBestFit = true;
+                bodyTexts[i].resizeTextMinSize = 11;
+                bodyTexts[i].resizeTextMaxSize = BodyPx;
+                bodyTexts[i].alignment = TextAnchor.MiddleLeft;
+                bodyTexts[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+                bodyTexts[i].verticalOverflow = VerticalWrapMode.Truncate;
                 rowH = RowHCompact;
             }
             else
             {
                 int n = Mathf.Max(1, BuffRuntime.EnemyBuffLineCount(Kinds[i]));
-                SetTopLeft(nameTexts[i].rectTransform, 12f, rowTop, w - 68f, DetailNameH);
-                SetTopLeft(bodyTexts[i].rectTransform, 12f, rowTop - DetailNameH, w - 24f,
-                           n * DetailLineH);
+                SetTopLeft(nameTexts[i].rectTransform, 12f, rowTop, textRight - 12f, DetailNameH);
+                SetTopLeft(bodyTexts[i].rectTransform, 12f, rowTop - DetailNameH,
+                           w - 24f, n * DetailLineH);
+                bodyTexts[i].resizeTextForBestFit = false;
+                bodyTexts[i].alignment = TextAnchor.UpperLeft;
+                bodyTexts[i].horizontalOverflow = HorizontalWrapMode.Wrap;
+                bodyTexts[i].verticalOverflow = VerticalWrapMode.Overflow;
                 rowH = DetailNameH + n * DetailLineH;
             }
-
-            // 右侧 4 格层数方块：与名字行垂直居中对齐
-            float pipBlock = 4f * PipW + 3f * PipGap;
             for (int k = 0; k < 4; k++)
                 SetTopLeft(pips[i, k].rectTransform,
                     12f + (w - 24f) - pipBlock + k * (PipW + PipGap),
-                    rowTop + 9f, PipW, PipW);
+                    rowTop + (detailed ? 8f : 7f), PipW, PipW);
 
             // 行间发丝线（最后一行不画）
             if (i < RowCount - 1)
