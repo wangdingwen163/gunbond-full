@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2dv";
+    public const string RunVersion = "0.2dw";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -313,6 +313,11 @@ public class LevelDirector : MonoBehaviour
     GameObject hudRoot;
     Text waveText;
     Text remainText;
+    // 【v0.2dw】开波斜切带：厚带 104 播报 1.6s，之后收成 40 薄带常驻
+    Image waveBand;
+    RectTransform waveBandRt;
+    bool waveBannerExpanded = false;
+    float waveBannerExpandUntil;
     GameObject bossBar;
     Text bossLabel;
     RectTransform bossFill;
@@ -689,6 +694,7 @@ public class LevelDirector : MonoBehaviour
 
         waveTotal = list.Count;
         phase = Phase.Fighting;
+        waveBannerExpandUntil = Time.unscaledTime + 1.6f;   // 【v0.2dw】厚带播报 1.6s
         deadline = Time.time + waveTimeout;
         deadlineExtended = false;
         lastSpawnAt = Time.time - 999f;
@@ -1669,6 +1675,10 @@ public class LevelDirector : MonoBehaviour
             remainText.text = "剩余敌人 " + Remaining();
         }
 
+        // 【v0.2dw】开波带：1.6s 内厚带，之后收成薄带常驻；首领战不展开（避开血条）
+        bool bannerExpand = Time.unscaledTime < waveBannerExpandUntil && phase != Phase.Boss;
+        if (bannerExpand != waveBannerExpanded) ApplyWaveBanner(bannerExpand);
+
         // 【P3-7】材料 = 子弹：见底时在 HUD 上直说（具体自救提示由 FamineGuard 的横幅负责）
         if ((float)MaterialWallet.mat <= (float)MaterialWallet.LowMatWarning)
             remainText.text += "      【材料耗尽 · 打怪会回料】";
@@ -1737,15 +1747,30 @@ public class LevelDirector : MonoBehaviour
         hudRoot.transform.SetParent(hudGo.transform, false);
         Stretch(hudRoot.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
 
-        waveText = MakeLabel(hudRoot.transform, "Wave", "", 34, FontStyle.Bold,
-            new Color(1f, 0.93f, 0.82f), TextAnchor.UpperCenter);
-        SetRect(waveText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -24f), new Vector2(760f, 46f));
+        // 【v0.2dw】开波播报改斜切带（方案 A，铺满屏宽）
+        var bandGo = new GameObject("WaveBand", typeof(RectTransform));
+        bandGo.layer = 5;
+        bandGo.transform.SetParent(hudRoot.transform, false);
+        waveBandRt = bandGo.GetComponent<RectTransform>();
+        waveBandRt.anchorMin = new Vector2(0f, 1f);
+        waveBandRt.anchorMax = new Vector2(1f, 1f);
+        waveBandRt.pivot = new Vector2(0.5f, 1f);
+        waveBandRt.anchoredPosition = Vector2.zero;
+        waveBandRt.sizeDelta = new Vector2(0f, SlashBand.TotalHeight(40, 10));
+        waveBand = bandGo.AddComponent<Image>();
+        waveBand.sprite = SlashBand.Get(40, 10);
+        waveBand.color = Color.white;
+        waveBand.raycastTarget = false;
 
-        remainText = MakeLabel(hudRoot.transform, "Remain", "", 22, FontStyle.Normal,
-            new Color(0.9f, 0.88f, 0.84f), TextAnchor.UpperCenter);
+        waveText = MakeLabel(hudRoot.transform, "Wave", "", 34, FontStyle.Bold,
+            new Color(1f, 0.96f, 0.90f), TextAnchor.MiddleCenter);
+        SetRect(waveText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -52f), new Vector2(1500f, 44f));
+
+        remainText = MakeLabel(hudRoot.transform, "Remain", "", 13, FontStyle.Normal,
+            new Color(0.74f, 0.76f, 0.80f), TextAnchor.MiddleCenter);
         SetRect(remainText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -66f), new Vector2(860f, 30f));
+            new Vector2(0f, -88f), new Vector2(1500f, 26f));
 
         // ---- 首领血条 ----
         bossBar = new GameObject("BossBar", typeof(RectTransform));
@@ -1846,6 +1871,57 @@ public class LevelDirector : MonoBehaviour
         t.verticalOverflow = VerticalWrapMode.Overflow;
         t.raycastTarget = false;
         return t;
+    }
+
+    /// <summary>【v0.2dw】开波带两种形态：厚带（居中大标题）/ 薄带（左标题右计数）。</summary>
+    void ApplyWaveBanner(bool expand)
+    {
+        waveBannerExpanded = expand;
+        if (waveBandRt == null || waveText == null || remainText == null) return;
+
+        int bodyH = expand ? 104 : 40;
+        int skew = expand ? 16 : 10;
+        waveBandRt.sizeDelta = new Vector2(0f, SlashBand.TotalHeight(bodyH, skew));
+        waveBand.sprite = SlashBand.Get(bodyH, skew);
+
+        if (expand)
+        {
+            waveText.fontSize = 34;
+            waveText.alignment = TextAnchor.MiddleCenter;
+            waveText.color = new Color(1f, 0.96f, 0.90f);
+            SetAnchored(waveText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -52f), new Vector2(1500f, 44f));
+
+            remainText.fontSize = 13;
+            remainText.alignment = TextAnchor.MiddleCenter;
+            remainText.color = new Color(0.74f, 0.76f, 0.80f);
+            SetAnchored(remainText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -88f), new Vector2(1500f, 26f));
+        }
+        else
+        {
+            waveText.fontSize = 18;
+            waveText.alignment = TextAnchor.MiddleLeft;
+            waveText.color = new Color(1f, 0.95f, 0.86f);
+            SetAnchored(waveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 0.5f),
+                new Vector2(40f, -25f), new Vector2(1100f, 30f));
+
+            remainText.fontSize = 18;
+            remainText.alignment = TextAnchor.MiddleRight;
+            remainText.color = new Color(0.86f, 0.83f, 0.76f);
+            SetAnchored(remainText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 0.5f),
+                new Vector2(-40f, -25f), new Vector2(600f, 30f));
+        }
+        Debug.Log("[开波带] " + (expand ? "展开 104" : "收拢 40") + " · 幅宽铺满");
+    }
+
+    static void SetAnchored(RectTransform rt, Vector2 a, Vector2 p, Vector2 pos, Vector2 size)
+    {
+        rt.anchorMin = a;
+        rt.anchorMax = a;
+        rt.pivot = p;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
     }
 
     static void SetRect(RectTransform rt, Vector2 amin, Vector2 amax, Vector2 anchored, Vector2 size)

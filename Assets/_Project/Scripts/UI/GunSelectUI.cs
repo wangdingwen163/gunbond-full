@@ -236,8 +236,6 @@ public class GunSelectUI : MonoBehaviour
         firstPanel = CreateUI("FirstSelect", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         fusionPanel = CreateUI("FusionSelect", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
-        var title = CreateLabel(firstPanel.transform, "Title", "选择初始枪械", 42, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-        SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(900f, 50f));
 
         // 【P2-C1 修复】文案从 UpgradeManager 实时取，不再写死（之前写 50，与 fusionCost 35 混了）
         int fusionTh = 50, fusionCostV = 35;
@@ -246,10 +244,17 @@ public class GunSelectUI : MonoBehaviour
             fusionTh = UpgradeManager.instance.fusionThreshold;
             fusionCostV = UpgradeManager.instance.fusionCost;
         }
-        var hint = CreateLabel(firstPanel.transform, "Hint",
-            "材料达到 " + fusionTh + " 解锁合成 · 每次消耗 " + fusionCostV, 22, FontStyle.Normal,
-            new Color(0.78f, 0.76f, 0.7f), TextAnchor.MiddleCenter);
-        SetRect(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(1000f, 32f));
+        // 【v0.2dw】标题改斜切带（方案 A）：从 y=-56 下移到卡片上方 24px
+        int unlockedCount = 0;
+        var sw0 = Database != null ? Database.starterWeapons : null;
+        if (sw0 != null)
+            for (int n0 = 0; n0 < sw0.Count; n0++)
+            {
+                WeaponDefinition d0 = sw0[n0];
+                if (d0 != null && MetaUnlock.IsGunUnlocked(d0.id)) unlockedCount++;
+            }
+        BuildTitleBand(firstPanel.transform, 197f, "选择初始枪械",
+            "已解锁 " + unlockedCount + " 把", "材料 " + fusionTh + " · 合成 " + fusionCostV);
 
         // 【P2-B · M4】开局四选一完全由数据表决定（starterWeapons 的顺序 = 从左到右）
         // 【P2-C1 修复】间距不再写死 410（那是按 4 张调的）；改按数量自适应
@@ -298,12 +303,11 @@ public class GunSelectUI : MonoBehaviour
             Debug.LogError("[GunSelectUI] 数据表里没有 starterWeapons → 开局会没有可选的枪");
         }
 
-        var fTitle = CreateLabel(fusionPanel.transform, "FTitle", "合成第二把枪", 42, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-        SetRect(fTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(900f, 50f));
 
-        var fHint = CreateLabel(fusionPanel.transform, "FHint", "消耗 " + fusionCostV + " 材料，与当前枪械合成　（融合枪射速 " + Mathf.RoundToInt((CombatUtil.fusionFireRateMul - 1f) * 100f) + "%）", 22, FontStyle.Normal,
-            new Color(0.78f, 0.76f, 0.7f), TextAnchor.MiddleCenter);
-        SetRect(fHint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(1000f, 32f));
+        // 【v0.2dw】合成面板同款斜切带（卡片顶 345 → 带底 321）
+        BuildTitleBand(fusionPanel.transform, 235f, "合成第二把枪",
+            "消耗 " + fusionCostV + " 材料",
+            "射速 +" + Mathf.RoundToInt((CombatUtil.fusionFireRateMul - 1f) * 100f) + "%");
 
         // 【P2-C3】图鉴进度（D10）：正在选合成时就能看到“还有多少没见过”
         fCodex = CreateLabel(fusionPanel.transform, "FCodex", "", 22, FontStyle.Bold,
@@ -505,6 +509,48 @@ public class GunSelectUI : MonoBehaviour
     /// 规则：先用 preferredStep；总宽超出可用宽度就压 step；step 压到快贴上了就把卡片收窄。
     /// 保证 (n-1)*step + cardW ≤ rowUsableWidth → 左右都不会顶出画面。
     /// </summary>
+    /// <summary>【v0.2dw】斜切标题带：34px 主标题 + 右端两行 11px。</summary>
+    void BuildTitleBand(Transform panel, float yFromTop, string title, string line1, string line2)
+    {
+        const int bodyH = 78, skew = 16;
+        var bandGo = CreateUI("TitleBand", panel, new Vector2(0f, 1f), new Vector2(1f, 1f),
+            Vector2.zero, new Vector2(0f, SlashBand.TotalHeight(bodyH, skew)));
+        var brt = bandGo.GetComponent<RectTransform>();
+        brt.pivot = new Vector2(0.5f, 1f);
+        brt.anchoredPosition = new Vector2(0f, -yFromTop);
+        brt.SetSiblingIndex(0);
+
+        var bimg = bandGo.AddComponent<Image>();
+        bimg.sprite = SlashBand.Get(bodyH, skew);
+        bimg.color = Color.white;
+        bimg.raycastTarget = false;
+
+        var t = CreateLabel(bandGo.transform, "BandTitle", title, 34, FontStyle.Bold,
+            new Color(0.98f, 0.96f, 0.91f), TextAnchor.MiddleLeft);
+        SetAnchored(t.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+            new Vector2(40f, 0f), new Vector2(1000f, 46f));
+
+        var l1 = CreateLabel(bandGo.transform, "BandL1", line1, 11, FontStyle.Normal,
+            new Color(0.80f, 0.77f, 0.70f), TextAnchor.MiddleRight);
+        SetAnchored(l1.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+            new Vector2(-40f, 11f), new Vector2(620f, 16f));
+
+        var l2 = CreateLabel(bandGo.transform, "BandL2", line2, 11, FontStyle.Normal,
+            new Color(0.62f, 0.64f, 0.68f), TextAnchor.MiddleRight);
+        SetAnchored(l2.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+            new Vector2(-40f, -11f), new Vector2(620f, 16f));
+    }
+
+    static void SetAnchored(RectTransform rt, Vector2 a, Vector2 p, Vector2 pos, Vector2 size)
+    {
+        rt.anchorMin = a;
+        rt.anchorMax = a;
+        rt.pivot = p;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+    }
+
+
     void ComputeRow(int n, float preferredStep, float preferredCardW, out float step, out float cardW)
     {
         float CARD_W = preferredCardW;
