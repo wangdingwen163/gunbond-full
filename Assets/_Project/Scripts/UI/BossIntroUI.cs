@@ -16,6 +16,9 @@ public class BossIntroUI : MonoBehaviour
     SpacedText tagText, nameText, subText;
     Image hairA, hairB;
     float shownAt, hold;
+    bool pending;          // 等选枪界面关掉再播（GB_BOSSSKIP 时会被遮罩吞掉）
+    float pendingQuiet;    // 界面关闭后累计的安静时长
+    string pendingName, pendingSub;
     const float FadeIn = 0.25f;
     const float FadeOut = 0.45f;
 
@@ -40,6 +43,17 @@ public class BossIntroUI : MonoBehaviour
         if (root == null) Build();
         if (root == null) return;
 
+        // 【v0.2ef】一律先排队：StartBoss 可能早于选枪界面打开，
+        //   立刻播会被遮罩吞掉（鼎文实测：登场字出现在开局画面上）
+        pending = true;
+        pendingName = n;
+        pendingSub = sub;
+        pendingQuiet = 0f;
+        Debug.Log("[首领登场] 排队，等界面关闭并稳定后播放");
+    }
+
+    void Begin(string n, string sub)
+    {
         nameText.Set(string.IsNullOrEmpty(n) ? "骷髅巨像" : n);
         subText.Set(string.IsNullOrEmpty(sub) ? "三阶段 · 免疫控制" : sub);
 
@@ -47,7 +61,7 @@ public class BossIntroUI : MonoBehaviour
         group.alpha = 0f;
         root.transform.localScale = Vector3.one * 0.96f;
         shownAt = Time.unscaledTime;
-        hold = 2.2f;
+        hold = 3.0f;
         Debug.Log("[首领登场] " + nameText.Text + " · 宽 " + Mathf.Ceil(nameText.Width));
     }
 
@@ -127,6 +141,20 @@ public class BossIntroUI : MonoBehaviour
 
     void Update()
     {
+        if (pending)
+        {
+            bool blocked = GunSelectUI.IsShowing || BuffRuntime.uiOpen || PauseMenu.isOpen
+                           || ResultScreenUI.isOpen || CoverUI.IsShowing;
+            if (blocked) { pendingQuiet = 0f; return; }
+            pendingQuiet += Time.unscaledDeltaTime;
+            if (pendingQuiet < 0.35f) return;
+
+            pending = false;
+            if (root == null) Build();
+            Begin(pendingName, pendingSub);
+            return;
+        }
+
         if (root == null || !root.activeSelf) return;
 
         float e = Time.unscaledTime - shownAt;
