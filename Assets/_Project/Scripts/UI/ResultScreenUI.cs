@@ -20,6 +20,7 @@ public class ResultScreenUI : MonoBehaviour
     public class RunStats
     {
         public bool win;
+        public bool bossTimeout;   // 【v0.2do】首领超时判负 —— 玩家还活着，不能写「阵亡」
         public string subtitle = "";
         public int kills;
         public float seconds;
@@ -206,8 +207,10 @@ public class ResultScreenUI : MonoBehaviour
         if (!built) TryBuild();
         if (st == null) return;
 
-        titleText.text = st.win ? "胜  利" : "阵  亡";
-        titleText.color = st.win ? new Color(1f, 0.86f, 0.4f) : new Color(0.95f, 0.35f, 0.3f);
+        // 【v0.2do】阵亡 / 超时分开：玩家有血有弹被写「阵亡」是误导
+        if (st.win) { titleText.text = "胜  利"; titleText.color = new Color(1f, 0.86f, 0.4f); }
+        else if (st.bossTimeout) { titleText.text = "未  通  关"; titleText.color = new Color(0.95f, 0.75f, 0.35f); }
+        else { titleText.text = "阵  亡"; titleText.color = new Color(0.95f, 0.35f, 0.3f); }
         subText.text = st.subtitle;
 
         rowValues[0].text = st.kills + "";

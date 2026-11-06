@@ -236,7 +236,7 @@ public class TutorialSlice : MonoBehaviour
                 subText.text = "打 5 发就好";
                 break;
             case St.Kill:
-                mainText.text = "打死 3 只兔子";
+                mainText.text = "打死 3 个突袭兵";
                 int k = Mathf.Max(0, ScoreBoard.scroes / 10 - kills0);
                 subText.text = "进度 " + Mathf.Min(3, k) + "/3　·　WASD 走位，别站着被咬";
                 break;

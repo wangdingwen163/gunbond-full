@@ -549,6 +549,12 @@ public class GunSelectUI : MonoBehaviour
     void CreateGunCard(Transform parent, Vector2 pos, string title, string desc, Color color, float cardW,
         string fusionNote, bool isNew, UnityEngine.Events.UnityAction onClick)
     {
+        // 【v0.2do】融合卡描述的第二行是「XX 基底」，与卡名重复，且把介绍顶成 3 行 → 只显第一行
+        if (!string.IsNullOrEmpty(desc))
+        {
+            int nl = desc.IndexOf('\n');
+            if (nl > 0) desc = desc.Substring(0, nl);
+        }
         var card = CreateUI(title, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(cardW, 340f));
         var img = card.AddComponent<Image>();
         img.sprite = whiteSprite;

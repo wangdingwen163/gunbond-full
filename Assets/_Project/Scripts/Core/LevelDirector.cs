@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2dn";
+    public const string RunVersion = "0.2do";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -882,7 +882,7 @@ public class LevelDirector : MonoBehaviour
             // 【P3-7 治根】原先超时判**胜** —— 等于「打不动首领也能通关」。
             //   改成判负：没有击败首领就是没打完。
             Trace("【超时】首领未被击败");
-            ShowResultWithSubtitle(false, "首领未被击败");
+            ShowResultWithSubtitle(false, "首领未被击败 · 超时", true);
         }
     }
 
@@ -1593,7 +1593,7 @@ public class LevelDirector : MonoBehaviour
         ShowResultWithSubtitle(false, subtitle);
     }
 
-    void ShowResultWithSubtitle(bool win, string subtitleOverride)
+    void ShowResultWithSubtitle(bool win, string subtitleOverride, bool bossTimeout = false)
     {
         if (resultShown) return;
         resultShown = true;
@@ -1612,6 +1612,7 @@ public class LevelDirector : MonoBehaviour
 
         var st = new ResultScreenUI.RunStats();
         st.win = win;
+        st.bossTimeout = bossTimeout;
         st.subtitle = sub;
         st.kills = Mathf.Max(0, ScoreBoard.scroes / 10 - killsAtStart);
         st.seconds = Mathf.Max(0f, Time.time - runStartAt);

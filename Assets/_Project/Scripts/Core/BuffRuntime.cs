@@ -200,9 +200,9 @@ public static class BuffRuntime
     {
         switch (kind)
         {
-            case EnemyKind.Bear: return "熊";
-            case EnemyKind.Elephant: return "大象";
-            default: return "兔子";
+            case EnemyKind.Bear: return "盾卫";
+            case EnemyKind.Elephant: return "巨像";
+            default: return "突袭兵";
         }
     }
 
