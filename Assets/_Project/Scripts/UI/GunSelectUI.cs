@@ -520,35 +520,44 @@ public class GunSelectUI : MonoBehaviour
         rt.pivot = new Vector2(0.5f, 1f);
         rt.SetSiblingIndex(0);
 
-        var t = CreateLabel(go.transform, "T", title, 36, FontStyle.Bold,
-            new Color(0.961f, 0.937f, 0.882f), TextAnchor.MiddleLeft);
-        var r = CreateLabel(go.transform, "R", rightText, 12, FontStyle.Normal,
-            new Color(0.769f, 0.714f, 0.596f), TextAnchor.MiddleRight);
-        var s = CreateLabel(go.transform, "S", sub, 13, FontStyle.Normal,
-            new Color(0.769f, 0.714f, 0.596f), TextAnchor.MiddleCenter);
+        var t = MakeSpaced(go.transform, "T", 36, 3f,
+            new Color(0.961f, 0.937f, 0.882f), FontStyle.Bold, true);
+        t.Set(title);
+        var r = MakeSpaced(go.transform, "R", 12, 1f,
+            new Color(0.769f, 0.714f, 0.596f), FontStyle.Normal, false);
+        r.Set(rightText);
+        var s = MakeSpaced(go.transform, "S", 13, 1f,
+            new Color(0.769f, 0.714f, 0.596f), FontStyle.Normal, false);
+        s.Set(sub);
 
-        var sh = t.gameObject.AddComponent<Shadow>();
-        sh.effectColor = new Color(0f, 0f, 0f, 0.6f);
-        sh.effectDistance = new Vector2(2f, -2f);
-
-        float tw = t.preferredWidth;
-        float rw = r.preferredWidth;
+        float tw = t.Width;
+        float rw = r.Width;
         float total = tw + 44f + rw;
         float left = -total * 0.5f;
 
-        SetAnchored(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 0.5f),
-            new Vector2(left, -30f), new Vector2(Mathf.Ceil(tw) + 2f, 46f));
-        SetAnchored(r.rectTransform, new Vector2(0.5f, 1f), new Vector2(1f, 0.5f),
-            new Vector2(-left, -30f), new Vector2(Mathf.Ceil(rw) + 2f, 24f));
-        SetAnchored(s.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -78f), new Vector2(900f, 24f));
+        t.rect.anchoredPosition = new Vector2(left + tw * 0.5f, -30f);
+        r.rect.anchoredPosition = new Vector2(left + total - rw * 0.5f, -30f);
+        s.rect.anchoredPosition = new Vector2(0f, -78f);
 
         float hw = total + 120f;
         MakeHair(go.transform, "HairTop", -2f, hw);
         MakeHair(go.transform, "HairBot", -56f, hw);
 
-        Debug.Log("[标题] " + title + " · 宽 " + Mathf.Ceil(total) + " · 左缘 "
+        Debug.Log("[标题] " + title + " · 宽 " + Mathf.Ceil(total) + " · 字距 3 · 左缘 "
             + Mathf.Ceil(800f - total * 0.5f) + " · 细线 " + Mathf.Ceil(hw));
+    }
+
+    SpacedText MakeSpaced(Transform parent, string name, int size, float sp, Color c, FontStyle st, bool shadow)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        var comp = go.AddComponent<SpacedText>();
+        comp.font = CjkFont.Get();
+        comp.Configure(size, sp, c, st, shadow);
+        return comp;
     }
 
     void MakeHair(Transform parent, string name, float y, float w)

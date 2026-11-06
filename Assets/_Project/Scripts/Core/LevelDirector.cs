@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2dy";
+    public const string RunVersion = "0.2dz";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -311,8 +311,8 @@ public class LevelDirector : MonoBehaviour
     Font uiFont;
     Sprite white;
     GameObject hudRoot;
-    Text waveText;
-    Text remainText;
+    SpacedText waveTitle;      // 【v0.2dz】逐字排版（字距 2）
+    SpacedText waveSub;        // 剩余敌人（字距 1）
     // 【v0.2dx】④ 排版：主标题 · 剩余敌人 同一行居中，上下金细线，无底板
     Text dotText;
     Image hairTop, hairBot;
@@ -1749,25 +1749,15 @@ public class LevelDirector : MonoBehaviour
         hairTop = MakeHairline(hudRoot.transform, "HairTop", -30f);
         hairBot = MakeHairline(hudRoot.transform, "HairBot", -86f);
 
-        waveText = MakeLabel(hudRoot.transform, "Wave", "", 32, FontStyle.Bold,
-            new Color(0.961f, 0.937f, 0.882f), TextAnchor.MiddleCenter);
-        SetRect(waveText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -58f), new Vector2(400f, 42f));
-        waveText.horizontalOverflow = HorizontalWrapMode.Overflow;
-        var wsh = waveText.gameObject.AddComponent<Shadow>();
-        wsh.effectColor = new Color(0f, 0f, 0f, 0.62f);
-        wsh.effectDistance = new Vector2(2f, -2f);
+        waveTitle = MakeSpaced(hudRoot.transform, "Wave", 32, 2f,
+            new Color(0.961f, 0.937f, 0.882f), FontStyle.Bold, true);
+        waveSub = MakeSpaced(hudRoot.transform, "Remain", 15, 1f,
+            new Color(0.769f, 0.714f, 0.596f), FontStyle.Normal, false);
 
         dotText = MakeLabel(hudRoot.transform, "WaveDot", "·", 32, FontStyle.Bold,
             new Color(0.910f, 0.769f, 0.451f), TextAnchor.MiddleCenter);
         SetRect(dotText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -58f), new Vector2(26f, 42f));
-
-        remainText = MakeLabel(hudRoot.transform, "Remain", "", 15, FontStyle.Normal,
-            new Color(0.769f, 0.714f, 0.596f), TextAnchor.MiddleCenter);
-        SetRect(remainText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -58f), new Vector2(300f, 32f));
-        remainText.horizontalOverflow = HorizontalWrapMode.Overflow;
 
         // ---- 首领血条 ----
         bossBar = new GameObject("BossBar", typeof(RectTransform));
@@ -1877,8 +1867,8 @@ public class LevelDirector : MonoBehaviour
         lastWaveMain = main;
         lastWaveSub = sub;
 
-        waveText.text = main;
-        remainText.text = sub;
+        waveTitle.Set(main);
+        waveSub.Set(sub);
         if (dotText != null) dotText.gameObject.SetActive(!string.IsNullOrEmpty(sub));
 
         ReflowWaveLine();
@@ -1888,34 +1878,32 @@ public class LevelDirector : MonoBehaviour
     void ReflowWaveLine()
     {
         const float Gap = 14f;
-        float tw = waveText.preferredWidth;
+        float tw = waveTitle.Width;
         float dw = dotText != null ? dotText.preferredWidth : 0f;
-        float sw = string.IsNullOrEmpty(remainText.text) ? 0f : remainText.preferredWidth;
+        float sw = string.IsNullOrEmpty(waveSub.Text) ? 0f : waveSub.Width;
         float total = tw + (sw > 0f ? Gap + dw + Gap + sw : 0f);
 
         // 兜底：Tab 板展开到 x=446，整组左缘不得进入 470
         if (800f - total * 0.5f < 470f)
         {
-            string m = waveText.text;
+            string m = waveTitle.Text;
             int cut = m.IndexOf('（');
             if (cut > 0)
             {
-                waveText.text = m.Substring(0, cut);
-                tw = waveText.preferredWidth;
+                waveTitle.Set(m.Substring(0, cut));
+                tw = waveTitle.Width;
                 total = tw + (sw > 0f ? Gap + dw + Gap + sw : 0f);
             }
         }
 
         float left = -total * 0.5f;
-        waveText.rectTransform.sizeDelta = new Vector2(Mathf.Ceil(tw) + 2f, 42f);
-        waveText.rectTransform.anchoredPosition = new Vector2(left + tw * 0.5f, -58f);
+        waveTitle.rect.anchoredPosition = new Vector2(left + tw * 0.5f, -58f);
 
         if (sw > 0f)
         {
             dotText.rectTransform.sizeDelta = new Vector2(Mathf.Ceil(dw) + 4f, 42f);
             dotText.rectTransform.anchoredPosition = new Vector2(left + tw + Gap + dw * 0.5f, -58f);
-            remainText.rectTransform.sizeDelta = new Vector2(Mathf.Ceil(sw) + 2f, 30f);
-            remainText.rectTransform.anchoredPosition =
+            waveSub.rect.anchoredPosition =
                 new Vector2(left + tw + Gap + dw + Gap + sw * 0.5f, -58f);
         }
 
@@ -1924,7 +1912,23 @@ public class LevelDirector : MonoBehaviour
         if (hairBot != null) hairBot.rectTransform.sizeDelta = new Vector2(hw, 2f);
 
         Debug.Log("[开波条] 宽 " + Mathf.Ceil(total) + " · 左缘 " + Mathf.Ceil(800f - total * 0.5f)
-            + " · 文本 " + waveText.text + " | " + remainText.text);
+            + " · 文本 " + waveTitle.Text + " | " + waveSub.Text + " · 字距 " + waveTitle.spacing);
+    }
+
+    /// <summary>【v0.2dz】逐字文本容器。</summary>
+    SpacedText MakeSpaced(Transform parent, string name, int size, float sp, Color c, FontStyle st, bool shadow)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.layer = 5;
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(0f, -58f);
+        var comp = go.AddComponent<SpacedText>();
+        comp.font = CjkFont.Get();
+        comp.Configure(size, sp, c, st, shadow);
+        return comp;
     }
 
     /// <summary>金细线：两端渐隐，收住视觉重量。</summary>
