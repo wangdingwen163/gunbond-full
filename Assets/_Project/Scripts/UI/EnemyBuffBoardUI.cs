@@ -76,7 +76,6 @@ public class EnemyBuffBoardUI : MonoBehaviour
 
     GameObject root;
     Image panel;
-    Image titleRule;
     Text title;
     Text hint;
     Text[] nameTexts = new Text[RowCount];
@@ -88,6 +87,7 @@ public class EnemyBuffBoardUI : MonoBehaviour
     Sprite panelSprite;
     Texture2D panelTex;
     bool built;
+    bool bannerTested;
     bool detailed;
 
     readonly int[] lastLayers = new int[RowCount];
@@ -148,8 +148,19 @@ public class EnemyBuffBoardUI : MonoBehaviour
         if (!root.activeSelf)
             root.SetActive(true);
 
-        if (Input.GetKeyDown(toggleKey))
+        if (!bannerTested && System.Environment.GetEnvironmentVariable("GB_BANNERTEST") == "1")
         {
+            bannerTested = true;
+            LevelBannerUI.Show(2, 5, "弩廊", "换层提示 · 版面验收", new Color(0.9f, 0.6f, 0.3f));
+        }
+
+        // 【v0.2en】Tab 键 + 鼠标点击都能展开（此前只有按键，且卡片没有点击热区）
+        bool tabDown = Input.GetKeyDown(toggleKey);
+        bool clicked = Input.GetMouseButtonDown(0) && HitCard();
+        if (tabDown || clicked)
+        {
+            Debug.Log("[敌进板] 触发展开：" + (tabDown ? "Tab 键" : "鼠标点击")
+                + " → " + (detailed ? "收起" : "展开"));
             detailed = !detailed;
             for (int i = 0; i < RowCount; i++)
                 layoutCounts[i] = -1;   // 强制重排
@@ -157,6 +168,14 @@ public class EnemyBuffBoardUI : MonoBehaviour
         }
 
         Refresh();
+    }
+
+    /// <summary>鼠标是否落在卡面内（Screen Space Overlay：camera 传 null）。</summary>
+    bool HitCard()
+    {
+        if (root == null) return false;
+        var rt = root.GetComponent<RectTransform>();
+        return RectTransformUtility.RectangleContainsScreenPoint(rt, Input.mousePosition, null);
     }
 
     static bool MenuCovered()
@@ -205,6 +224,19 @@ public class EnemyBuffBoardUI : MonoBehaviour
         panel.color = Color.white;
         panel.raycastTarget = false;
 
+        // 透明点击热区：让鼠标点卡面能展开，同时挡住“点卡面时开枪”
+        var hitGo = new GameObject("Hit", typeof(RectTransform));
+        hitGo.layer = 5;
+        hitGo.transform.SetParent(root.transform, false);
+        var hitRt = hitGo.GetComponent<RectTransform>();
+        hitRt.anchorMin = Vector2.zero;
+        hitRt.anchorMax = Vector2.one;
+        hitRt.offsetMin = Vector2.zero;
+        hitRt.offsetMax = Vector2.zero;
+        var hitImg = hitGo.AddComponent<Image>();
+        hitImg.color = new Color(0f, 0f, 0f, 0f);
+        hitImg.raycastTarget = true;
+
         title = CreateLabel(root.transform, "Title", "", TitlePx, FontStyle.Bold,
             ColTitle, TextAnchor.MiddleLeft);
         hint = CreateLabel(root.transform, "Hint", "", HintPx, FontStyle.Normal,
@@ -212,14 +244,7 @@ public class EnemyBuffBoardUI : MonoBehaviour
         hint.horizontalOverflow = HorizontalWrapMode.Overflow;
 
 
-        var ruleGo = new GameObject("TitleRule", typeof(RectTransform));
-        ruleGo.layer = 5;
-        ruleGo.transform.SetParent(root.transform, false);
-        titleRule = ruleGo.AddComponent<Image>();
-        titleRule.sprite = white;
-        titleRule.color = ColTitle;
-        titleRule.raycastTarget = false;
-
+        // 【v0.2en】删除标题金短线（旧版位置压在字底，且只盖住前两个字）
         for (int i = 0; i < RowCount; i++)
         {
             nameTexts[i] = CreateLabel(root.transform, "N" + i, "", NamePx, FontStyle.Bold,
@@ -262,7 +287,6 @@ public class EnemyBuffBoardUI : MonoBehaviour
         SetTopLeft(title.rectTransform, 12f, -PadTop, w - 76f, TitleH);
         if (hint != null)
             SetTopLeft(hint.rectTransform, w - 96f, -PadTop + 4f, 84f, 18f);
-        SetTopLeft(titleRule.rectTransform, 12f, -(PadTop + TitleH) + 4f, 40f, 3f);
 
         float y = -(PadTop + TitleH + 6f);
 

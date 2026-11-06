@@ -50,7 +50,17 @@ public class LevelBannerUI : MonoBehaviour
         group.alpha = 0f;
         shownAt = Time.unscaledTime;
         hold = 2.5f;
-        Debug.Log("[层名] 显示：" + title.text);
+        var rootRt = root.GetComponent<RectTransform>();
+        var titleRt = title.rectTransform;
+        var subRt = sub.rectTransform;
+        Debug.Log("[层名] 显示：" + title.text
+            + " | root=" + rootRt.rect.width.ToString("F0") + "x" + rootRt.rect.height.ToString("F0")
+            + "@" + rootRt.anchoredPosition
+            + " alpha=" + group.alpha.ToString("F2")
+            + " | titleRect=" + titleRt.rect.width.ToString("F0") + "x" + titleRt.rect.height.ToString("F0")
+            + " subRect=" + subRt.rect.width.ToString("F0") + "x" + subRt.rect.height.ToString("F0")
+            + " | titleWorld=" + title.transform.position
+            + " subWorld=" + sub.transform.position);
     }
 
     void Build()
