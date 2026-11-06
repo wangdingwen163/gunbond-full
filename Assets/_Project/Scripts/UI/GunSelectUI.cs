@@ -280,13 +280,16 @@ public class GunSelectUI : MonoBehaviour
             DebugLayoutFirst = n + " 张 · 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0");
             float left = -((n - 1) * step) * 0.5f;
             padBtns.Clear();   // 【v0.2de】重建卡阵时重置手柄索引
+            cardObjs.Clear();
+            cardGlows.Clear();
+            cardBaseY.Clear();
             for (int i = 0; i < n; i++)
             {
                 int orig = shown[i];
                 WeaponDefinition d = starters[orig];
                 int idx = orig;
                 CreateGunCard(firstPanel.transform, new Vector2(left + step * i, 20f),
-                    d, cardW, FusionNote(d.id), MetaUnlock.IsGunNew(d.id), () => PickFirst(idx));
+                    d, cardW, "", MetaUnlock.IsGunNew(d.id), () => PickFirst(idx));
             }
             Debug.Log("[GunSelectUI] 开局卡片 " + n + " 张（已解锁；表内共 " + starters.Count + " 把）· 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0"));
         }
@@ -481,13 +484,16 @@ public class GunSelectUI : MonoBehaviour
         DebugLayoutFusion = n + " 张 · 间距 " + step.ToString("0") + " · 卡宽 " + cardW.ToString("0");
         float left = -((n - 1) * step) * 0.5f;
         padBtns.Clear();   // 【v0.2de】重建卡阵时重置手柄索引
+        cardObjs.Clear();
+        cardGlows.Clear();
+        cardBaseY.Clear();
         for (int i = 0; i < n; i++)
         {
             WeaponDefinition d = defs[i];
             if (d == null)
                 continue;
             CreateGunCard(fusionRow, new Vector2(left + step * i, 0f),
-                d, cardW, FusionNote(d.id), false, () => PickFusion(d.id));
+                d, cardW, MaterialName(i < keptMat.Count ? keptMat[i] : null), false, () => PickFusion(d.id));
         }
     }
 
@@ -541,10 +547,17 @@ public class GunSelectUI : MonoBehaviour
     }
 
     // ============================================================
-    // 【v0.2dq】枪械卡 v2：沿用增益卡语言（顶部丝带 + 居中层级 + 大数值 + 分隔线），
-    //   并补上玩家真正要判断的信息：射击模式 / 射速 / 伤害 / 弹药消耗 / 用法 / 穿透·射程。
-    //   底线：描述最多两行，超了自动缩字（原来会挤到第三行、只剩一个字）。
+    // 【v0.2dr】枪械卡 v3：坐标照抄样图，圆角 10 + 垂直渐变卡面，
+    //   选卡有弹出感（放大 1.04 + 上浮 7 + 柔光）。
+    //   两个修正：
+    //     · 多行描述改「上沿锚点」—— 之前按中心锚点算，46 高的框顶端跑到 123，插进「伤害/发」里
+    //     · 卡底材料行只给融合卡；基础枪那行显示的是「它能合成什么」，语义是错的
     // ============================================================
+
+    readonly System.Collections.Generic.List<GameObject> cardObjs = new System.Collections.Generic.List<GameObject>();
+    readonly System.Collections.Generic.List<Image> cardGlows = new System.Collections.Generic.List<Image>();
+    readonly System.Collections.Generic.List<float> cardBaseY = new System.Collections.Generic.List<float>();
+    int hoverCard = -1;
 
     void CreateGunCard(Transform parent, Vector2 pos, WeaponDefinition wd, float cardW,
         UnityEngine.Events.UnityAction onClick)
@@ -553,125 +566,141 @@ public class GunSelectUI : MonoBehaviour
     }
 
     void CreateGunCard(Transform parent, Vector2 pos, WeaponDefinition wd, float cardW,
-        string fusionNote, bool isNew, UnityEngine.Events.UnityAction onClick)
+        string materialName, bool isNew, UnityEngine.Events.UnityAction onClick)
     {
         if (wd == null) return;
 
         Color color = wd.cardColor;
+        const float CH = 290f;
+
         var card = CreateUI(wd.displayName, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            pos, new Vector2(cardW, 340f));
+            pos, new Vector2(cardW, CH));
         var img = card.AddComponent<Image>();
-        img.sprite = whiteSprite;
-        img.color = new Color(0.13f, 0.13f, 0.15f, 0.98f);
+        img.sprite = CardFaceSprite(cardW);
+        img.color = Color.white;
 
         var outline = card.AddComponent<Outline>();
-        outline.effectColor = color;
+        outline.effectColor = new Color(color.r, color.g, color.b, 0.75f);
         outline.effectDistance = new Vector2(2f, -2f);
 
         var btn = card.AddComponent<Button>();
         btn.targetGraphic = img;
-        padBtns.Add(btn);   // 【v0.2de】手柄顺序 = 创建顺序 = 数字键顺序
+        padBtns.Add(btn);
         var colors = btn.colors;
-        colors.highlightedColor = new Color(0.92f, 0.9f, 0.86f, 1f);
-        colors.pressedColor = new Color(0.75f, 0.72f, 0.68f, 1f);
+        colors.highlightedColor = new Color(0.94f, 0.93f, 0.90f, 1f);
+        colors.pressedColor = new Color(0.76f, 0.74f, 0.70f, 1f);
         btn.colors = colors;
         btn.onClick.AddListener(onClick);
-        btn.onClick.AddListener(UiSfx.Click);   // 【P2.5-80】UI 点击音
+        btn.onClick.AddListener(UiSfx.Click);
 
-        // 字号随卡宽收一档，避免窄卡溢出
+        // 弹出感：悬停探针 + 柔光层（和增益卡同一套）
+        var hv = card.AddComponent<UICardHover>();
+        hv.index = cardObjs.Count;
+        hv.onHover = OnHoverCard;
+        cardObjs.Add(card);
+        cardBaseY.Add(pos.y);
+
+        var glow = CreateUI("Glow", card.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(cardW + 28f, CH + 28f));
+        var glowImg = glow.AddComponent<Image>();
+        glowImg.sprite = CardGlowSprite(cardW);
+        glowImg.color = new Color(color.r, color.g, color.b, 0.95f);
+        glowImg.raycastTarget = false;
+        glowImg.enabled = false;
+        cardGlows.Add(glowImg);
+
         int titleSize = cardW >= 215f ? 24 : (cardW >= 185f ? 21 : 18);
         int modeSize = cardW >= 200f ? 12 : 11;
         int valueSize = cardW >= 215f ? 34 : 29;
         int descSize = cardW >= 215f ? 14 : 13;
         int smallSize = cardW >= 200f ? 11 : 10;
 
-        // 顶部色条（等价于增益卡的稀有度丝带）
+        // 顶部色条（距顶 12、高 6、左右各缩 16）
         var bar = CreateUI("Bar", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -14f), new Vector2(cardW - 32f, 5f));
+            new Vector2(0f, -15f), new Vector2(cardW - 32f, 6f));
         var barImg = bar.AddComponent<Image>();
         barImg.sprite = whiteSprite;
         barImg.color = color;
         barImg.raycastTarget = false;
 
-        // 枪名
+        // 枪名（中心距顶 32）
         var t = CreateLabel(card.transform, "T", wd.displayName, titleSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-        SetRect(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(cardW - 16f, 32f));
+        SetRect(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -32f), new Vector2(cardW - 16f, 32f));
 
-        // 射击模式 · 射速
+        // 模式 · 射速（中心 62）
         var mode = CreateLabel(card.transform, "Mode", FireModeLine(wd), modeSize, FontStyle.Bold, color, TextAnchor.MiddleCenter);
-        SetRect(mode.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -66f), new Vector2(cardW - 16f, 20f));
+        SetRect(mode.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -62f), new Vector2(cardW - 16f, 20f));
 
-        // 大数值：伤害（爆炸枪显示爆炸伤害）
+        // 大数值（中心 92）＋ 小标签（中心 122）
         float dmg = wd.damage > 0f ? wd.damage : wd.explosionDamage;
-        string dmgText = dmg > 0f ? (Mathf.Abs(dmg - Mathf.Round(dmg)) < 0.01f ? Mathf.RoundToInt(dmg).ToString() : dmg.ToString("0.#")) : "—";
+        string dmgText = dmg > 0f
+            ? (Mathf.Abs(dmg - Mathf.Round(dmg)) < 0.01f ? Mathf.RoundToInt(dmg).ToString() : dmg.ToString("0.#"))
+            : "—";
         var val = CreateLabel(card.transform, "Dmg", dmgText, valueSize, FontStyle.Bold,
             new Color(0.498f, 0.878f, 0.541f), TextAnchor.MiddleCenter);
-        SetRect(val.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -98f), new Vector2(cardW - 16f, valueSize + 8f));
+        SetRect(val.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(cardW - 16f, valueSize + 6f));
 
         var valLabel = CreateLabel(card.transform, "DmgLabel", wd.damage > 0f ? "伤害 / 发" : "爆炸伤害",
             smallSize, FontStyle.Normal, new Color(0.60f, 0.63f, 0.68f), TextAnchor.MiddleCenter);
-        SetRect(valLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -128f), new Vector2(cardW - 16f, 16f));
+        SetRect(valLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -122f), new Vector2(cardW - 16f, 16f));
 
-        // 描述：只取第一行（第二行"XX 基底"与卡名重复），最多两行，超了缩字
+        // 描述：上沿锚点，从距顶 136 开始，最多两行，超了缩字
         string descText = wd.description ?? "";
         int nl = descText.IndexOf('\n');
         if (nl > 0) descText = descText.Substring(0, nl);
 
         var d = CreateLabel(card.transform, "D", descText, descSize, FontStyle.Normal,
             new Color(0.86f, 0.85f, 0.83f), TextAnchor.UpperCenter);
-        SetRect(d.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -146f), new Vector2(cardW - 20f, 46f));
+        PlaceTop(d.rectTransform, 136f, cardW - 20f, 46f);
         d.horizontalOverflow = HorizontalWrapMode.Wrap;
         d.verticalOverflow = VerticalWrapMode.Overflow;
 
-        // 两行容限（Unity 行高 ≈ 1.45 em）
         for (int fs = descSize; fs > 9; fs--)
         {
             d.fontSize = fs;
-            if (d.preferredHeight <= 2f * fs * 1.45f + 6f) break;
+            if (d.preferredHeight <= 2f * fs * 1.45f + 4f) break;
         }
 
-        // 分隔线
+        // 分隔线（距顶 190）
         var line = CreateUI("Line", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -200f), new Vector2(cardW - 40f, 1f));
+            new Vector2(0f, -190f), new Vector2(cardW - 40f, 1f));
         var lineImg = line.AddComponent<Image>();
         lineImg.sprite = whiteSprite;
         lineImg.color = new Color(1f, 1f, 1f, 0.14f);
         lineImg.raycastTarget = false;
 
-        // 用法（金黄，最重要的一行）
+        // 用法（中心 202，金黄）
         var usage = CreateLabel(card.transform, "Usage", UsageLine(wd), cardW >= 200f ? 12 : 11, FontStyle.Bold,
             new Color(0.95f, 0.83f, 0.51f), TextAnchor.MiddleCenter);
-        SetRect(usage.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -214f), new Vector2(cardW - 16f, 20f));
+        SetRect(usage.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -202f), new Vector2(cardW - 16f, 20f));
 
-        // 弹药消耗
+        // 弹药（中心 224）
         var cost = CreateLabel(card.transform, "Cost", "每发消耗 " + wd.ammoCost.ToString("0.##") + " 材料",
             smallSize, FontStyle.Normal, new Color(0.60f, 0.63f, 0.68f), TextAnchor.MiddleCenter);
-        SetRect(cost.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -238f), new Vector2(cardW - 16f, 18f));
+        SetRect(cost.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -224f), new Vector2(cardW - 16f, 18f));
 
-        // 穿透 / 爆炸 / 射程 / 元素
+        // 穿透 / 爆炸 / 射程 / 元素（中心 244）
         var tags = CreateLabel(card.transform, "Tags", TagLine(wd), smallSize, FontStyle.Normal,
             new Color(0.62f, 0.74f, 0.86f), TextAnchor.MiddleCenter);
-        SetRect(tags.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -260f), new Vector2(cardW - 16f, 18f));
+        SetRect(tags.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -244f), new Vector2(cardW - 16f, 18f));
 
-        // 底部：只留「融合材料」一个名词（枪名已在标题，不再重复）
-        string matOnly = MaterialOnly(fusionNote);
-        if (!string.IsNullOrEmpty(matOnly))
+        // 卡底：只给融合卡显示「用的什么材料」（基础枪那一行语义不对，已删）
+        if (!string.IsNullOrEmpty(materialName))
         {
             var dot = CreateUI("MatDot", card.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(-(cardW * 0.5f) + 34f, -290f), new Vector2(8f, 8f));
+                new Vector2(-(cardW * 0.5f) + 36f, -266f), new Vector2(7f, 7f));
             var dotImg = dot.AddComponent<Image>();
             dotImg.sprite = whiteSprite;
             dotImg.color = color;
             dotImg.raycastTarget = false;
 
-            var f = CreateLabel(card.transform, "F", matOnly, smallSize, FontStyle.Bold,
+            var f = CreateLabel(card.transform, "F", materialName, smallSize, FontStyle.Bold,
                 new Color(0.95f, 0.80f, 0.42f), TextAnchor.MiddleLeft);
             SetRect(f.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(8f, -284f), new Vector2(cardW - 56f, 20f));
+                new Vector2(6f, -260f), new Vector2(cardW - 52f, 18f));
             f.supportRichText = true;
         }
 
-        // "新"角标
         if (isNew)
         {
             var nb = CreateLabel(card.transform, "NEW", "新", 18, FontStyle.Bold,
@@ -681,7 +710,7 @@ public class GunSelectUI : MonoBehaviour
         }
     }
 
-    /// <summary>射击模式 + 射速，例：连发 · 每秒 5 发 / 单发 · 每 0.6 秒一发 / 持续 · 按住一直喷</summary>
+    /// <summary>射击模式 + 射速：连发 · 每秒 5 发 / 单发 · 每 0.6 秒一发 / 持续 · 按住一直喷</summary>
     string FireModeLine(WeaponDefinition d)
     {
         float iv = Mathf.Max(0.01f, d.fireInterval);
@@ -716,15 +745,123 @@ public class GunSelectUI : MonoBehaviour
         return string.Join(" · ", parts.ToArray());
     }
 
-    /// <summary>把「+ 破片核心 → 破片霰弹」压成「破片核心」——枪名已在标题，不重复。</summary>
-    string MaterialOnly(string fusionNote)
+    /// <summary>上沿锚点定位（修「标签与描述重叠」）。</summary>
+    void PlaceTop(RectTransform rt, float yFromTop, float w, float h)
     {
-        if (string.IsNullOrEmpty(fusionNote)) return "";
-        if (fusionNote.IndexOf("<color=") >= 0) return "";   // 「N 条未解锁路线」这类提示不进卡底
-        int arrow = fusionNote.IndexOf('→');
-        if (arrow > 0) fusionNote = fusionNote.Substring(0, arrow);
-        fusionNote = fusionNote.Trim().TrimStart('+').Trim();
-        return fusionNote;
+        rt.anchorMin = new Vector2(0.5f, 1f);
+        rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0.5f, 1f);
+        rt.anchoredPosition = new Vector2(0f, -yFromTop);
+        rt.sizeDelta = new Vector2(w, h);
+    }
+
+    void OnHoverCard(int idx)
+    {
+        if (hoverCard == idx) return;
+        hoverCard = idx;
+        ApplyCardHighlight();
+    }
+
+    /// <summary>选中/悬停：放大 1.04 + 上浮 7 + 柔光（与增益卡一致）。</summary>
+    void ApplyCardHighlight()
+    {
+        for (int i = 0; i < cardObjs.Count; i++)
+        {
+            if (cardObjs[i] == null) continue;
+            bool on = (i == hoverCard);
+            var rt = cardObjs[i].GetComponent<RectTransform>();
+            float baseY = i < cardBaseY.Count ? cardBaseY[i] : 0f;
+            rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, baseY + (on ? 7f : 0f));
+            cardObjs[i].transform.localScale = on ? new Vector3(1.04f, 1.04f, 1f) : Vector3.one;
+            if (i < cardGlows.Count && cardGlows[i] != null) cardGlows[i].enabled = on;
+        }
+    }
+
+    /// <summary>材料 id → 显示名。</summary>
+    string MaterialName(string matId)
+    {
+        WeaponDatabase db = Database;
+        if (db == null || db.materials == null || string.IsNullOrEmpty(matId)) return "";
+        for (int i = 0; i < db.materials.Count; i++)
+        {
+            var m = db.materials[i];
+            if (m != null && m.id == matId) return m.displayName;
+        }
+        return "";
+    }
+
+    // ---------- 程序化卡面 ----------
+
+    static readonly System.Collections.Generic.Dictionary<int, Sprite> faceCache =
+        new System.Collections.Generic.Dictionary<int, Sprite>();
+
+    static float RoundedDist(float x, float y, float w, float h, float r)
+    {
+        float qx = Mathf.Abs(x - w * 0.5f) - (w * 0.5f - r);
+        float qy = Mathf.Abs(y - h * 0.5f) - (h * 0.5f - r);
+        float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+        float d = Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        return -d;
+    }
+
+    /// <summary>卡面：圆角 10 + 垂直渐变 (38,45,58)→(16,19,25)，按卡宽缓存。</summary>
+    static Sprite CardFaceSprite(float cardW)
+    {
+        int W = Mathf.RoundToInt(cardW), H = 290;
+        Sprite cached;
+        if (faceCache.TryGetValue(W, out cached) && cached != null) return cached;
+
+        Color top = new Color(0.149f, 0.176f, 0.227f);
+        Color bot = new Color(0.063f, 0.075f, 0.098f);
+        var px = new Color32[W * H];
+        for (int y = 0; y < H; y++)
+        {
+            Color baseC = Color.Lerp(bot, top, (float)y / (H - 1));
+            int row = y * W;
+            for (int x = 0; x < W; x++)
+            {
+                float d = RoundedDist(x + 0.5f, y + 0.5f, W, H, 10f);
+                if (d <= -1.2f) { px[row + x] = new Color32(0, 0, 0, 0); continue; }
+                px[row + x] = new Color(baseC.r, baseC.g, baseC.b, Mathf.Clamp01(d + 0.6f));
+            }
+        }
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
+        tex.SetPixels32(px);
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        var sp = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
+        faceCache[W] = sp;
+        return sp;
+    }
+
+    static readonly System.Collections.Generic.Dictionary<int, Sprite> glowCache =
+        new System.Collections.Generic.Dictionary<int, Sprite>();
+
+    /// <summary>选中柔光：圆角环形，中间透明。</summary>
+    static Sprite CardGlowSprite(float cardW)
+    {
+        int W = Mathf.RoundToInt(cardW) + 28, H = 290 + 28;
+        Sprite cached;
+        if (glowCache.TryGetValue(W, out cached) && cached != null) return cached;
+
+        var px = new Color32[W * H];
+        for (int y = 0; y < H; y++)
+        {
+            int row = y * W;
+            for (int x = 0; x < W; x++)
+            {
+                float d = RoundedDist(x + 0.5f, y + 0.5f, W, H, 18f);
+                float t = (d - 2f) / 10f;
+                px[row + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Exp(-t * t) - 0.18f));
+            }
+        }
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
+        tex.SetPixels32(px);
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        var sp = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
+        glowCache[W] = sp;
+        return sp;
     }
 
     Font LoadChineseFont()

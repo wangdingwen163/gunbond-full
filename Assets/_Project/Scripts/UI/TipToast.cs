@@ -247,7 +247,12 @@ public class TipToast : MonoBehaviour
         brt.offsetMin = Vector2.zero;
         brt.offsetMax = Vector2.zero;
 
-        // 左侧类型色条
+        // 【v0.2dr】卡面换成「圆角 12 + 垂直渐变 + 顶部 1px 高光」的一张贴图，不再是纯色板
+        bg.sprite = ToastBgSprite();
+        bg.color = Color.white;
+        bg.type = Image.Type.Simple;
+
+        // 左侧类型色条（圆角、贴边）
         accentBar = Card(root.transform, "Accent", GoldColor);
         var art = accentBar.rectTransform;
         art.anchorMin = new Vector2(0f, 0f);
@@ -273,8 +278,48 @@ public class TipToast : MonoBehaviour
         label.raycastTarget = false;
         label.supportRichText = true;
 
+        // 文字投影：浅色小字压在深底上本来就糊，加一层偏移阴影拉出层次
+        var sh = label.gameObject.AddComponent<Shadow>();
+        sh.effectColor = new Color(0f, 0f, 0f, 0.65f);
+        sh.effectDistance = new Vector2(1f, -1f);
+
         root.SetActive(false);
     }
+
+    /// <summary>【v0.2dr】提示框底：400x40、圆角 12、上亮下暗渐变、顶部 1px 高光。</summary>
+    static Sprite ToastBgSprite()
+    {
+        if (s_bg != null) return s_bg;
+        const int W = 400, H = 40;
+        var px = new Color32[W * H];
+        Color top = new Color(0.152f, 0.168f, 0.203f);
+        Color bot = new Color(0.094f, 0.102f, 0.125f);
+        for (int y = 0; y < H; y++)
+        {
+            Color baseC = Color.Lerp(bot, top, (float)y / (H - 1));
+            int row = y * W;
+            for (int x = 0; x < W; x++)
+            {
+                float qx = Mathf.Abs(x + 0.5f - W * 0.5f) - (W * 0.5f - 12f);
+                float qy = Mathf.Abs(y + 0.5f - H * 0.5f) - (H * 0.5f - 12f);
+                float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
+                float d = -(Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - 12f);
+                if (d <= -1.2f) { px[row + x] = new Color32(0, 0, 0, 0); continue; }
+                Color c = baseC;
+                // 顶部内侧 1px 高光
+                if (y > H - 3.2f && y < H - 1.2f) c = Color.Lerp(c, Color.white, 0.10f);
+                px[row + x] = new Color(c.r, c.g, c.b, Mathf.Clamp01(d + 0.6f));
+            }
+        }
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
+        tex.SetPixels32(px);
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        s_bg = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
+        return s_bg;
+    }
+
+    static Sprite s_bg;
 
     // ---------------------------------------------------------------- 每帧
 
