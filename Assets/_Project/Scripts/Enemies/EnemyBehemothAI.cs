@@ -128,6 +128,7 @@ public class EnemyBehemothAI : MonoBehaviour
     float wallLogAt;
     float ringLogAt;
     float clampLogAt;
+    float ringClampLogAt;
     /// <summary>【v0.2er · 验收】整场战斗里巨像离场地中心的最大坐标（应恒 ≤ 38.6）。</summary>
     float maxBound;
 
@@ -152,7 +153,9 @@ public class EnemyBehemothAI : MonoBehaviour
         if (Mathf.Abs(cx - p.x) < 0.001f && Mathf.Abs(cz - p.z) < 0.001f) return;
         Vector3 np = new Vector3(cx, p.y, cz);
         transform.position = np;
-        if (nav != null && nav.enabled && nav.isOnNavMesh) nav.Warp(np);
+        // 【v0.2es】必须写 nav.nextPosition：NavMeshAgent 有自己的内部更新，
+        //   只改 transform 会被它在同一帧覆盖回去（实测日志 边界峰值 38.73 > 上限 38.60）。
+        if (nav != null && nav.enabled && nav.isOnNavMesh) nav.nextPosition = np;
         if (Time.time - clampLogAt > 2f)
         {
             clampLogAt = Time.time;
@@ -345,7 +348,7 @@ public class EnemyBehemothAI : MonoBehaviour
         if (System.Environment.GetEnvironmentVariable("GB_H_CHARGETEST") == "1")
         {
             // 先把巨像搬到离东墙 4.6m 处（34），再把目标推到墙外 20m ⇒ 冲锋必然撞到边界
-            Vector3 nearWall = new Vector3(36f, chargeStart.y, 0f);   // 墙内合法位置，让冲锋真的撞过去
+            Vector3 nearWall = new Vector3(38.2f, chargeStart.y, 0f);  // 贴墙（墙距 1.3m），验环收口 + 钳制
             transform.position = nearWall;
             if (nav != null && nav.isOnNavMesh) nav.Warp(nearWall);
             chargeStart = nearWall;
@@ -513,7 +516,24 @@ public class EnemyBehemothAI : MonoBehaviour
         if (ring == null) return;
         if (ring.activeSelf != on) ring.SetActive(on);
         // Decal 环的网格半径是 1 ⇒ 缩放值 = 世界半径（旧cylinder 是直径，所以这里 ×0.5）
-        if (on) ring.transform.localScale = new Vector3(diameter * 0.5f, 1f, diameter * 0.5f);
+        if (on)
+        {
+            // 【v0.2es】环半径不许超出墙内可用空间：贴墙时冲锋预警环（1.6m）会铺到墙外虚空。
+            //   砸地环另有「离墙 < 3.5m 不起震荡」的前置门槛，正常不会触发这里。
+            float r = diameter * 0.5f;
+            float allow = WallDist() - 0.05f;
+            if (r > allow)
+            {
+                r = Mathf.Max(0.5f, allow);
+                if (Time.time - ringClampLogAt > 2f)
+                {
+                    ringClampLogAt = Time.time;
+                    Debug.Log("[BEHEMOTH] 环收到墙内：外半径 " + (diameter * 0.5f).ToString("F2")
+                        + " -> " + r.ToString("F2") + "（墙距 " + WallDist().ToString("F2") + "）");
+                }
+            }
+            ring.transform.localScale = new Vector3(r, 1f, r);
+        }
         // 【v0.2eo · 验收】满圈时打一次真实几何：外半径 / 内半径 / 带宽（都从 scale 反算，不是写死的漂亮数字）
         if (on && diameter >= slamRadius * 2f - 0.01f && Time.time - ringLogAt > 5f)
         {
