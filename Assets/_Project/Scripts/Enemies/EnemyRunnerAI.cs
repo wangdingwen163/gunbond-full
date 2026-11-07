@@ -36,6 +36,7 @@ public class EnemyRunnerAI : MonoBehaviour
     float dashSpeed;
     bool bumped;
     Vector3 dashTarget;
+    float clampLogAt;
 
     EnemyMovement mv;
     NavMeshAgent nav;
@@ -167,7 +168,7 @@ public class EnemyRunnerAI : MonoBehaviour
                     bumped = true;
                     bumps++;
                 }
-                if (t >= dashTime)
+                if (t >= dashTime || ReachedTarget())
                     BeginRecover();
                 break;
 
@@ -190,11 +191,40 @@ public class EnemyRunnerAI : MonoBehaviour
                 break;
         }
 
+        ClampToArena();
+
         if (Time.time - lastSummary >= SummaryEvery)
         {
             lastSummary = Time.time;
             Debug.Log("[RUNNER] 冲刺累计 " + dashes + " 次 · 冲撞 " + bumps + " 次");
         }
+    }
+
+    /// <summary>【v0.2er】和巨像同一根因：冲刺期间 `EnemyMovement` 关掉、按锁定点跑固定时长，
+    ///   玩家贴墙时突袭兵会冲过墙（NavMesh ±43 / 墙内面 39.5）。每帧硬钳到 38.6 + 到点即停。</summary>
+    void ClampToArena()
+    {
+        const float Limit = 38.6f;
+        Vector3 p = transform.position;
+        float cx = Mathf.Clamp(p.x, -Limit, Limit);
+        float cz = Mathf.Clamp(p.z, -Limit, Limit);
+        if (Mathf.Abs(cx - p.x) < 0.001f && Mathf.Abs(cz - p.z) < 0.001f) return;
+        Vector3 np = new Vector3(cx, p.y, cz);
+        transform.position = np;
+        if (nav != null && nav.enabled && nav.isOnNavMesh) nav.Warp(np);
+        if (Time.time - clampLogAt > 2f)
+        {
+            clampLogAt = Time.time;
+            Debug.Log("[RUNNER] 越界拦截 (" + p.x.ToString("F1") + "," + p.z.ToString("F1")
+                + ") -> (" + cx.ToString("F1") + "," + cz.ToString("F1") + ")");
+        }
+    }
+
+    bool ReachedTarget()
+    {
+        Vector3 a = transform.position; a.y = 0f;
+        Vector3 b = dashTarget; b.y = 0f;
+        return Vector3.Distance(a, b) <= 0.7f;
     }
 
     void BeginDash(float dist)

@@ -127,12 +127,42 @@ public class EnemyBehemothAI : MonoBehaviour
     const float SlamRingInnerRatio = 0.86f;
     float wallLogAt;
     float ringLogAt;
+    float clampLogAt;
 
     /// <summary>【v0.2eo】到最近一面墙的水平距离（m）。用于判断「这个位置砸地环会不会铺出墙外」。</summary>
     float WallDist()
     {
         Vector3 p = transform.position;
         return Mathf.Min(ArenaHalf - Mathf.Abs(p.x), ArenaHalf - Mathf.Abs(p.z));
+    }
+
+    /// <summary>【v0.2er】越界拦截：冲锋那 0.7s 里 `EnemyMovement` 是关着的（`mv.enabled=false`，
+    ///   否则它会每 0.15s 把目标改回玩家 = 追踪弹），nav 只按起冲时锁定的点跑固定时长 ⇒ 玩家贴墙时
+    ///   巨像会冲过头、站到墙外（NavMesh 烘到 ±43，而墙内面只有 39.5）。每帧硬钳到 38.6（与玩家同口径）。
+    ///   同时 Charge 阶段改成「到点即停」，不再靠计时器跑满。</summary>
+    void ClampToArena()
+    {
+        const float Limit = 38.6f;
+        Vector3 p = transform.position;
+        float cx = Mathf.Clamp(p.x, -Limit, Limit);
+        float cz = Mathf.Clamp(p.z, -Limit, Limit);
+        if (Mathf.Abs(cx - p.x) < 0.001f && Mathf.Abs(cz - p.z) < 0.001f) return;
+        Vector3 np = new Vector3(cx, p.y, cz);
+        transform.position = np;
+        if (nav != null && nav.enabled && nav.isOnNavMesh) nav.Warp(np);
+        if (Time.time - clampLogAt > 2f)
+        {
+            clampLogAt = Time.time;
+            Debug.Log("[BEHEMOTH] 越界拦截 (" + p.x.ToString("F1") + "," + p.z.ToString("F1")
+                + ") -> (" + cx.ToString("F1") + "," + cz.ToString("F1") + ")");
+        }
+    }
+
+    bool ReachedTarget()
+    {
+        Vector3 a = transform.position; a.y = 0f;
+        Vector3 b = chargeTarget; b.y = 0f;
+        return Vector3.Distance(a, b) <= 0.9f;
     }
 
     void BindPlayer(GameObject pgo)
@@ -232,7 +262,7 @@ public class EnemyBehemothAI : MonoBehaviour
                     KnockPlayer(chargeKnockback, 0.2f);
                     Debug.Log("[BEHEMOTH] 冲锋撞到玩家 dist=" + dist.ToString("F2") + " -> 击退 1.2m");
                 }
-                if (t >= chargeTime) BeginChargeRecover();
+                if (t >= chargeTime || ReachedTarget()) BeginChargeRecover();
                 break;
 
             case Phase.ChargeRecover:
@@ -275,6 +305,8 @@ public class EnemyBehemothAI : MonoBehaviour
                 break;
         }
 
+        ClampToArena();
+
         if (Time.time - lastSummary >= SummaryEvery)
         {
             lastSummary = Time.time;
@@ -304,6 +336,19 @@ public class EnemyBehemothAI : MonoBehaviour
         chargeStart = transform.position;
         chargeTarget = pl.position;
         chargeTarget.y = transform.position.y;
+        // 【v0.2er · 自测】GB_H_CHARGETEST=1：把目标硬推到 30m 外（必然越界），
+        //   用来证明越界拦截真的生效
+        if (System.Environment.GetEnvironmentVariable("GB_H_CHARGETEST") == "1")
+        {
+            // 先把巨像搬到离东墙 4.6m 处（34），再把目标推到墙外 20m ⇒ 冲锋必然撞到边界
+            Vector3 nearWall = new Vector3(41f, chargeStart.y, 0f);   // 直接放到墙外 1.5m，验证拦截
+            transform.position = nearWall;
+            if (nav != null && nav.isOnNavMesh) nav.Warp(nearWall);
+            chargeStart = nearWall;
+            chargeTarget = new Vector3(60f, nearWall.y, 0f);
+            Debug.Log("[BEHEMOTH] 自测 GB_H_CHARGETEST：目标推到 " + chargeTarget.x.ToString("F1")
+                + "," + chargeTarget.z.ToString("F1"));
+        }
 
         if (mv != null)
         {
