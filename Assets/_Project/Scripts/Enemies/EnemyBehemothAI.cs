@@ -128,6 +128,8 @@ public class EnemyBehemothAI : MonoBehaviour
     float wallLogAt;
     float ringLogAt;
     float clampLogAt;
+    /// <summary>【v0.2er · 验收】整场战斗里巨像离场地中心的最大坐标（应恒 ≤ 38.6）。</summary>
+    float maxBound;
 
     /// <summary>【v0.2eo】到最近一面墙的水平距离（m）。用于判断「这个位置砸地环会不会铺出墙外」。</summary>
     float WallDist()
@@ -144,6 +146,7 @@ public class EnemyBehemothAI : MonoBehaviour
     {
         const float Limit = 38.6f;
         Vector3 p = transform.position;
+        maxBound = Mathf.Max(maxBound, Mathf.Max(Mathf.Abs(p.x), Mathf.Abs(p.z)));
         float cx = Mathf.Clamp(p.x, -Limit, Limit);
         float cz = Mathf.Clamp(p.z, -Limit, Limit);
         if (Mathf.Abs(cx - p.x) < 0.001f && Mathf.Abs(cz - p.z) < 0.001f) return;
@@ -311,7 +314,8 @@ public class EnemyBehemothAI : MonoBehaviour
         {
             lastSummary = Time.time;
             Debug.Log("[BEHEMOTH] 冲锋 " + Charges + " 次 · 震荡 " + Slams + " 次 · 震荡命中 " + SlamHits
-                + " 次 · 冲撞击退 " + ChargeKnockbacks + " 次");
+                + " 次 · 冲撞击退 " + ChargeKnockbacks + " 次"
+                + " · 边界峰值 " + maxBound.ToString("F2") + "（上限 38.60）");
         }
     }
 
@@ -341,7 +345,7 @@ public class EnemyBehemothAI : MonoBehaviour
         if (System.Environment.GetEnvironmentVariable("GB_H_CHARGETEST") == "1")
         {
             // 先把巨像搬到离东墙 4.6m 处（34），再把目标推到墙外 20m ⇒ 冲锋必然撞到边界
-            Vector3 nearWall = new Vector3(41f, chargeStart.y, 0f);   // 直接放到墙外 1.5m，验证拦截
+            Vector3 nearWall = new Vector3(36f, chargeStart.y, 0f);   // 墙内合法位置，让冲锋真的撞过去
             transform.position = nearWall;
             if (nav != null && nav.isOnNavMesh) nav.Warp(nearWall);
             chargeStart = nearWall;
@@ -401,7 +405,9 @@ public class EnemyBehemothAI : MonoBehaviour
     void BeginChargeRecover()
     {
         Debug.Log("[BEHEMOTH] 冲锋结束 位移=" + Vector3.Distance(transform.position, chargeStart).ToString("F2")
-            + "m 剩余距离=" + Vector3.Distance(transform.position, pl.position).ToString("F2") + "m");
+            + "m 剩余距离=" + Vector3.Distance(transform.position, pl.position).ToString("F2") + "m"
+            + " 收招位置=(" + transform.position.x.ToString("F2") + "," + transform.position.z.ToString("F2") + ")"
+            + " 边界峰值=" + maxBound.ToString("F2"));
         phase = Phase.ChargeRecover;
         t = 0f;
         EndCharge();
