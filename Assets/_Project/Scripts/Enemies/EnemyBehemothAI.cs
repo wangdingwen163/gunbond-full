@@ -120,6 +120,21 @@ public class EnemyBehemothAI : MonoBehaviour
         //   ⇒ 改为 SetRing 里按需创建（见下）
     }
 
+    /// <summary>墙内面（PlayerMovement.LIMIT 38.6 再留 0.9m 余量）——和场地边界同一口径。</summary>
+    const float ArenaHalf = 39.5f;
+    /// <summary>【v0.2eo · B】砸地环的环带内径比：0.86 → 带宽 = 外半径 × 0.14 = 0.49m。
+    ///   旧值 0.55 → 带宽 1.58m，贴墙时 31% 面积铺进墙外虚空。</summary>
+    const float SlamRingInnerRatio = 0.86f;
+    float wallLogAt;
+    float ringLogAt;
+
+    /// <summary>【v0.2eo】到最近一面墙的水平距离（m）。用于判断「这个位置砸地环会不会铺出墙外」。</summary>
+    float WallDist()
+    {
+        Vector3 p = transform.position;
+        return Mathf.Min(ArenaHalf - Mathf.Abs(p.x), ArenaHalf - Mathf.Abs(p.z));
+    }
+
     void BindPlayer(GameObject pgo)
     {
         pl = pgo.transform;
@@ -136,7 +151,9 @@ public class EnemyBehemothAI : MonoBehaviour
     ///   （不继承怪的缩放/旋转）—— 克隆体也不会把这个环复制走。</summary>
     void BuildRing()
     {
-        ring = RingMesh.Spawn("BehemothSlamRing", transform, Mat(), 0.4f, 0.55f, 0.03f, RingMesh.RingMode.Decal);
+        // 【v0.2eo · B】innerRatio 0.55 -> 0.86：环带从 1.58m 收到 0.49m（外半径仍 = slamRadius 3.5m）。
+        //   原来 1.93~3.5m 的宽红带贴墙时 31% 面积铺进墙外虚空，俯视看就是「红边压出场地」。
+        ring = RingMesh.Spawn("BehemothSlamRing", transform, Mat(), 0.4f, SlamRingInnerRatio, 0.03f, RingMesh.RingMode.Decal);
         if (ring != null) ring.AddComponent<TempVisual>();   // 【v0.2dd】标记：克隆时按组件清空
         if (ring == null) return;
         ring.SetActive(false);
@@ -175,11 +192,20 @@ public class EnemyBehemothAI : MonoBehaviour
                 if (mv != null) mv.roleSpeedMul = 1f;
                 CacheBaseSpeed();
                 SetRing(false, 0.8f);
-                if (dist <= slamRange && slamCd <= 0f)
+                // 【v0.2eo · C】贴墙不起震荡：环外半径 = slamRadius(3.5m)，离墙不足一个环半径时
+                //   环必然铺进墙外虚空 → 改为只冲锋（冲锋把玩家从墙边撞开，压力不丢）。
+                bool wallOk = WallDist() >= slamRadius;
+                if (dist <= slamRange && slamCd <= 0f && wallOk)
                 {
                     BeginSlamWindup();
                 }
-                else if (dist <= chargeTrigger && dist >= chargeMinRange && chargeCd <= 0f)
+                else if (dist <= slamRange && slamCd <= 0f && !wallOk && Time.time - wallLogAt > 3f)
+                {
+                    wallLogAt = Time.time;
+                    Debug.Log("[BEHEMOTH] 贴墙不砸地：墙距 " + WallDist().ToString("F2")
+                        + "m < 环半径 " + slamRadius.ToString("F1") + "m -> 只冲锋");
+                }
+                else if (dist <= chargeTrigger && (dist >= chargeMinRange || !wallOk) && chargeCd <= 0f)
                 {
                     BeginChargeWindup(dist);
                 }
@@ -437,6 +463,15 @@ public class EnemyBehemothAI : MonoBehaviour
         if (ring.activeSelf != on) ring.SetActive(on);
         // Decal 环的网格半径是 1 ⇒ 缩放值 = 世界半径（旧cylinder 是直径，所以这里 ×0.5）
         if (on) ring.transform.localScale = new Vector3(diameter * 0.5f, 1f, diameter * 0.5f);
+        // 【v0.2eo · 验收】满圈时打一次真实几何：外半径 / 内半径 / 带宽（都从 scale 反算，不是写死的漂亮数字）
+        if (on && diameter >= slamRadius * 2f - 0.01f && Time.time - ringLogAt > 5f)
+        {
+            ringLogAt = Time.time;
+            float outer = diameter * 0.5f;
+            Debug.Log("[BEHEMOTH] 砸地环满圈：外半径 " + outer.ToString("F2") + "m · 内半径 "
+                + (outer * SlamRingInnerRatio).ToString("F2") + "m · 带宽 "
+                + (outer * (1f - SlamRingInnerRatio)).ToString("F2") + "m");
+        }
     }
 
     void OnDestroy()
