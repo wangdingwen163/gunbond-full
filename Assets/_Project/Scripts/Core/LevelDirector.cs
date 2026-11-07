@@ -70,7 +70,7 @@ public class LevelDirector : MonoBehaviour
 
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2ep";
+    public const string RunVersion = "0.2eq";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -322,6 +322,7 @@ public class LevelDirector : MonoBehaviour
     /// <summary>【v0.2ep】首领血条总宽 —— 之前 800 这个数字散在容器/底座/轨道/分段公式四处，
     ///   改一个漏三个，统一收到这里。缩到 640（-20%）。</summary>
     const float BossBarW = 640f;
+    bool hairLogged;
     // 【v0.2ei】A 方案：名字靠左（暖白 · 字距 2 · 1px 描边），数字靠右（19px 三段色）
     SpacedText bossNameLabel;
     Text bossNum;
@@ -1767,16 +1768,31 @@ public class LevelDirector : MonoBehaviour
         float nameW = bossNameLabel != null ? bossNameLabel.Width : 0f;
         float numW = bossNum != null ? bossNum.preferredWidth : 0f;
         if (numW < 1f) numW = 92f;
-        float x0 = 8f + nameW + 18f;               // 名字右缘 + 18
-        float x1 = 800f - 8f - numW - 18f;         // 数字左缘 - 18
+        // 【v0.2eq 修】这里原来写死 800f / -26f —— 血条缩到 640x40 后，每帧刷新又把发丝线
+        //   拉回旧坐标：右端按 800 算 ⇒ 顶到数字背后、视觉上「没居中」，垂直也低 5 单位。
+        //   一律改用 BossBarW 与新的内部偏移（左右各 7，间距 14，y = -21 与数字同一中线）。
+        float x0 = 7f + nameW + 14f;               // 名字右缘 + 14
+        float x1 = BossBarW - 7f - numW - 14f;     // 数字左缘 - 14
         if (bossHair != null)
         {
-            bool on = x1 - x0 >= 24f;
+            bool on = x1 - x0 >= 20f;
             bossHair.gameObject.SetActive(on);
             if (on)
             {
-                bossHair.rectTransform.anchoredPosition = new Vector2(x0, -26f);
+                bossHair.rectTransform.anchoredPosition = new Vector2(x0, -21f);
                 bossHair.rectTransform.sizeDelta = new Vector2(x1 - x0, 2f);
+                // 【v0.2eq · 验收】只在拿到真实字宽后打一次：左右留白相等 = 居中
+                if (!hairLogged && nameW > 1f)
+                {
+                    hairLogged = true;
+                    Debug.Log("[首领条·发丝线] nameW=" + nameW.ToString("F0")
+                        + " numW=" + numW.ToString("F0")
+                        + " x0=" + x0.ToString("F0") + " x1=" + x1.ToString("F0")
+                        + " 宽=" + (x1 - x0).ToString("F0")
+                        + " 左留白=" + (x0 - 7f).ToString("F0")
+                        + " 右留白=" + (BossBarW - 7f - x1).ToString("F0")
+                        + " 中线=" + ((x0 + x1) * 0.5f).ToString("F0"));
+                }
             }
         }
     }
@@ -1834,7 +1850,13 @@ public class LevelDirector : MonoBehaviour
             + " size=" + bossBar.GetComponent<RectTransform>().sizeDelta.x.ToString("F0") + "x"
             + bossBar.GetComponent<RectTransform>().sizeDelta.y.ToString("F0")
             + " y=" + bossBar.GetComponent<RectTransform>().anchoredPosition.y.ToString("F0")
-            + " nameFont=" + (bossNameLabel != null ? bossNameLabel.fontSize.ToString() : "-");
+            + " nameFont=" + (bossNameLabel != null ? bossNameLabel.fontSize.ToString() : "-")
+            + " nameW=" + (bossNameLabel != null ? bossNameLabel.Width.ToString("F0") : "-")
+            + " hairX=" + (bossHair != null ? bossHair.rectTransform.anchoredPosition.x.ToString("F0") : "-")
+            + " hairW=" + (bossHair != null ? bossHair.rectTransform.sizeDelta.x.ToString("F0") : "-")
+            + " hairRight=" + (bossHair != null
+                ? (bossHair.rectTransform.anchoredPosition.x + bossHair.rectTransform.sizeDelta.x).ToString("F0")
+                : "-");
     }
 
     void BuildHud()
