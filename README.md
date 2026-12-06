@@ -61,6 +61,12 @@ EULA.md  PRIVACY.md            试玩包随附条款
 [`ASSETS_CREDITS.md`](ASSETS_CREDITS.md)，许可证原文见 [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)。
 本仓库公开仅用于作品展示；如需用于其他用途，请以各资源的原始许可证为准。
 
+## 许可
+
+**代码**采用 MIT 许可，见 [LICENSE](LICENSE) —— 可自由阅读、引用、二次开发，保留版权声明即可。
+**美术与音频资产不适用 MIT**：它们多数来自 KayKit / Kenney 等 CC0 资源包，少量为作者自制，
+逐条来源见 [ASSETS_CREDITS.md](ASSETS_CREDITS.md)，许可证原文见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
+
 ---
 
 王鼎文 · 大连理工大学 软件工程 · 2029 届

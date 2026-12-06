@@ -1,0 +1,31 @@
+MIT License
+
+Copyright (c) 2026 王鼎文 (Dingwen Wang)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+说明 / Note:
+本许可仅覆盖作者本人编写的源代码（Assets/_Project/Scripts、工具脚本等）。
+美术、音频等第三方资源不适用 MIT，其来源与许可见 ASSETS_CREDITS.md 与
+THIRD_PARTY_LICENSES.md；第三方资源的再分发仅限各资源原始许可允许的范围。
+This license covers the source code written by the author only. Third-party
+art and audio assets are governed by their own licenses (see ASSETS_CREDITS.md
+and THIRD_PARTY_LICENSES.md).
