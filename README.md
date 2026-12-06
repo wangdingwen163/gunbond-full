@@ -39,6 +39,20 @@ THIRD_PARTY_LICENSES.md        许可证原文摘录
 EULA.md  PRIVACY.md            试玩包随附条款
 ```
 
+
+## 界面
+
+<table>
+<tr>
+<td width="50%"><img src="docs/shots/ui_fusion.jpg" alt="融合面板"><br><sub><b>融合面板</b>　5 把基础枪 × 6 种材料 = 30 条配方；每条只在数据层改，不动战斗逻辑</sub></td>
+<td width="50%"><img src="docs/shots/ui_codex.jpg" alt="图鉴"><br><sub><b>图鉴</b>　融合 / 敌人 / 材料 / 战绩 / 成就 五页，收集进度与弱点一并给出</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/shots/ui_armory.jpg" alt="军械库"><br><sub><b>军械库</b>　7 节点永久强化，价格与缺口同屏显示（残响不足时给「还差 N」）</sub></td>
+<td width="50%"><img src="docs/shots/ui_levelup.jpg" alt="升级三选一"><br><sub><b>升级三选一</b>　局内成长主入口，选项池按当前构筑加权</sub></td>
+</tr>
+</table>
+
 ## 打开方式
 
 1. 装 Unity **2022.3.62f3c1**（同系列 2022.3.x 一般也能开，会提示升级）
