@@ -16,8 +16,12 @@ public class EnemyCasterAI : EnemyKeeperBase
     public float boltFlight = 0.9f;
     public int boltDamage = 8;
     public float boltRadius = 1.2f;
-    /// <summary>【2026-10-27】提前量系数：0 = 不打提前量（旧行为，实测 0% 命中），1 = 完全预判。</summary>
-    public float leadFactor = 0.7f;
+    /// <summary>【v0.2gg · 2026-11-20】提前量系数：1 = 完全预判（当前值）。
+    ///   0.7 的旧值在数学上必然 miss：玩家 4.8m/s × flight 0.9s = 4.32m，
+    ///   七成提前量只给 3.02m ⇒ 落点差 1.30m，比命中半径 1.2m 还大 10cm，
+    ///   全速直线跑 100% 躲开（实测 25 发 1 中）。改成 1.0 后：
+    ///   站着不动 / 直线跑 = 必中；**改方向仍能躲**（90° 转向的误差还有 4.3m）。</summary>
+    public float leadFactor = 1.0f;
 
     Vector3 lastPos; float lastPosTime; bool lastPosSet;
     public float fireRange = 15f;   // 超出这个距离不浪费弹
@@ -135,9 +139,9 @@ public class EnemyCasterAI : EnemyKeeperBase
         shots++;
         Vector3 from = transform.position + Vector3.up * 1.15f;
 
-        // 【2026-10-27 · P0 修】之前直接瞄「发射瞬间的玩家位置」，实测 **83 发 0 命中**：
-        //   飞行 0.9s、玩家 4.8 m/s 能走 4.3m，而判定半径只有 1.2m ⇒ 几乎必不中。
-        //   现在按玩家速度做「部分预判」（leadFactor = 0.7）：提前量打七成，
+        // 【v0.2gg · 2026-11-20】提前量给满（leadFactor = 1.0）。
+        //   历史：最初直接瞄发射瞬间位置 → 83 发 0 中；后来改七成提前量 → 实测 25 发 1 中，
+        //   因为七成仍差 1.30m > 半径 1.2m。现在满提前量：
         //   站着不动 / 直线走会被打中，**改向 / 斜向仍能躲开**（保住 B2「可躲慢弹」的设计）。
         Vector3 to = PredictTarget(pl, boltFlight) + Vector3.up * 0.55f;
         EnemyBolt.Launch(from, to, boltDamage, boltRadius, boltFlight);

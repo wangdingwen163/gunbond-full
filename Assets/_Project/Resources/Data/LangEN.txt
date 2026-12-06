@@ -1,0 +1,516 @@
+# GUNBOND 英文表 —— TSV：中文<TAB>English；# 开头忽略；空译文回落中文
+# 换行写 \n，制表符写 \t，反斜杠写 \\
+射击	Fire
+融合	Fusion
+换血	Blood Swap
+暂停	Pause
+无	None
+鼠标左键	LMB
+鼠标右键	RMB
+鼠标中键	MMB
+空格	Space
+回车	Enter
+退格	Backspace
+左Shift	L-Shift
+右Shift	R-Shift
+左Ctrl	L-Ctrl
+右Ctrl	R-Ctrl
+左Alt	L-Alt
+右Alt	R-Alt
+小键盘	Num
+盾卫	Shield Guard
+巨像	Colossus
+突袭兵	Raider
+生命	HP
+伤害	Damage
+速度	Speed
+体积	Size
+生成	Spawn
+首击	First hit
+分裂	Split
+尚未被强化	Not buffed yet
+伤害提升	Damage Up
+射速提升	Fire Rate Up
+生命强化	Max HP Up
+移速提升	Move Speed Up
+弹道扩大	Wider Shots
+自动回复	Regeneration
+获得护甲	Gain Armor
+节省弹药	Ammo Saver
+吸血	Lifesteal
+冰冻	Freeze
+弹药耗尽	Out of ammo
+弹药枯竭	OUT OF MATERIAL
+手柄	Gamepad
+键盘鼠标	Keyboard + Mouse
+石桥	Stone Bridge
+只有近战：先把走位和补弹练熟	Melee only: learn positioning and reloading first
+弩廊	Bolt Gallery
+术士在后排抛弹：不推进就会被耗死	Casters lob shells from the back: push or be ground down
+铁墙	Iron Wall
+盾兵正面减伤：必须绕后或用爆炸	Shield guards resist frontal hits: flank them or use explosives
+裂谷	Rift Valley
+巨像冲锋＋召唤补兵：不能站桩清场	Colossi charge and summon adds: don't stand still
+王座	Throne
+全种类混编＋首领：三阶段	All types mixed + boss: three phases
+骷髅巨像	Skull Colossus
+ 血	 HP
+首领未被击败 · 超时	Boss survived · out of time
+全部波次清除	All waves cleared
+倒在首领战	Fell in the boss fight
+格林机枪	Gatling Gun
+第 3 把基础枪（配合燃烧/冰霜材料才完整）	3rd base gun (needs Burn/Frost)
+材料 · 燃烧	Material · Burn
+解锁后可合成燃烧路线	Unlocks the Burn fusion route
+难度 · 中	Difficulty · Mid
+敌人快 20%，准备时间减半	Enemies 20% faster, prep time halved
+狙击枪	Sniper Rifle
+第 4 把基础枪（配冰霜出穿透，配合才完整）	4th base gun (Frost adds piercing)
+材料 · 冰霜	Material · Frost
+冰冻 / 穿透两条路线	Two routes: Freeze / Piercing
+喷火枪	Flamethrower
+第 5 把基础枪（先解锁燃烧材料）	5th base gun (unlock Burn first)
+难度 · 激进	Difficulty · Aggressive
+敌人快 38%，几乎贴脸	Enemies 38% faster, nearly point-blank
+已解锁	Unlocked
+突击步枪	Assault Rifle
+ 超血	 overheal
+超血：8 秒内不补血会开始衰减（满血吃红心 +10）	Overheal: starts decaying after 8s without healing (hearts give +10 at full HP)
+军械库	Armory
+残响只在这里花	Echo is spent only here
+枪	Gun
+材料	Materials
+解锁	Unlock
+返回	Back
+难度	Lvl
+已加入：军械库上方「难度」行（下次开局生效）	Added: the difficulty row in the Armory (applies next run)
+已加入：开局选枪（下次开局就能选到）	Added: starting gun select (available next run)
+已加入：合成界面（下次开局可用）	Added: fusion screen (available next run)
+鼠标点卡片　·　键盘 1 / 2 / 3 也可以	Click a card　·　or press 1 / 2 / 3
+稍等…（防止误触）　　马上就能点了	Hold on… (anti-misclick)　　ready shortly
+选择一项增益	Choose an upgrade
+玩家增益会永久保留，同时会强化一种敌人	Player upgrades are permanent, but each one strengthens an enemy type
+玩家增益	Player upgrade
+攻击	Attack
+普通	Common
+稀有	Rare
+生存	Survival
+传说	Legendary
+机动	Mobility
+经济	Economy
+控制	Control
+首次强化（0 级 → 1 级）	First upgrade (Lv.0 → Lv.1)
+点任意格子查看详情	Click any cell for details
+点任意材料格查看说明与路线	Click any material for its notes and routes
+图 鉴	Codex
+敌人	Enemies
+战绩	Records
+点空白处 / Esc 关闭	Click empty space / Esc to close
+盾卫 · 法师 · 召唤者	Shield Guard · Mage · Summoner
+成群、跑得快；先清边缘，别被绕后	Packs, and fast: clear the edges first, don't get flanked
+盾兵要绕后打（正面减伤 60%）；法师优先点掉	Flank shield guards (60% frontal reduction); kill mages first
+第 1 层	Level 1
+第 2 层	Level 2
+第 2 层（分波起）	Level 2 (from the split)
+未解锁	Locked
+最高层	Best level
+通关次数	Clears
+累计击杀	Total kills
+【记录】	[ Records ]
+总局数	Total runs
+通关率	Win rate
+最高分	Best score
+每局平均击杀	Avg kills / run
+当前残响	Current Echo
+平均局时长	Avg run length
+【最近 5 局】	[ Last 5 runs ]
+（已够）	(enough)
+军械库已全解锁	Armory fully unlocked
+还没有记录	No records yet
+目标 20% · 5% 算上手	Goal 20% · 5% is a good start
+未开局	Not started
+（表里没有这条组合）	(no recipe for this combo)
+GUN × BOND · 融合	GUN × BOND · FUSION
+开始游戏	Start Game
+图鉴	Codex
+退出游戏	Quit Game
+操作说明	How to Play
+致谢	Credits
+设置	Settings
+音量	Volume
+打穿 5 关，击杀首领；血归零即失败	Clear 5 floors and kill the boss; 0 HP ends the run
+料是子弹：每次开枪都扣料，打怪回料	Scrap is ammo: shots spend it, kills give it back
+开局 50 料，每波开局自动补	Start with 50 scrap; each wave tops you up
+合成第二把枪要 50 料（E 键）	Fusing a second gun costs 50 scrap (E)
+每关结束三选一：强化 / 补给 / 修补	After each floor pick 1 of 3: Upgrade / Resupply / Repair
+键盘	Keyboard
+移动	Move
+瞄准	Aim
+合成	Fuse
+鼠标	Mouse
+左键	Left Click
+左摇杆	L Stick
+右摇杆	R Stick
+返回封面	Back to Title
+本局成就	Achievements this run
+本局无新成就	No new achievements
+累计 {0} / {1}	Total {0} / {1}
+致 谢 · CREDITS	CREDITS
+这些人和这些工具，让 GUNBOND 得以存在	The people and tools that made GUNBOND possible
+第三方素材 · THIRD-PARTY	THIRD-PARTY ASSETS
+自制内容 · ORIGINAL	ORIGINAL CONTENT
+Unity Technologies · 随编辑器授权附带	Unity Technologies · bundled with the editor license
+本作自制	Made in-house
+CC0 1.0 · SIL OFL 1.1 · Apache License 2.0 许可全文随游戏附带（LICENSES 目录）	CC0 1.0 · SIL OFL 1.1 · Apache License 2.0 — full texts ship with the game (LICENSES folder)
+本作未使用生成式 AI 生成的美术与音频素材	No generative-AI art or audio was used in this game
+返 回  （A / B / Esc）	B A C K   (A / B / Esc)
+穿甲狙击	Piercing Sniper
+Tab 收起	Tab close
+Tab 展开	Tab open
+未被强化	Not buffed
+选择初始枪械	CHOOSE YOUR FIRST GUN
+合成第二把枪	FUSE A SECOND GUN
+暂不合成（不扣料）	Not now (free)
+每秒伤害（全中）	DPS (all-hit)
+每秒伤害（单体）	DPS (single)
+新	NEW
+按住左键 · 别停	Hold fire — don't stop
+一次打穿一排 · 点射	Pierces a whole line — tap fire
+预判落点 · 爆炸清群	Lead the target — blast clears crowds
+按住左键连续射击	Hold fire to keep shooting
+逐发点射 · 算好间隔	Tap fire — mind the interval
+点燃	Burn
+减速	Slow
+单体目标	Single target
+可超出上限，保命	Can overheal — keeps you alive
+两次三选一 · 敌人也会跟着变强	Two picks · enemies grow too
+本波超时 · 这次不给强化	Wave timed out · no upgrade this time
+强化 · 双选	Upgrade · double
+补给 · 补到本层	Supply · refill
+修补 · +25 血	Repair · +25 HP
+连开两次三选一，成型更快	Two picks in a row — faster build
+直接补到本层用量（上限 240）	Top up to floor usage (cap 240)
+回 25 血，另送一次三选一	+25 HP plus a free pick
+次强化	upgrades
+料 上限	mat cap
+血 · 赠强化	HP · free upgrade
+（键盘 1 / 2 / 3 ｜ 手柄 LB/RB 选择 · A 确认）	(Keyboard 1 / 2 / 3 ｜ Gamepad LB/RB · A confirm)
+回一口血，保命	Heal a bit, stay alive
+这是键盘键 —— 请点左边的「键盘」那一格	That's a keyboard key — click the Keyboard cell on the left
+这是手柄键 —— 请点右边的「手柄」那一格	That's a pad button — click the Gamepad cell on the right
+已取消	Cancelled
+按键盘…	Press a key…
+按手柄…	Press a pad…
+按键设置	Key Bindings
+左边格收键盘/鼠标键，右边格收手柄键　·　手柄 LB/RB 或摇杆上下移动 · A 确认 · B 返回　·　撞车自动交换	Left cells take keyboard/mouse, right cells take gamepad　·　LB/RB or stick to move · A confirm · B back　·　collisions auto-swap
+动作	Action
+恢复默认	Reset to defaults
+已恢复默认	Defaults restored
+关闭	Close
+手柄键	a pad button
+键盘/鼠标键	a key or mouse button
+摇杆	Stick
+继续	Resume
+重新开始	Restart
+返回初始界面	Main Menu
+手柄：LB/RB 选择　A 确认　B 返回游戏　·　游戏中按 Start 暂停	Gamepad: LB/RB select  ·  A confirm  ·  B resume  ·  Press Start in game to pause
+再按一次确认退出	Press again to quit
+击杀数	Kills
+存活用时	Time
+强化次数	Upgrades
+新发现融合	New Fusions
+材料峰值	Peak Scrap
+本局残响	Echo
+残响 = 每局按进度折算，只能用来解锁（不会消失）	Echo comes from each run's progress — spent only on unlocks, never lost
+再战一局	Play Again
+打不过？看看它怎么打 → 图鉴	Stuck? See how it fights → Codex
+胜   利	VICTORY
+首领已被击杀	Boss eliminated
+未  通  关	TIME  OUT
+首领未被击杀 · 时间耗尽	Boss survived · time ran out
+阵   亡	YOU  DIED
+你倒下了 · 首领未被击杀	You went down · boss survived
+▸ 军械库：已全部解锁　点这里去看看	▸ Armory: everything unlocked — take a look
+档 案	Records
+累计战绩 · 只读	All-time stats · read only
+收集	Collection
+还没有战绩　打完一局再回来看	No runs yet　come back after one
+（还没有记录）	(no records yet)
+通关	Cleared
+阵亡	Died
+突袭兵：成群的快怪，先清边缘别被绕后	Raider: fast and comes in packs — clear the edges first, don't get flanked
+盾卫：正面减伤 60%，绕到侧后打才痛	Guard: takes 60% less damage from the front — hit its side or back
+巨像：骨甲减伤 35%，狙击无视骨甲 · 换爆炸/穿透更省劲	Colossus: bone armor cuts damage 35% (sniper ignores it) — blast or pierce hurts more
+再战	Retry
+购买	Buy
+# GUNBOND 上一局尾日志 	
+语言	Language
+游戏中按 Start 暂停	Press Start in game to pause
+已解锁 {0} 把	{0} unlocked
+材料 {0} · 合成 {1}	Scrap {0} · Fuse {1}
+扣 {0} 料 · 只扣一次	Costs {0} scrap · one time only
+射速 {0}{1}%	Fire rate {0}{1}%
+你现在 {0} 料 → 合成后剩 {1} 料（枪的射速 -25%，伤害 +8%）	You have {0} scrap → {1} left after fusing (fire rate -25%, damage +8%)
+图鉴 · 已发现	Codex · discovered
+连射稳定，续航输出	Steady auto fire, sustained output
+霰弹枪	Shotgun
+贴脸才疼：5 发霰弹全中	Point-blank punch: all 5 pellets
+穿透射击，远程点杀	Piercing shots — long-range picks
+榴弹发射器	Grenade Launcher
+命中爆炸，范围伤害	Impact blast, area damage
+火焰喷射器	Flamethrower
+按住喷火，近距持续伤害	Hold to spray — close-range burn
+每发实耗 {0} 料	{0} scrap / shot
+霰弹 · {0} 发 · 每 {1} 秒 · 全中 {2}	Shotgun · {0} pellets · every {1}s · {2} all-hit
+持续 · 每秒 {0} 次 · 每次 {1}	Sustained · {0}/s · {1} per tick
+投掷 · 每 {0} 秒 · 爆炸 {1}	Lob · {0}s · blast {1}
+连发 · 每秒 {0} 发 · 单发 {1}	Auto · {0}/s · {1} per shot
+单发 · 每 {0} 秒 · 伤害 {1}	Single · every {0}s · dmg {1}
+{0} 发散射 {1}°	{0} pellets, {1}° spread
+可穿透 {0} 只	Pierces {0}
+爆炸半径 {0} m	Blast radius {0} m
+射程 {0} m	Range {0} m
+{0} 分 {1} 秒	{0}m {1}s
+{0} 次	{0}
+{0} 次 · 新 {1} 种	{0} · {1} new
++{0}（难度 ×{1}）	+{0} (difficulty ×{1})
+v{0} · 守卫长 {1}s · 骨甲 −35%	v{0} · Warden {1}s · Bone Armor −35%
+▸ 可解锁：{0}（现在就能买）　点这里去军械库	▸ Unlockable: {0} (affordable now) — open Armory
+▸ 可解锁：{0}（还差 {1}）　点这里去军械库	▸ Unlockable: {0} (need {1} more) — open Armory
+▸ 下一个解锁项：{0}（还差 {1}）　点这里去军械库	▸ Next unlock: {0} (need {1} more) — open Armory
+爆裂步枪	Blast Rifle
+爆裂喷射	Blast Spray
+爆裂榴弹	Blast Grenade
+爆裂霰弹	Blast Shotgun
+爆裂狙击	Blast Sniper
+灼焰步枪	Scorch Rifle
+灼焰喷射	Scorch Spray
+灼焰榴弹	Scorch Grenade
+灼焰霰弹	Scorch Shotgun
+灼焰狙击	Scorch Sniper
+破片步枪	Frag Rifle
+破片喷射	Frag Spray
+破片榴弹	Frag Grenade
+破片霰弹	Frag Shotgun
+破片狙击	Frag Sniper
+霜冻步枪	Frost Rifle
+霜冻喷射	Frost Spray
+霜冻榴弹	Frost Grenade
+霜冻霰弹	Frost Shotgun
+霜冻狙击	Frost Sniper
+穿甲步枪	Piercing Rifle
+穿甲喷射	Piercing Spray
+穿甲榴弹	Piercing Grenade
+穿甲霰弹	Piercing Shotgun
+噬血步枪	Leech Rifle
+噬血喷射	Leech Spray
+噬血榴弹	Leech Grenade
+噬血霰弹	Leech Shotgun
+噬血狙击	Leech Sniper
+命中点球形爆炸	Spherical blast on impact
+命中后持续燃烧	Sets targets burning on hit
+击杀时炸开并向溅射目标点火	Detonates on kill, igniting splashed targets
+命中减速并提高其受到的伤害	Slows on hit and increases damage taken
+一条线打穿一整排	Punches through a whole line
+命中回复生命与材料	Restores health and scrap on hit
+每发霰弹穿 2 只	Each pellet pierces 2 enemies
+选择	Select
+确认	Confirm
+选材料	Pick material
+合成(扣{0})	Fuse (-{0})
+暂不合成	Not now
+跳过	Skip
+切页	Page
+选格	Cell
+查看	View
+返回游戏	Resume
+每发 {0} 料	{0} scrap / shot
+残响	Echo
+{0} 残响	{0} Echo
+{0} 残响（还差 {1}）	{0} Echo ({1} short)
+跳过（+{0} 材料）	Skip (+{0} material)
+敌方：	Enemy: 
+枪械伤害增加 {0}%	Gun damage +{0}%
+枪械射击速度增加 {0}%	Gun fire rate +{0}%
+生命上限增加 {0} 并回满血	Max HP +{0} and heal to full
+移动速度增加 {0}%	Move speed +{0}%
+弹道判定增大 {0}%	Projectile hitbox +{0}%
+{0}% 生命转为可回复 · 3 秒未受伤每秒回 5 点	{0}% of HP becomes regenerable · +5 HP/s after 3s without damage
+获得 {0} 点护甲（不可恢复）	Gain {0} armor (cannot be restored)
+枪械材料消耗减少 {0}%	Gun scrap cost -{0}%
+每击杀 {0} 个敌人，恢复 {1} 点生命	Heal {1} HP per {0} kills
+受击的敌人减速 {0}%	Hit enemies slowed {0}%
+{0} 变强	{0} grows stronger
+{0} 变强 + 会来	{0} grows stronger + will arrive
+该敌人生命增加 {0}%	That enemy's HP +{0}%
+该敌人伤害增加 {0}%	That enemy's damage +{0}%
+该敌人速度增加 {0}%	That enemy's speed +{0}%
+该敌人体积增加 {0}%	That enemy's size +{0}%
+该敌人生成速度增加 {0}%	That enemy's spawn rate +{0}%
+该敌人第一次受到的伤害减少 {0}%	That enemy takes {0}% less from the first hit
+12~15 秒未死亡会分裂，复制数量 +1（将分裂成 {0} 个：血量/体积减半，速度 +25%）	Splits if alive 12~15s, +1 copy (into {0}: half HP/size, +25% speed)
+；并额外多出 {0} 只巨像	; plus {0} extra Colossi
+第 {0} 层 · {1} 完成	Level {0} · {1} cleared
+第 {0} 层 完成	Level {0} cleared
+这一层打完了 · 三选一（已过 {0} / 共 {1}）	Floor cleared · pick one (done {0} / {1})
+血量已满 → 折算 +{0} 料	HP already full → converted to +{0} material
+第 {0} 层	Level {0}
+第 {0} 层 · {1}	Level {0} · {1}
+第 {0} / {1} 层	Level {0} / {1}
+守卫长逃脱 · 材料 -{0}	Captain escaped · material -{0}
+已发现 {0} / {1}	Found {0} / {1}
+已遇到 {0} / 3 类	Met {0} / 3 types
+材料 {0} 种	{0} materials
+首次出现	First seen
+继续通关就会遇到	Keep clearing and you'll meet it
+未解锁 · 去军械库	Locked · get it in the Armory
+可用 {0} 条路线 · 已发现 {1} / {2}	{0} routes · found {1} / {2}
+下一项：{0} {1}	Next: {0} {1}
+（还差 {0}）	({0} short)
+最近 5 局最长 {0}	Longest of last 5: {0}
+历史最佳 · 第 {0} 层	Best ever · level {0}
+上一局 {0}	Last run {0}
+最近 5 局 · 最长 {0}	Last 5 runs · longest {0}
+军械库 {0} / {1}	Armory {0} / {1}
+融合图鉴 {0} / {1}	Fusion codex {0} / {1}
+{0} 杀	{0} kills
+第 {0} 关 / 共 {1} 关	Level {0} / {1}
+　波 {0}/{1}	 · wave {0}/{1}
+　场上 {0} 只	 · {0} alive
+？？？	???
+还没解锁这条路线 —— 拿到材料后在局内融合一次即可记录	Route not unlocked yet — fuse it once in a run after you get the material
+爆裂核心	Blast Core
+破片核心	Frag Core
+噬血核心	Siphon Core
+霜冻核心	Frost Core
+穿甲核心	Pierce Core
+命中点球形爆炸\n突击步枪基底	Spherical explosion on impact\nAssault Rifle base
+命中点球形爆炸\n狙击枪基底	Spherical explosion on impact\nSniper Rifle base
+命中点球形爆炸\n榴弹发射器基底	Spherical explosion on impact\nGrenade Launcher base
+命中点球形爆炸\n霰弹枪基底	Spherical explosion on impact\nShotgun base
+命中点球形爆炸\n火焰喷射器基底	Spherical explosion on impact\nFlamethrower base
+命中后持续燃烧\n突击步枪基底	Burns over time on hit\nAssault Rifle base
+命中后持续燃烧\n狙击枪基底	Burns over time on hit\nSniper Rifle base
+命中后持续燃烧\n榴弹发射器基底	Burns over time on hit\nGrenade Launcher base
+命中后持续燃烧\n霰弹枪基底	Burns over time on hit\nShotgun base
+命中后持续燃烧\n火焰喷射器基底	Burns over time on hit\nFlamethrower base
+击杀时炸开并向溅射目标点火\n突击步枪基底	Explodes on kill and ignites nearby targets\nAssault Rifle base
+击杀时炸开并向溅射目标点火\n狙击枪基底	Explodes on kill and ignites nearby targets\nSniper Rifle base
+击杀时炸开并向溅射目标点火\n榴弹发射器基底	Explodes on kill and ignites nearby targets\nGrenade Launcher base
+击杀时炸开并向溅射目标点火\n霰弹枪基底	Explodes on kill and ignites nearby targets\nShotgun base
+击杀时炸开并向溅射目标点火\n火焰喷射器基底	Explodes on kill and ignites nearby targets\nFlamethrower base
+命中减速并提高其受到的伤害\n突击步枪基底	Slows on hit and increases damage taken\nAssault Rifle base
+命中减速并提高其受到的伤害\n狙击枪基底	Slows on hit and increases damage taken\nSniper Rifle base
+命中减速并提高其受到的伤害\n榴弹发射器基底	Slows on hit and increases damage taken\nGrenade Launcher base
+命中减速并提高其受到的伤害\n霰弹枪基底	Slows on hit and increases damage taken\nShotgun base
+命中减速并提高其受到的伤害\n火焰喷射器基底	Slows on hit and increases damage taken\nFlamethrower base
+一条线打穿一整排\n突击步枪基底	Pierces a whole line\nAssault Rifle base
+一条线打穿一整排\n狙击枪基底	Pierces a whole line\nSniper Rifle base
+一条线打穿一整排\n榴弹发射器基底	Pierces a whole line\nGrenade Launcher base
+一条线打穿一整排\n霰弹枪基底	Pierces a whole line\nShotgun base
+一条线打穿一整排\n火焰喷射器基底	Pierces a whole line\nFlamethrower base
+命中回复生命与材料\n突击步枪基底	Restores HP and scrap on hit\nAssault Rifle base
+命中回复生命与材料\n狙击枪基底	Restores HP and scrap on hit\nSniper Rifle base
+命中回复生命与材料\n榴弹发射器基底	Restores HP and scrap on hit\nGrenade Launcher base
+命中回复生命与材料\n霰弹枪基底	Restores HP and scrap on hit\nShotgun base
+命中回复生命与材料\n火焰喷射器基底	Restores HP and scrap on hit\nFlamethrower base
+灼焰核心	Ember Core
+免疫控制（冰冻/减速无效）+ 骨甲（每次受伤 −35%，狙击无视）\n换高单发或穿透	Immune to control (freeze/slow) + bone armor (-35% per hit, snipers ignore)\nSwitch to high single-shot or piercing
+{0} 种	{0}
+军械库 {0} / {1}　·　融合图鉴 {2} 种	Armory {0} / {1}　·　Fusion codex {2}
+残响 {0}　·　在封面「军械库」里花	Echo {0}　·　spend it in the Armory on the cover
+最近 {0} 局	Last {0} runs
+第 {0} 层　{1} 杀　{2}s　{3}　+{4}	Level {0}　{1} kills　{2}s　{3}　+{4}
+Kay Lousberg（kaylousberg.com）· CC0 1.0 · 敌人模型 · 场景件 · 动画	Kay Lousberg (kaylousberg.com) · CC0 1.0 · enemy models · props · animations
+（kenney.nl）· CC0 1.0 · 熊敌人 · 场景件 · 枪械件	(kenney.nl) · CC0 1.0 · bear enemy · props · gun parts
+音效五包：impact · interface · digital · sci-fi · rpg	five SFX packs: impact · interface · digital · sci-fi · rpg
+CC0 1.0 · 枪声 · 拾取 · 界面反馈	CC0 1.0 · gunshots · pickups · UI feedback
+中文界面字体（许可全文随包：OFL-NotoSansSC.txt）	Chinese UI font (full license bundled: OFL-NotoSansSC.txt)
+Astigmatic（Google Fonts）	Astigmatic (Google Fonts)
+Apache License 2.0 · HUD 数字与英文标题 · 原件 LICENSE.txt 随包	Apache License 2.0 · HUD numerals and English titles · LICENSE.txt bundled
+全部枪械开火音	All gunfire SFX
+（5 把枪 × 3 变体）	 (5 guns × 3 variants)
+程序化合成：噪声主体 + 低频冲击 + 尾音	Procedural: noise body + low-end impact + tail
+BGM 四首	Four BGM tracks
+菜单 / 战斗 / 深层 / 首领	menu / combat / deep / boss
+程序化作曲，首尾回卷无缝循环	Procedurally composed, seamless loops
+环境音 · 霜冻射击音	Ambience · frost shot
+运行期实时合成	Synthesized at runtime
+敌人受伤 / 死亡音	Enemy hurt / death SFX
+程序化合成：骨骼咔嗒与塌散	Procedural: bone clicks and collapse
+爆炸与击杀碎片特效 · UI 准星	Explosion and kill-debris FX · UI crosshair
+程序化生成贴图与材质	Procedurally generated textures and materials
+全部界面 · 数值 · 关卡 · 代码	All UI · numbers · levels · code
+「{0}」键盘键 → {1}	{0} · keyboard → {1}
+「{0}」手柄键 → {1}	{0} · gamepad → {1}
+正在改「{0}·{1}」——按{2}，Esc 取消	Rebinding {0} · {1} — press {2}, Esc to cancel
+键{0}	Btn {0}
+左边格收键盘/鼠标键　·　右边格收手柄键　·　撞车自动交换	Left cells = keyboard/mouse　·　Right cells = gamepad　·　collisions auto-swap
+盾卫·短	Guard
+巨像·短	Colossus
+突袭兵·短	Raider
+生命 +{0}%	HP +{0}%
+伤害 +{0}%	Damage +{0}%
+速度 +{0}%	Speed +{0}%
+体积 +{0}%	Size +{0}%
+生成 +{0}%	Spawn +{0}%
+首击减伤 {0}%	First-hit -{0}%
+敌人进化　共 {0} 层 · {1}/3	Enemy Buffs　{0} layers · {1}/3
+
+倒在第 {0} 关	Fell on level {0}
+守卫长要跑了！还有 {0} 秒	The captain is running! {0}s left
+弹药枯竭：按【{0}】可以拿血换弹，立刻恢复火力（掉 20 血）	Out of material — press [{0}] to trade 20 HP for ammo and get your fire back
+材料够了：按 {0} 合成（扣 {1} 料，只扣一次，之后永久变强）	Enough material — press {0} to fuse (costs {1}, one time only, permanent upgrade)
+\n【未解锁】还有 {0} 条路线（军械库 → 材料）	\n[Locked] {0} more routes (Armory → Materials)
+燃烧弹	Ember Launcher
+冰霜弹	Frost Launcher
+穿透弹	Pierce Launcher
+爆破弹	Blast Launcher
+虹吸弹	Siphon Launcher
+胜利	Victory
+第 1 层 · 完成	Level 1 · Cleared
+第一次扣扳机	First Trigger Pull
+活着出来了	Made It Out Alive
+第三层	Floor 3
+第五层	Floor 5
+老手	Veteran
+常客	Regular
+五千	Five Thousand
+一层不挨打	Floor Untouched
+一个都别跑	None Shall Escape
+三阶段无伤	Flawless Boss
+二十分钟	Twenty Minutes
+五连融	Five Fusions
+料满为患	Scrap Overflow
+五把枪	Every Gun
+见多识广	Bestiary Complete
+材料学家	Materials Complete
+军械库搬空	Armory Emptied
+五千残响	Five Thousand Echo
+血债	Blood Debt
+屡败屡战	Try, Try Again
+累计成就 {0} / 20	Achievements {0} / 20
+已达成	Unlocked
+完成第一局	Complete your first run
+首次通关	Clear the game for the first time
+到达第 3 层	Reach floor 3
+到达第 5 层	Reach floor 5
+累计通关 10 次	Clear the game 10 times
+累计游玩 50 局	Play 50 runs
+累计击杀 5000	Kill 5,000 enemies in total
+单层不受任何伤害	Clear a floor without taking damage
+单局击杀 5 只守卫长	Kill all 5 captains in one run
+首领战全程不挨打	Beat the boss without taking a hit
+20 分钟内通关	Clear the game in under 20 minutes
+单局融合 5 次	Fuse 5 times in one run
+单局材料峰值 ≥ 240	Hold 240+ scrap at once
+5 把基础枪都用过	Use all 5 base guns
+图鉴收录全部 3 种敌人	Record all 3 enemy types
+图鉴收录全部材料	Record every material
+解锁军械库全部 7 个节点	Unlock all 7 armory nodes
+累计残响 5000	Earn 5,000 Echo in total
+单局以血换弹 3 次	Swap HP for ammo 3 times in one run
+连续 10 局未通关后仍继续	Keep going after 10 losses in a row
+成就	Achievements
+无弹药!	Out of ammo!
+料	Scrap

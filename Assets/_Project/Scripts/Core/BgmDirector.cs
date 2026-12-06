@@ -72,10 +72,18 @@ public class BgmDirector : MonoBehaviour
         battleClip = Resources.Load<AudioClip>(BattlePath);
         bossClip = Resources.Load<AudioClip>(BossPath);
         deepClip = Resources.Load<AudioClip>(DeepPath);
-        Debug.Log("[BgmDirector] menu=" + (menuClip != null ? menuClip.name : "null")
-                  + " battle=" + (battleClip != null ? battleClip.name : "null")
+        // 【2026-11-13 · 第 2 批】切曲复验：先确认「深层」曲目真的载入了。
+        //   11-01 那次「实测未切换」很可能就是这条资源没载到（ClipOf 返回 null → 切过去是静音）。
+        Debug.Log("[BgmDirector] 深层曲 " + (deepClip != null
+            ? "已载入（" + deepClip.length.ToString("F1") + "s）"
+            : "**缺失** → 切到深层会静音"));
+        Debug.Log("[BgmDirector] menu=" + (menuClip != null ? menuClip.name + "(" + menuClip.length.ToString("F1") + "s)" : "null")
+                  + " battle=" + (battleClip != null ? battleClip.name + "(" + battleClip.length.ToString("F1") + "s)" : "null")
                   + " boss=" + (bossClip != null ? bossClip.name : "null")
                   + " deep=" + (deepClip != null ? deepClip.name : "null"));
+
+        // 【2026-11-14 · 甲案】不等 Update 的状态机：Awake 就把菜单曲放出来（封面之前）
+        PlayMenuNow();
     }
 
     /// <summary>优先复用 AudioManager 绑定的 music 音源；没有就用场景里 loop 的 music；再没有才自建</summary>
@@ -124,6 +132,38 @@ public class BgmDirector : MonoBehaviour
                   + "（第 " + bindCount + " 次绑定）");
     }
 
+    /// <summary>【2026-11-14 · 甲案】菜单曲「前置」：封面一出现就必须**已经在响且是满音量**。
+    ///   原来的路径是 Update → BindSource（volume=0）→ 0.9s 淡入：
+    ///   玩家进封面头 1 秒听到的是爬升中的极轻声音，很容易判定成「没有菜单曲」。
+    ///   这里直接起播、音量一步到位，并把 fade/duck 置满（不走淡入）。</summary>
+    public static void PlayMenuNow()
+    {
+        if (instance == null) return;
+        instance.curTrack = 0;
+        instance.wantTrack = 0;
+        instance.loggedWant = 0;
+        instance.fade = 1f;
+        instance.phase = 0;
+        duckWant = 1f;   // static 字段，不能走实例引用
+        duck = 1f;
+
+        AudioSource s = instance.Resolve();
+        if (s == null) return;
+        AudioClip c = instance.ClipOf(0);
+        if (c == null) { Debug.Log("[BgmDirector] 菜单曲缺失 → 封面前置失败"); return; }
+
+        instance.boundSrc = s;
+        s.loop = true;
+        s.playOnAwake = false;
+        s.spatialBlend = 0f;
+        s.mute = false;
+        s.clip = c;
+        s.volume = Mathf.Clamp01(AudioManager.MusicVolume * MusicBoost);
+        s.Play();
+        Debug.Log("[BgmDirector] 菜单曲立即起播（封面前置）：" + c.name + "(" + c.length.ToString("F1")
+                  + "s) 音量=" + s.volume.ToString("F2") + " frame=" + Time.frameCount);
+    }
+
     /// <summary>【v0.2cw】新一局开始调用：把首领曲锁存放下。
     ///   不加这个，通关回封面再开一局会继续放首领曲（日志实测：waveLevel=1 时仍是「目标=首领」）。</summary>
     public static void ResetBossLatch()
@@ -144,6 +184,24 @@ public class BgmDirector : MonoBehaviour
         if (t == 3) return "深层";
         if (t == 2) return "首领";
         return t == 1 ? "战斗" : "菜单";
+    }
+
+    // 【2026-11-13】duck 参数：面板打开时压到 50%，0.25s 内过渡（不做硬切）
+    public const float DuckTarget = 0.5f;
+    public const float DuckFadeSec = 0.25f;
+    static float duck = 1f;
+    static float duckWant = 1f;
+
+    static bool AnyPanelOpen()
+    {
+        if (PauseMenu.isOpen) return true;
+        if (GunSelectUI.IsShowing) return true;
+        if (BuffRuntime.uiOpen) return true;
+        if (IntermissionUI.IsOpen) return true;
+        if (ResultScreenUI.isOpen) return true;
+        if (CodexUI.IsShowing) return true;
+        if (ArmoryUI.isOpen) return true;
+        return false;
     }
 
     void Update()
@@ -226,7 +284,19 @@ public class BgmDirector : MonoBehaviour
             if (fade >= 1f) { fade = 1f; phase = 0; }
         }
 
-        s.volume = Mathf.Clamp01(AudioManager.MusicVolume * fade * MusicBoost);   // 【P2.5-79】+5.1 dB
+        // 【2026-11-13 · 第 1 批】面板期间 duck：任何全屏面板打开时 BGM 降到 50%，
+        //   否则枪声（尤其 0.2s 的短瞬态）会被音乐盖住 —— 鼎文原话「背景音几乎掩盖了改过的声音」。
+        //   日志只在「目标切换」时打一行，不按过渡步打 —— 否则 0.25s 里刷十几行（实测刷屏）
+        float want = AnyPanelOpen() ? DuckTarget : 1f;
+        if (!Mathf.Approximately(want, duckWant))
+        {
+            duckWant = want;
+            Debug.Log("[BGM] duck 目标 → " + duck.ToString("F2") + " → " + want.ToString("F2")
+                + (want < 1f ? "（面板打开）" : "（恢复）"));
+        }
+        duck = Mathf.MoveTowards(duck, want, Time.unscaledDeltaTime / DuckFadeSec);
+
+        s.volume = Mathf.Clamp01(AudioManager.MusicVolume * fade * MusicBoost * duck);   // 【P2.5-79】+5.1 dB
 
         // 【自愈·2026-11-01】外部把音乐停掉了（切场景 / 别的系统 Stop）→ 重播当前轨。
         //   否则 BgmDirector 以为还在放，一直静音到下一次换轨（实测：L4/L5 没音乐）。

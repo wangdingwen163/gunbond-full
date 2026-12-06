@@ -114,8 +114,10 @@ public static class DataTest
 
         BuffRuntime.Reset();
 
+        // 【S2-c】断言走 L.T：函数已本地化，硬编码中文在英文存档下会假红。
+        //   数值（82 / 18 / 60）仍是测试独立给出的期望值 —— 不是在拿函数输出自证。
         Check("熊 初始：尚未被强化",
-              BuffRuntime.EnemyBuffSummary(EnemyKind.Bear) == "尚未被强化",
+              BuffRuntime.EnemyBuffSummary(EnemyKind.Bear) == L.T("尚未被强化"),
               BuffRuntime.EnemyBuffSummary(EnemyKind.Bear));
         Check("熊 初始：明细为空", BuffRuntime.EnemyBuffLines(EnemyKind.Bear).Length == 0,
               "n=" + BuffRuntime.EnemyBuffLines(EnemyKind.Bear).Length);
@@ -133,18 +135,19 @@ public static class DataTest
 
         string[] lines = BuffRuntime.EnemyBuffLines(EnemyKind.Bear);
         Check("熊 明细 2 行（只列叠过的）", lines.Length == 2, "n=" + lines.Length);
-        Check("熊 第 1 行 = 生命 +82% ×2", lines.Length > 0 && lines[0] == "生命 +82% ×2",
+        Check("熊 第 1 行 = 生命 +82% ×2", lines.Length > 0 && lines[0] == L.T("生命 +{0}% ×{1}", 82, 2),
               lines.Length > 0 ? lines[0] : "(空)");
-        Check("熊 第 2 行 = 速度 +18% ×1", lines.Length > 1 && lines[1] == "速度 +18% ×1",
+        Check("熊 第 2 行 = 速度 +18% ×1", lines.Length > 1 && lines[1] == L.T("速度 +{0}% ×{1}", 18, 1),
               lines.Length > 1 ? lines[1] : "(空)");
 
         Check("熊 一行摘要",
-              BuffRuntime.EnemyBuffSummary(EnemyKind.Bear) == "生命 +82% ×2 · 速度 +18% ×1",
+              BuffRuntime.EnemyBuffSummary(EnemyKind.Bear)
+                  == L.T("生命 +{0}% ×{1}", 82, 2) + " · " + L.T("速度 +{0}% ×{1}", 18, 1),
               BuffRuntime.EnemyBuffSummary(EnemyKind.Bear));
 
         // 未被动过的敌人不能因为别人变强而跟着变
         Check("兔子 仍未被强化（隔离）",
-              BuffRuntime.EnemyBuffSummary(EnemyKind.Bunny) == "尚未被强化",
+              BuffRuntime.EnemyBuffSummary(EnemyKind.Bunny) == L.T("尚未被强化"),
               BuffRuntime.EnemyBuffSummary(EnemyKind.Bunny));
 
         // 染色：0 层 = 白；层数越多越红
@@ -158,7 +161,7 @@ public static class DataTest
         BuffRuntime.ApplyEnemy(EnemyKind.Elephant, EnemyBuffId.FirstHit, 60f);
         Check("大象 首击文案",
               BuffRuntime.EnemyBuffLines(EnemyKind.Elephant).Length == 1 &&
-              BuffRuntime.EnemyBuffLines(EnemyKind.Elephant)[0] == "首击减伤 60% ×1",
+              BuffRuntime.EnemyBuffLines(EnemyKind.Elephant)[0] == L.T("首击减伤 {0}% ×{1}", 60, 1),
               BuffRuntime.EnemyBuffLines(EnemyKind.Elephant).Length > 0
                   ? BuffRuntime.EnemyBuffLines(EnemyKind.Elephant)[0] : "(空)");
 
@@ -384,7 +387,7 @@ public static class DataTest
                 Fail("SecondSelect(" + r.resultId + ") → 装备=" + got + " 扣料=" + spent);
             }
         }
-        Check("30 条融合都能合成（装备正确 + 扣料 35）", bad == 0, "失败 " + bad + " 条");
+        Check("30 条融合都能合成（装备正确 + 扣料 = EconomyTuning.FusionCost）", bad == 0, "失败 " + bad + " 条");
 
         MaterialWallet.mat = 25m;
     }

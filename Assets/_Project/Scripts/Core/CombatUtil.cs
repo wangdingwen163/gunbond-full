@@ -48,14 +48,26 @@ public static class CombatUtil
                         * (decimal)Mathf.Max(0.1f, ammoCostMul);
     }
 
+    /// <summary>当前装备枪的 id —— 只给 AmmoProbe 记账用（换枪时由 WeaponRuntime 写）。</summary>
+    public static string ammoLogId = "";
+
     public static void SpendAmmo(decimal baseCost)
     {
-        MaterialWallet.mat -= AmmoCost(baseCost);
+        decimal cost = AmmoCost(baseCost);
+        decimal before = MaterialWallet.mat;
+        MaterialWallet.mat -= cost;
         if (MaterialWallet.mat < 0)
             MaterialWallet.mat = 0;
+        AmmoProbe.Record(ammoLogId, cost, before, MaterialWallet.mat);   // 不开 GB_AMMOLOG 时是空操作
     }
 
     static float damageCarry;
+
+    /// <summary>【2026-11-14 · 4a③】融合件保底 **+8%**。
+    ///   根据：4a-2 实测 FRAG/BLAST 在单体 TTK 上完全没优势（只对群/破盾），
+    ///   选它们等于白选 → 给所有融合件一个小保底，“随便选个材料也不亏”。
+    ///   由 GunManager 在换枪时写入（id 含 '+' = 融合件）。</summary>
+    public static float fusedDamageMul = 1f;
 
     public static int PlayerDamage(int baseDamage)
     {
@@ -64,7 +76,7 @@ public static class CombatUtil
 
     public static int PlayerDamage(float baseDamage)
     {
-        float raw = baseDamage * Mathf.Max(0.01f, BuffRuntime.Player.damageMul);
+        float raw = baseDamage * Mathf.Max(0.01f, BuffRuntime.Player.damageMul) * Mathf.Max(0.01f, fusedDamageMul);
         int whole = Mathf.FloorToInt(raw);
         damageCarry += raw - whole;
         int extra = Mathf.FloorToInt(damageCarry);
@@ -163,7 +175,8 @@ public static class CombatUtil
     }
 
 
-    public static bool HurtEnemy(Collider col, int baseDamage, Vector3 point, float mergeWindow = 0f, bool explosion = false)
+    public static bool HurtEnemy(Collider col, int baseDamage, Vector3 point, float mergeWindow = 0f, bool explosion = false,
+        bool ignoreBoneArmor = false)
     {
         if (col == null)
             return false;
@@ -174,11 +187,12 @@ public static class CombatUtil
         if (enemy == null || enemy.isdead)
             return false;
 
-        enemy.takedamage(PlayerDamage(baseDamage), point, mergeWindow, explosion);
+        enemy.takedamage(PlayerDamage(baseDamage), point, mergeWindow, explosion, false, ignoreBoneArmor);
         return enemy.isdead;
     }
 
-    public static bool HurtEnemy(Collider col, float baseDamage, Vector3 point, float mergeWindow = 0f, bool explosion = false)
+    public static bool HurtEnemy(Collider col, float baseDamage, Vector3 point, float mergeWindow = 0f, bool explosion = false,
+        bool ignoreBoneArmor = false)
     {
         if (col == null)
             return false;
@@ -189,24 +203,24 @@ public static class CombatUtil
         if (enemy == null || enemy.isdead)
             return false;
 
-        enemy.takedamage(PlayerDamage(baseDamage), point, mergeWindow, explosion);
+        enemy.takedamage(PlayerDamage(baseDamage), point, mergeWindow, explosion, false, ignoreBoneArmor);
         return enemy.isdead;
     }
 
-    public static void HurtEnemiesInSphere(Vector3 point, float baseRadius, int baseDamage, int mask)
+    public static void HurtEnemiesInSphere(Vector3 point, float baseRadius, int baseDamage, int mask, bool ignoreBoneArmor = false)
     {
         float radius = ScaleRadius(baseRadius);
         Collider[] hits = Physics.OverlapSphere(point, radius, mask);
         foreach (var hit in hits)
-            HurtEnemy(hit, baseDamage, point, 0f, true);   // 爆炸：显式绕过正面盾
+            HurtEnemy(hit, baseDamage, point, 0f, true, ignoreBoneArmor);   // 爆炸：显式绕过正面盾
     }
 
-    public static void HurtEnemiesInSphere(Vector3 point, float baseRadius, int baseDamage)
+    public static void HurtEnemiesInSphere(Vector3 point, float baseRadius, int baseDamage, bool ignoreBoneArmor = false)
     {
         float radius = ScaleRadius(baseRadius);
         Collider[] hits = Physics.OverlapSphere(point, radius);
         foreach (var hit in hits)
-            HurtEnemy(hit, baseDamage, point, 0f, true);   // 爆炸：显式绕过正面盾
+            HurtEnemy(hit, baseDamage, point, 0f, true, ignoreBoneArmor);   // 爆炸：显式绕过正面盾
     }
 
     public static Vector3 MouseAim(Vector3 fallback, float maxDist = 200f)

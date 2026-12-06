@@ -18,8 +18,8 @@ MonoBehaviour:
   cardColor: {r: 0.74, g: 0.26, b: 0.115, a: 1}
   fireMode: 3
   aimMode: 0
-  damage: 1
-  fireInterval: 0.05
+  damage: 3
+  fireInterval: 0.15
   ammoCost: 0.05
   pierceLimit: 0
   explosionAnchor: 2

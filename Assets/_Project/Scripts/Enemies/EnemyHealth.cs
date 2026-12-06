@@ -315,7 +315,7 @@ public class EnemyHealth : MonoBehaviour
             firstHitDone = false;
 
         // 【P4-2 · B6】精英倍率：在 ApplyKindStats 之后叠，保证基础公式只有一份
-        if (eliteHpMul > 1.001f) ScaleCurrentHp(eliteHpMul);
+        if (eliteHpMul > 1.001f) ScaleCurrentHp(eliteHpMul, false);   // 【丙】精英不吃封顶
         if (eliteScaleMul > 1.001f) ScaleSize(eliteScaleMul);
 
         ApplyMatte();              // 【P4-9 第七刀】先转亚光（去掉镜面高光点，这才是"炫白"的主因）
@@ -334,6 +334,7 @@ public class EnemyHealth : MonoBehaviour
         var stats = BuffRuntime.Get(kind);
         starth = Mathf.Max(1, Mathf.RoundToInt(baseHp * stats.hpMul));
         maxHp = starth;                     // 【P2-A2】把强化后的生命记为最大值（血条宽度用它）
+        ClampElephantHp();                  // 【丙】出生时就封顶，避免首帧血条虚高
         transform.localScale = baseScale * stats.sizeMul;
 
         NavMeshAgent navAgent = GetComponent<NavMeshAgent>();
@@ -344,14 +345,42 @@ public class EnemyHealth : MonoBehaviour
         }
     }
 
+    /// <summary>【P4-12 · 丙】巨像（象）的生命强化上限倍率 —— 420 血 ×3.1 倍已实测打不动，
+    ///   封顶 2.0（135 → 270）。精英倍率不走这条上限（那是刻意的设计强度）。</summary>
+    public const float ElephantHpCapMul = 2.0f;
+
+    /// <summary>【2026-11-14 · 4a ①】骨甲减伤比例（旧版是固定 -3，对 1 伤武器免疫、对 AR 砍 60%）。</summary>
+    public const float BoneArmorReduction = 0.35f;
+
+    void ClampElephantHp()
+    {
+        if (kind != EnemyKind.Elephant) return;
+        // 【2026-11-13 修 bug】巨像长（isClone，队长）血量是表里直写的 300，
+        //   但它的 baseHp 仍来自 prefab（40）⇒ 封顶算出 80，一吃「生命强化」就把 300 压成 80。
+        //   实机日志：`[CAPTAIN] 阶段2 巨像长 hp=34/80` —— 队长被打回杂兵血量。
+        //   队长/分裂体自带设计血量，不参与这条上限。
+        if (isClone) return;
+        int cap = Mathf.Max(1, Mathf.RoundToInt(baseHp * ElephantHpCapMul));
+        if (maxHp > cap)
+        {
+            Debug.Log("[丙] 巨像生命封顶：" + maxHp + " → " + cap + "（基础 " + baseHp + " ×" + ElephantHpCapMul.ToString("F1") + "）");
+            maxHp = cap;
+            if (starth > cap) starth = cap;
+        }
+    }
+
     /// 【P2-A1 · 2026-10-02】场上已有的敌人也要吃到「生命强化」增量。
     /// 口径与 Start() 的 baseHp * stats.hpMul 一致：按增量乘，不重置。
-    public void ScaleCurrentHp(float mul)
+    public void ScaleCurrentHp(float mul) { ScaleCurrentHp(mul, true); }
+
+    /// <param name="fromBuff">true = 来自「生命强化」（受丙的上限约束）；false = 精英倍率（不受限）</param>
+    public void ScaleCurrentHp(float mul, bool fromBuff)
     {
         if (mul <= 0f || Mathf.Approximately(mul, 1f))
             return;
         starth = Mathf.Max(1, Mathf.RoundToInt(starth * mul));
         maxHp = Mathf.Max(1, Mathf.RoundToInt(maxHp * mul));   // 【P2-A2】最大值同步，血条才会变宽
+        if (fromBuff) ClampElephantHp();                       // 【丙】巨像封顶
     }
 
     /// 【P2-A1 · 2026-10-02】场上已有的敌人也要吃到「体积强化」增量。
@@ -622,9 +651,13 @@ public class EnemyHealth : MonoBehaviour
     private float hitFxWindow = -999f;
     private int hitFxCount;
 
+    /// 【2026-11-15 · P2-1】每只巨像第一次受伤打一行「入射 → 实扣」，用于实证骨甲 −35% / 狙击无视
+    bool armorLogged;
+
     /// <summary>【P4-11b】第 5 个参数 silentFx：只扣血不放命中火花/音效。
     /// 灼烧每秒跳伤一次，若每次都放命中火花，头部会一直闪一坨橙白 —— 那才是「火苗太大」的真身。</summary>
-    public void takedamage(int amount, Vector3 hitpoint, float mergeWindow = 0f, bool explosion = false, bool silentFx = false)
+    public void takedamage(int amount, Vector3 hitpoint, float mergeWindow = 0f, bool explosion = false, bool silentFx = false,
+        bool ignoreBoneArmor = false)
     {
         if (isdead == true)
             return;
@@ -692,10 +725,24 @@ public class EnemyHealth : MonoBehaviour
             }
         }
 
-        // 【P3-14】骨甲：象每次受伤先扣固定值（下限 1）；伤害数字里如实显示扣后的值
+        // 【P3-14 → 2026-11-14 · 4a ①】骨甲从「固定 -3」改「-35% 比例」。
+        //   旧式 max(1, amount-3) 的数学后果：对 1 伤武器（喷火）完全无效，
+        //   却把 AR（5）砍成 2（-60%）—— 与「逼玩家换高单发」的意图相反。
+        //   比例减伤对高单发更友好，配合狙击「无视骨甲」形成明确的破甲定位。
+        // 【2026-11-15 · P2-1 实证】记下"进骨甲之前"的值，才能证明减的是 35%
+        int beforeBone = amount;
         int boneArmor = BoneArmor;
-        if (boneArmor > 0)
-            amount = Mathf.Max(1, amount - boneArmor);
+        if (boneArmor > 0 && !ignoreBoneArmor)
+            amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f - BoneArmorReduction)));
+        if (kind == EnemyKind.Elephant && !armorLogged)
+        {
+            armorLogged = true;
+            Debug.Log("[甲壳] 巨像 入射 " + beforeBone + " → 实扣 " + amount
+                + (boneArmor <= 0 ? "（无骨甲）"
+                   : ignoreBoneArmor ? "（忽略骨甲 · 狙击/爆炸）"
+                   : "（骨甲 −" + Mathf.RoundToInt(BoneArmorReduction * 100f) + "%）")
+                + " ｜ 来源 " + (silentFx ? "灼烧 tick" : explosion ? "爆炸" : "直击"));
+        }
 
         if (BuffRuntime.Player.freezeSlow > 0.001f)
             ApplyFrozen();
@@ -714,6 +761,19 @@ public class EnemyHealth : MonoBehaviour
         // 新增：防止重复触发死亡逻辑（避免多次范围伤害）
         if (isdead) return;
         isdead = true;
+
+        // 【M4 · 成就】守卫长击杀计数（分裂克隆体不算队长）
+        var capTag = GetComponent<EnemyCaptain>();
+        if (capTag != null && !capTag.suppressRing) LevelDirector.NotifyCaptainKilled();
+
+        // 【P4-13 修·负数血】超杀会让 starth 变成负数（-1/54），日志和自查面板都会被带偏；
+        //   这里归零 —— "血量为负"从来不是一个有意义的状态。
+        if (starth < 0) starth = 0;
+
+        // 【P4-13 修·负数血】死的那一刻就从 EnemyHealth.All 摘除。
+        //   原来只在 OnDisable（真正 Destroy）时摘 ⇒ 尸体下沉的 1.2~1.7s 里仍留在"活体表"里，
+        //   血条 UI / 波次自查每帧都会摸到它（日志里 `hp=0` `hp=-1` 还在场就是这么来的）。
+        All.Remove(this);
 
         var attack = GetComponent<EnemyAttack>();
         if (attack != null)
@@ -739,8 +799,21 @@ public class EnemyHealth : MonoBehaviour
 
         // 原有：计分与死亡状态逻辑（保留不变）
         ScoreBoard.scroes += 10 * Mathf.Clamp(lootMul, 1, 6);
+        BuffRuntime.killsThisRun += 1;   // 【2026-11-13 · F】残响用的击杀计数（与分数解耦）
         BuffRuntime.NotifyEnemyKilled();
         GameManager.NotifyKill();
+
+        // 【v0.2fi · 出卡门槛】击杀**直接 +1 材料**（掉落物保留，捡了再 +1）。
+        //   为什么：纯靠跑过去捡球，前 90 秒常常凑不齐首卡；实测一局 81.3s / 0 张卡。
+        //   现在 = 保底 1 + 掉落 1，首卡约 30~40 秒到，且不用回头捡。
+        // 【2026-11-14 · 4a B甲】击杀回料 1 → 0.5。
+        //   实测（564s 一局）：收入 = 开局 50 + 补给 341 + 击杀 257 ≈ 650，只花了 ~256 → 峰值 392。
+        //   补给的杠杆已经到边际（砍了 30% 也没压力），真正的池子是击杀回料。砍半后约 -128 料/局。
+        //   出卡节奏**不动**：AddCollected 仍按 1 计（卡的门槛与弹药经济解耦）。
+        // 【2026-11-15 · C甲】0.5 -> 0.35（约 -30% 收入）。依据：第三轮峰值 225、0 枯竭、
+        //   四局没一局见底；鼎文原话「经济要再紧一刀」。击杀仍是最大的一块池子。
+        MaterialWallet.mat += EconomyTuning.KillMaterial;   // 【M15】原 0.35 硬编码 → 统一真源
+        BuffRuntime.AddCollected(1);
         if (UnityEngine.Random.Range(0, 10) < Mathf.Clamp(lootMul, 1, 9))
             HeartPickup.Spawn(transform.position + Vector3.up * dropHeightOffset);
 
@@ -753,6 +826,11 @@ public class EnemyHealth : MonoBehaviour
         //   换成 KayKit 骷髅后新 clip 无该事件 -> 尸体永久躺在原地。代码补上。
         if (deathSinkDelay > 0f) Invoke("StartSinking", deathSinkDelay);
         else StartSinking();
+
+        // 【P4-13 修·负数血】保险：Invoke 只在「组件启用 + 物体激活」时才会跑，
+        //   任何一处把 EnemyHealth 关掉，尸体就永久躺在场上（而且每次都进残留 dump）。
+        //   Destroy(obj, t) 由引擎自己计时，不吃这套状态机。
+        Destroy(gameObject, Mathf.Max(0.4f, deathSinkDelay + 0.7f));
         var colliders = GetComponentsInChildren<Collider>(true);
         for (int i = 0; i < colliders.Length; i++)
             colliders[i].enabled = false;

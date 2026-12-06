@@ -6,6 +6,8 @@ public class UpgradeManager : MonoBehaviour
 
     void Awake()
     {
+        // 【M15】显示与扣费必须同源：UI/Bindings 读的是这个字段
+        fusionCost = EconomyTuning.FusionCost;
         if (instance == null)
             instance = this;
         else
@@ -38,7 +40,7 @@ public class UpgradeManager : MonoBehaviour
     [Tooltip("材料达到此值才解锁合成入口")]
     public int fusionThreshold = 50;
     [Tooltip("每次合成消耗的材料")]
-    public int fusionCost = 35;
+    public int fusionCost = 50;   // 【M15】真值见 EconomyTuning.FusionCost（Awake 覆盖，供 UI 读）；【B5】默认值同步为 50
     [Tooltip("打开合成面板的按键")]
     public KeyCode fusionKey = KeyCode.E;
 
@@ -127,7 +129,9 @@ public class UpgradeManager : MonoBehaviour
                 Debug.Log("[FUSE] 教学弹窗（本局第一次·codex=" + FusionCodex.Count
                     + " · mat=" + (int)MaterialWallet.mat + "）");
                 if (!wasShowing)
-                    TipToast.Show("材料够了：按 " + Bindings.LabelOf(GameAction.Fusion) + " 打开融合，合成更强的枪", new Color(0.85f, 0.72f, 0.45f));
+                    TipToast.Show(L.T("材料够了：按 {0} 合成（扣 {1} 料，只扣一次，之后永久变强）",
+                        Bindings.LabelOf(GameAction.Fusion), Mathf.RoundToInt(fusionCost)),
+                        new Color(0.85f, 0.72f, 0.45f));
             }
             else Debug.Log("[FUSE] popup-failed（画布未就绪，下帧重试）mat=" + material);
         }
@@ -160,7 +164,7 @@ public class UpgradeManager : MonoBehaviour
 
     /// <summary>
     /// 【P2-A4 · 2026-10-02】打开合成面板。
-    /// 原实现 ShowSecondSelect() 是"自动弹出 + 弹出即扣 35"，本方法改为：
+    /// 原实现 ShowSecondSelect() 是"自动弹出 + 弹出即扣满价"，本方法改为：
     ///   * 只打开面板，**不扣料**（扣料在真正选完时，见 SecondSelect）
     ///   * 可重复调用（不再有 secondSelectDone 门闩）
     /// </summary>
@@ -178,19 +182,56 @@ public class UpgradeManager : MonoBehaviour
         GunSelectUI.instance?.ShowFusion();
     }
 
+    static WeaponDatabase _db;
+    static WeaponDatabase Database
+    {
+        get
+        {
+            if (_db == null) _db = Resources.Load<WeaponDatabase>("Data/WeaponDatabase");
+            return _db;
+        }
+    }
+
+    /// <summary>【S3·B06】融合成功音：按**配方材料**选（不是按结果枪的属性猜）。
+    ///   鼎文 S5-5b：「选中火焰后融合成功应为喷火声」。材料 → 音效一一对应，
+    ///   所以喷火枪 + 霜冻也得到霜冻声，不会被枪本身带燃烧属性带偏。
+    ///   只读 WeaponDatabase.recipes，不改任何玩法数值。</summary>
+    public static string FusionSfxOf(string upgradeID)
+    {
+        var db = Database;
+        if (db == null || string.IsNullOrEmpty(upgradeID)) return "SFX_Fusion_Success";
+        string mat = null;
+        for (int i = 0; i < db.recipes.Count; i++)
+            if (db.recipes[i].resultId == upgradeID) { mat = db.recipes[i].materialId; break; }
+        switch ((mat ?? "").ToUpperInvariant())
+        {
+            case "BURN":   return "SFX_Fire_FT";
+            case "FROST":  return "SFX_Elem_Frost_Freeze";
+            case "PIERCE": return "SFX_Elem_Pierce_Hit";
+            case "BLAST":  return "SFX_Elem_Blast_Boom";
+            case "FRAG":   return "SFX_Elem_Frag_Shards";
+            case "SIPHON": return "SFX_Elem_Siphon_Drain";
+        }
+        return "SFX_Fusion_Success";
+    }
+
     public void SecondSelect(string upgradeID)
     {
         // 【P2-A4】扣料改到"选完才扣"。原来面板弹出时就先扣了，
-        // 而界面写着"消耗 35 材料"（将来时）→ 玩家以为还要再付一次。
+        // 而界面写着"消耗 N 材料"（将来时）→ 玩家以为还要再付一次。
         // 【P3-7 H1】枯竭期免扣一次（并补料）—— 把「打光子弹」变成转折点而不是死局。
         bool freeFusion = FamineGuard.instance != null && FamineGuard.instance.FreeFusionAvailable;
         if (freeFusion)
             FamineGuard.instance.ConsumeFreeFusion();
         else
-            MaterialWallet.mat = System.Math.Max(0m, MaterialWallet.mat - fusionCost);
+            MaterialWallet.mat = System.Math.Max(0m, MaterialWallet.mat - EconomyTuning.FusionCost);   // 【M15】
         // 【P2-C3】记进融合图鉴（幂等：重复合成同一条不会重复计数）
         FusionCodex.Mark(upgradeID);
-        SoundLibrary.Play("SFX_Fusion_Success");   // 【P2.5-80】融合成功音
+        if (LevelDirector.instance != null) LevelDirector.instance.NotifyFusion();
+        // 【S3·B06 · 2026-11-26】融合成功音按**结果枪的路线**选，不再一律播通用提示音。
+        //   鼎文 S5-5b 听感：「选中火焰后融合成功应为喷火声」。原实现固定播 SFX_Fusion_Success，
+        //   玩家听不出自己融出来的是哪一类（燃烧 / 霜冻 / 爆炸 / 穿透）。
+        SoundLibrary.Play(FusionSfxOf(upgradeID));
         GunManager.instance?.EquipCombo(upgradeID);
         if (secondSelectPanel != null)
             secondSelectPanel.SetActive(false);

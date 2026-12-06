@@ -28,6 +28,12 @@ public class GunManager : MonoBehaviour
     WeaponDefinition currentDef;
 
     /// <summary>武器总表。懒加载 —— 谁先问谁触发，避免 Awake/Start 顺序问题。</summary>
+    /// <summary>【P4-12 ①】当前武器定义（HUD 显示枪名用）。</summary>
+    public WeaponDefinition CurrentDef { get { return currentDef; } }
+
+    /// <summary>【P4-12 ①】换枪广播：参数为新的武器定义（卸枪时为 null）。</summary>
+    public static event System.Action<WeaponDefinition> OnWeaponChanged;
+
     public WeaponDatabase Database
     {
         get
@@ -181,6 +187,13 @@ public class GunManager : MonoBehaviour
         runtime.enabled = true;
         currentWeapon = runtime;
         currentDef = d;
+        // 【4a③】融合件保底 +8%：只要 id 里带 '+' 就算融合件
+        CombatUtil.fusedDamageMul = (d != null && d.id != null && d.id.Contains("+")) ? 1.08f : 1f;
+        Debug.Log("[FUSED] " + (d != null ? d.id : "null") + " 伤害乘区 ×" + CombatUtil.fusedDamageMul.ToString("F2"));
+
+        // 【P4-12 ①】广播给 HUD —— 换枪提示要能立刻看见，不能等玩家自己发现
+        var cb = OnWeaponChanged;
+        if (cb != null) cb(d);
     }
 
     public void DisableAll()
@@ -190,6 +203,9 @@ public class GunManager : MonoBehaviour
 
         currentWeapon = null;
         currentDef = null;
+        CombatUtil.fusedDamageMul = 1f;
+        var cbClear = OnWeaponChanged;
+        if (cbClear != null) cbClear(null);
         HideOrphanFlameJets(false);
 
         GameObject host = Host();

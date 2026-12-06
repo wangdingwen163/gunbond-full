@@ -18,10 +18,14 @@ MonoBehaviour:
   cardColor: {r: 0.65999997, g: 0.41, b: 0.17500001, a: 1}
   fireMode: 1
   aimMode: 0
-  damage: 6
-  fireInterval: 0.6
-  ammoCost: 0.5
-  pierceLimit: 5
+  damage: 3
+  fireInterval: 0.45
+  ammoCost: 0.33
+  closeBonusRange: 0
+  closeBonusMul: 1
+  pierceLimit: 1
+  pelletCount: 5
+  spreadDeg: 2.5
   explosionAnchor: 2
   explosionRadius: 2.3238
   explosionDamage: 5.4222
@@ -29,7 +33,7 @@ MonoBehaviour:
   explosionFx: {fileID: 0}
   explosionSound: {fileID: 0}
   explosionFxLifetime: 0
-  hitExplosionCooldown: 0
+  hitExplosionCooldown: 0.4
   jetRange: 8
   jetRadius: 0.7
   burnDps: 3

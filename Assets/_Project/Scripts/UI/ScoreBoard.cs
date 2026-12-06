@@ -25,7 +25,8 @@ public class ScoreBoard : MonoBehaviour
     const float Inner = 12f;     // 标签与数字之间的固定间距
     const int NumSize = 24;
     const int LabSize = 8;
-    const string LabText = "S C O R E";
+    // 【2026-11-27】中文模式原来也显示 S C O R E（鼎文反馈混英文）→ 中文「得 分」
+    static string LabText { get { return L.IsEN ? "S C O R E" : "得 分"; } }
 
     RectTransform plateRt;
     Image plateImg;
@@ -134,7 +135,7 @@ public class ScoreBoard : MonoBehaviour
         labelRt.sizeDelta = new Vector2(Mathf.Ceil(labW) + 2f, 12f);
         tickRt.sizeDelta = new Vector2(Mathf.Ceil(labW), 1f);
 
-        Debug.Log("[SCORE] 切角板 " + Mathf.Ceil(W) + "x" + PlateH
+        Dbg.Log("[SCORE] 切角板 " + Mathf.Ceil(W) + "x" + PlateH
             + " · 标签宽 " + labW.ToString("F0")
             + " · 数字宽 " + numW.ToString("F0")
             + " · 间距 " + Inner + " · 字号 " + NumSize);

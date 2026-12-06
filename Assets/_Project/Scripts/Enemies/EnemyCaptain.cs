@@ -5,7 +5,13 @@ using UnityEngine;
 ///   0 盾兵队长：移速 ×1.4，正面减伤 60% → 40%
 ///   1 术士长  ：抛弹改三连发，间隔 3.2s → 2.4s
 ///   2 巨像长  ：震荡前摇 1.2s → 0.85s，同时召 2 只 Minion
-/// 视觉：头顶红环；阶段时环变亮金 + 打一行日志（不改体色，P4-9 冻结了 KindTint）。
+///
+/// 视觉（【v0.2fh4 · 鼎文选 B】）：**地面红环彻底删除**。
+///   `CaptainRing` 就是「改了三天」的那个红圈 —— RINGID 探针实测：
+///   直径 2.32m / 色 (0.95, 0.22, 0.18) / 常驻跟着怪走。
+///   地面画圈在「1.2m 矮墙 + 俯视相机」下必然越界，所以不画了。
+///   替代 = **本体常驻淡红**：走 EnemyHealth.SetBaseTint（MaterialPropertyBlock），
+///   不改任何材质资源文件；分裂克隆体（suppressRing）不上红。
 /// </summary>
 public class EnemyCaptain : MonoBehaviour
 {
@@ -15,44 +21,43 @@ public class EnemyCaptain : MonoBehaviour
     bool phased;
     EnemyHealth hp;
     EnemyMovement mv;
-    GameObject ring;
-    Renderer ringR;
-    static Material sharedMat;
 
-    /// <summary>【v0.2cu】分裂出来的克隆体不是队长：不建脚下红环。
-    ///   根因：DoSplit 只剥离 BehemothSlamRing/RunnerChargeRing，没剥 CaptainRing，
-    ///   而且克隆体的 Start() 会再建一个 ⇒ 脚下两个红盘叠在一起 = 「光环 + 漏光」。</summary>
+    /// <summary>【v0.2cu】分裂出来的克隆体不是队长：不画标记、也不上红。</summary>
     public bool suppressRing;
 
-    static Material Mat()
-    {
-        if (sharedMat != null) return sharedMat;
-        Shader sh = Shader.Find("Sprites/Default");
-        if (sh == null) sh = Shader.Find("Unlit/Color");
-        if (sh != null) sharedMat = new Material(sh);
-        if (sharedMat != null)
-        {
-            Color c = new Color(0.95f, 0.22f, 0.18f, 1f);
-            if (sharedMat.HasProperty("_Color")) sharedMat.color = c;
-            if (sharedMat.HasProperty("_TintColor")) sharedMat.SetColor("_TintColor", c);
-        }
-        return sharedMat;
-    }
+    Color glowTint;
 
     void Start()
     {
         Spawned++;
         hp = GetComponent<EnemyHealth>();
         mv = GetComponent<EnemyMovement>();
-        BuildRing();
+        StartCoroutine(ApplyCaptainGlow());
         Debug.Log("[CAPTAIN] 登场 变体=" + VariantName() + " hp=" + (hp != null ? hp.starth : 0)
             + " scale=" + transform.localScale.x.ToString("F2")
-            + " ring=" + (ring != null ? "有" : "无") + (suppressRing ? "（已抑制）" : ""));
+            + " 标记=本体淡红" + (suppressRing ? "（克隆体跳过）" : ""));
     }
 
     string VariantName()
     {
         return variant == 0 ? "盾兵队长" : variant == 1 ? "术士长" : "巨像长";
+    }
+
+    /// <summary>等 EnemyHealth.Start 按 kind 定完基色，再把基色往红里拉。
+    /// 为什么要等一帧：EnemyHealth.Start 里 ApplyBaseTintFromKind() 会覆盖 baseTint。</summary>
+    System.Collections.IEnumerator ApplyCaptainGlow()
+    {
+        yield return null;
+        if (hp == null || hp.isdead || suppressRing) yield break;
+
+        // 【v0.2fk · 鼎文实测】0.55 太淡：「巨像长」原基色 (0.94,0.97,1.00) 混出来是 (0.97,0.65,0.60)
+        //   只是淡粉，玩家根本看不出它和普通巨像的区别。→ 提到 0.85、颜色压深。
+        //   实测目标：巨像长 ≈ (0.99,0.33,0.24)、盾兵队长 ≈ (0.99,0.31,0.24) —— 明显橙红。
+        Color from = hp.baseTint;
+        glowTint = Color.Lerp(from, new Color(1f, 0.22f, 0.10f), 0.85f);
+        hp.SetBaseTint(glowTint);
+        Debug.Log("[CAPTAIN·标记] " + name + " 本体淡红 " + glowTint.ToString("F2")
+            + "（原基色 " + from.ToString("F2") + "）");
     }
 
     void Update()
@@ -84,30 +89,15 @@ public class EnemyCaptain : MonoBehaviour
                 LevelDirector.instance.SpawnExtraMinions(transform.position, 2);
         }
 
-        // 【2026-10-27】不再变金（避免"两种怪"的误解）：改成环加粗 + 轻微呼吸色，仍是红系
-        if (ring != null)
+        // 【v0.2fh4】替代原来「环放大 15%」的阶段提示：本体再红一档
+        if (hp != null && !suppressRing && !hp.isdead)
         {
-            ring.transform.localScale = new Vector3(ring.transform.localScale.x * 1.15f,
-                ring.transform.localScale.y, ring.transform.localScale.z * 1.15f);
+            glowTint = Color.Lerp(glowTint, new Color(1f, 0.10f, 0.04f), 0.55f);
+            hp.SetBaseTint(glowTint);
+            Debug.Log("[CAPTAIN·标记] " + VariantName() + " 阶段2 加深 → " + glowTint.ToString("F2"));
         }
+
         Debug.Log("[CAPTAIN] 阶段2 " + VariantName() + " hp=" + hp.starth + "/" + hp.maxHp
             + " 机制=" + (variant == 0 ? "移速×1.4/盾60→40" : variant == 1 ? "三连发/2.4s" : "前摇0.85s/召2只"));
-    }
-
-    void BuildRing()
-    {
-        // 【v0.2cu】克隆体不画队长环（见 suppressRing 注释）
-        if (suppressRing) { if (ring != null) ring.SetActive(false); return; }
-        // 【2026-10-27】同 EnemyElite：头顶 2.2m 宽的实心红盘 → 改成**脚下真环**（外径 1.7m / 环宽 0.15m）。
-        //   颜色一直保持红色（不再 50% 血变金），避免玩家以为是两种怪。
-        // 【2026-10-29】守卫长保持旧行为（不透明红环 + 正常遮挡）—— 鼎文没有要求改它
-        ring = RingMesh.Spawn("CaptainRing", transform, Mat(), 0.85f, 0.82f, 0.03f, RingMesh.RingMode.Legacy);
-        if (ring != null) ring.AddComponent<TempVisual>();   // 【v0.2dd】标记：克隆时按组件清空
-        ringR = ring.GetComponent<Renderer>();
-    }
-
-    void OnDestroy()
-    {
-        if (ring != null) Destroy(ring);
     }
 }

@@ -26,7 +26,11 @@ public static class P2_5_Light
 
     // ★ 菜单时机不稳（实测：用户点的时候菜单项还没出现）→ 改为**自动跑**：
     //   域重载后延迟一帧执行；已跑过则看 Marker 跳过。Play 模式不跑。
-    [InitializeOnLoadMethod]
+    // ★ 2026-11-15 停用自动执行 —— 2026-09-30 的一次性「修光」工具。会无条件覆盖环境光并 SaveScene。
+    //   实测 2026-11-15 17:24 Unity 打开工程即触发：环境光 0.19/0.23/0.30 → 0.45/0.46/0.50（变亮），
+    //   破坏了后来视觉定稿的暗调。它靠 tmp 里的 Marker 判重，tmp 一被清理就复发。
+    //   需要时仍可用 Tools/GUNBOND 菜单手动跑（方法体保留）。
+    // [InitializeOnLoadMethod]
     static void AutoRun()
     {
         EditorApplication.delayCall += () =>

@@ -22,6 +22,9 @@ public class GunAimAlign : MonoBehaviour
     [Tooltip("朝向参考（一般是玩家根节点）。留空 = 自动用 transform.root")]
     public Transform aimRef;
 
+    [Tooltip("俯仰跟随权重：1 = 枪管精确指向准星命中点，0 = 只跟水平（旧行为）")]
+    public float pitchFollow = 1f;
+
     void LateUpdate()
     {
         AimSolver.EnsureSolved();
@@ -29,10 +32,22 @@ public class GunAimAlign : MonoBehaviour
 
         // 【v0.2f】枪管直接指向 AimSolver 的水平方向，而不是角色根节点的 forward。
         //   这样即使身体因为物理/动画晚一帧，枪也不晚 —— 枪口永远指向准星。
-        Vector3 fwd = AimSolver.HasSolution
-            ? AimSolver.HorizontalDir
-            : (r != null ? r.forward : transform.forward);
-        fwd.y = 0f;                    // 只按水平朝向对齐，避免枪跟着抬头/低头
+        // 【v0.2gc · 2026-11-20】枪管改为「精确指向准星命中点」，含俯仰。
+        //   只有水平朝向时：弹道从枪口斜着飞向 6~30 米外的地面点，枪却平举着 ——
+        //   看起来子弹不是从这把枪里出来的，这也是「准星的点不跟子弹走」的一半来源。
+        //   HitPoint 就在准星射线上，所以枪口指向它 = 枪口朝准星。
+        Vector3 fwd = Vector3.zero;
+        if (AimSolver.HasSolution)
+        {
+            Vector3 toAim = AimSolver.HitPoint - transform.position;
+            if (toAim.y < 0f) toAim.y *= Mathf.Clamp01(pitchFollow);
+            if (toAim.sqrMagnitude > 0.04f) fwd = toAim.normalized;
+        }
+        if (fwd.sqrMagnitude < 1e-6f)
+        {
+            fwd = AimSolver.HasSolution ? AimSolver.HorizontalDir : (r != null ? r.forward : transform.forward);
+            fwd.y = 0f;
+        }
         if (fwd.sqrMagnitude < 1e-6f) return;
         fwd.Normalize();
 

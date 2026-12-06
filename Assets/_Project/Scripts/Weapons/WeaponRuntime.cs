@@ -29,6 +29,8 @@ public class WeaponRuntime : MonoBehaviour
     /// <summary>【v0.2e】累计真实开火次数（含保底射击 / 喷射）。
     ///   用途：准星开火反馈 + 教学切片第 3 步「开火 ≥ 5 发」判定。只增不减。</summary>
     public static int ShotsFired;
+    /// <summary>【v0.2gh8】弱射发数（只作验收/遥测，HUD 不读）。</summary>
+    public static int WeakShotsFired;
 
     // ---- 缓存组件（原代码每个类各自缓存一遍，这里只缓存一次）----
     AudioSource audioSource;
@@ -74,6 +76,7 @@ public class WeaponRuntime : MonoBehaviour
     public void Configure(WeaponDefinition d)
     {
         def = d;
+        CombatUtil.ammoLogId = d != null ? d.id : "";   // 料耗探针按枪 id 分桶
         time = 999f;      // 【R14】首发立即就绪：以前 time=0 → 换 SR 要先干等 1.0s（SG 0.6s），点第一下没反应
         nextShotSound = 0f;
         fireBufferedUntil = 0f;
@@ -131,6 +134,9 @@ public class WeaponRuntime : MonoBehaviour
     public float weakDamageMul = 0.15f;    // 伤害 = def.damage * 此系数（**刻意不吃增益乘区**）
     public float weakIntervalMul = 1.6f;   // 射速更慢（间隔 × 此系数）
 
+    /// <summary>【v0.2gh8 · P1】当前是不是「料不够、只能弱射」——HUD 用它，而不是「料 == 0」。</summary>
+    public static bool weakNow;
+
     // 【R14】输入缓冲窗口（秒）：点射枪按下即记，冷好补发
     public const float FireBuffer = 0.25f;
     float fireBufferedUntil;
@@ -174,7 +180,14 @@ public class WeaponRuntime : MonoBehaviour
         }
 
         bool wantFire = InputHub.FireHeld;
-        bool starving = MaterialWallet.mat <= 0m;   // 【P3-7 B】0 料 => 走保底弱射击
+        // 【v0.2gh8 · P1】开火前先判「付得起」。
+        //   旧写法 starving 只在料正好 == 0 时成立，而下面的主分支只判冷却、不判料：
+        //   SpendAmmo 把料扣成 0 就夹住 ⇒ 0 料照样开 100% 伤害的正常枪，
+        //   弱射那条 else-if 永远走不到（实测 1770 发 / 0 弱射）。
+        //   现在料不够就只给弱射，「材料 = 子弹」才真的成立。
+        bool canAfford = MaterialWallet.mat >= CombatUtil.AmmoCost((decimal)def.ammoCost);
+        bool starving = !canAfford;
+        weakNow = starving;
         bool hold = wantFire && !starving;
 
         // 【R14 2026-10-23】输入缓冲：鼎文反馈「霰弹/狙击要点两次才出子弹」。
@@ -184,7 +197,10 @@ public class WeaponRuntime : MonoBehaviour
         //   只在「按下那一帧」记缓冲：按住靠 hold 本身就连发了，不需要再刷缓冲，
         //   否则松手后还会多打一发（0.2s 的枪尤其明显）。
         if (InputHub.FireDown) fireBufferedUntil = Time.time + FireBuffer;
-        bool wantShot = hold || Time.time <= fireBufferedUntil;
+        // 【v0.2gh8 · P1b】wantShot 必须看「想不想开火」，不能看 hold ——
+        //   hold = wantFire && !starving，付不起时恒 false，于是 0 料时 wantShot 也 false，
+        //   弱射分支照样进不去（实测 t=6~13s 只打出 1 发、弱射 0 发）。
+        bool wantShot = wantFire || Time.time <= fireBufferedUntil;
 
         if (def.fireMode == WeaponFireMode.Jet)
         {
@@ -196,7 +212,8 @@ public class WeaponRuntime : MonoBehaviour
             if (hold && Time.time >= nextShotSound)
             {
                 nextShotSound = Time.time + ShotSoundGap;
-                CombatUtil.PlayGunShot(audioSource, FireEventId());
+                if (def != null && def.frostOnHit) FrostShotSynth.Play(audioSource);   // 【③】霜冻枪声走合成，不再复用"青蛙叫"那条 clip
+        else CombatUtil.PlayGunShot(audioSource, FireEventId());
             }
             else if (!hold)
             {
@@ -210,12 +227,12 @@ public class WeaponRuntime : MonoBehaviour
             return;
         }
 
-        if (wantShot && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)))
+        if (wantShot && canAfford && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)))
         {
             fireBufferedUntil = 0f;   // 缓冲只兑现一次，不叠成连发
             Shoot();
         }
-        else if (wantShot && starving && weakShotEnabled
+        else if (wantShot && !canAfford && weakShotEnabled
                  && time >= CombatUtil.FireInterval(def.fireInterval, CombatUtil.IsFusion(def)) * Mathf.Max(1f, weakIntervalMul))
             ShootWeak();
     }
@@ -223,23 +240,60 @@ public class WeaponRuntime : MonoBehaviour
     /// <summary>【P3-7 治根 · B】0 料保底射击：不耗料、不吃增益乘区、伤害极低。
     ///   目的不是「能打赢」，而是**永远还有一个能推动循环的动作**（弱输出 -&gt; 能击杀 -&gt; 能回料）。
     ///   保底击杀同样会走 EnemyHealth 的掉落逻辑 =&gt; 天然满足「保底击杀也计入掉落」。</summary>
+    /// <summary>【v0.2gh10 · P5】弱射伤害。
+    ///   榴弹系（GL / GL+*）在资产里 `damage = 0`，伤害全在 `explosionDamage`，
+    ///   旧公式 `def.damage * 0.3` 直接得 0 → Max(1,..) = **1 点**，
+    ///   于是枯竭期用榴弹打 10 血小怪要 10 发（1.6s/发）＝ 5 杀永远做不到。
+    ///   实测：11-25 第 7 局两次枯竭判负，全 0 杀 / 1 杀，弱射面板只涨了 2~5 发。</summary>
+    public int ComputeWeakDamage(WeaponDefinition d, bool famine)
+    {
+        if (d == null) return 1;
+        float baseDmg = d.damage > 0f ? d.damage : d.explosionDamage;
+        // 枯竭期 ×3（0.15 → 0.45）：实测 ×2 时榴弹系 3 点、要 4 发一杀 = 6.4s/只，
+        //   5 只 32s > 25s 窗口 ⇒ 出口②仍然不可达。×3 后最慢的 GL 也能 2 发一杀（3.2s/只）。
+        float mul = weakDamageMul * (famine ? 3f : 1f);
+        // 用「四舍五入（半数进位）」而不是 Mathf.RoundToInt —— 后者是银行家舍入：
+        //   GL 10×0.45 = 4.5 会被舍成 4，于是又要 3 发一杀（实测表里就是这样）。
+        return Mathf.Max(1, Mathf.FloorToInt(baseDmg * mul + 0.5f));
+    }
+
     void ShootWeak()
     {
         time = 0f;
         ShotsFired++;
+        WeakShotsFired++;
+        AmmoProbe.Weak(def != null ? def.id : "?");
         PlayMuzzle();
 
         Vector3 origin, dir, vis;
         float dist;
         ComputeShot(out origin, out dir, out dist, out vis);
 
-        Vector3 end = origin + dir * dist;
+        // 【v0.2gc · 2026-11-20】打空时弹道终点 = 准星落点，而不是「射线上 100 米外」。
+        //   打地面（没打到怪）时 hitscan 什么都打不到（地面不在射击 mask 里），
+        //   旧代码 end = origin + dir*dist，于是弹道整条贴在相机射线上 ——
+        //   正交相机下退化成 7 像素的一个点，看起来就是「子弹不飞向准星」。
+        Vector3 end = AimSolver.HasSolution ? AimSolver.HitPoint : origin + dir * dist;
         RaycastHit hit;
         if (CombatUtil.HitscanAssist(origin, dir, dist, mask, out hit))
         {
-            end = hit.point;
-            int dmg = Mathf.Max(1, Mathf.RoundToInt(def.damage * weakDamageMul));
-            CombatUtil.HurtEnemy(hit.collider, dmg, hit.point);   // 刻意绕过 CombatUtil.PlayerDamage
+            end = OnAimRay(origin, dir, hit.point);   // 【v0.2gc】视觉终点钉在准星上
+            // 【P1 · 2026-11-23】枯竭期弱射 ×2（0.15 → 0.30）：让“站住打 7 只”从死路变高风险路，
+            //   仍不吃增益乘区，只是给绝境一点反击能力。
+            int dmg = ComputeWeakDamage(def, FamineGuard.isFamine);
+            // 【P1 · 2026-11-23】真绕过玩家乘区：旧注释写“刻意绕过 PlayerDamage”，
+            //   但 HurtEnemy 内部就是 PlayerDamage ⇒ 弱射偷偷吃 damageMul / fusedDamageMul。
+            //   现在直接走 takedamage，只保留目标侧修正（首击减免 / 冰冻易伤 /
+            //   处决乘区 / 正面盾 / 骨甲），不再食玩家增益。
+            EnemyHealth weakTarget = FindEnemy(hit.collider);
+            if (weakTarget != null) weakTarget.takedamage(dmg, hit.point);
+            else CombatUtil.HurtEnemy(hit.collider, dmg, hit.point);
+            if (weakTarget != null)
+            {
+                ConfirmHit();
+                // 【P5】弱射击杀上报：脱险计数只认这条路径
+                if (weakTarget.isdead) FamineGuard.NoteWeakKill();
+            }
         }
         GunMuzzle.FlashOn(this, vis, end);
     }
@@ -278,7 +332,8 @@ public class WeaponRuntime : MonoBehaviour
             muzzleLight.enabled = true;
             lightTimer = 0f;
         }
-        CombatUtil.PlayGunShot(audioSource, FireEventId());
+        if (def != null && def.frostOnHit) FrostShotSynth.Play(audioSource);   // 【③】霜冻枪声走合成，不再复用"青蛙叫"那条 clip
+        else CombatUtil.PlayGunShot(audioSource, FireEventId());
     }
 
     /// <summary>单发：一条射线打一个目标。</summary>
@@ -288,49 +343,77 @@ public class WeaponRuntime : MonoBehaviour
         float dist;
         ComputeShot(out origin, out dir, out dist, out vis);
 
-        Vector3 end = origin + dir * dist;
+        // 【v0.2gc · 2026-11-20】打空时弹道终点 = 准星落点，而不是「射线上 100 米外」。
+        //   打地面（没打到怪）时 hitscan 什么都打不到（地面不在射击 mask 里），
+        //   旧代码 end = origin + dir*dist，于是弹道整条贴在相机射线上 ——
+        //   正交相机下退化成 7 像素的一个点，看起来就是「子弹不飞向准星」。
+        Vector3 end = AimSolver.HasSolution ? AimSolver.HitPoint : origin + dir * dist;
         RaycastHit hit;
         if (CombatUtil.HitscanAssist(origin, dir, dist, mask, out hit))
         {
-            end = hit.point;
+            end = OnAimRay(origin, dir, hit.point);   // 【v0.2gc】视觉终点钉在准星上
             EnemyHealth enemy = FindEnemy(hit.collider);
-            bool killed = CombatUtil.HurtEnemy(hit.collider, def.damage, hit.point);
+            bool killed = CombatUtil.HurtEnemy(hit.collider, HitDamage(hit.point), hit.point, 0f, false, def.ignoreBoneArmor);
+            if (enemy != null) ConfirmHit();
             ApplyOnHit(enemy, killed, hit.point);
         }
 
         GunMuzzle.FlashOn(this, vis, end);
     }
 
-    /// <summary>穿透：一条射线命中路径上多个目标（pierceLimit 限制个数，<=0 为不限）。</summary>
+    /// <summary>穿透：一条射线命中路径上多个目标（pierceLimit 限制个数，<=0 为不限）。
+    ///   【2026-11-14 · SG 重做】pelletCount > 1 ⇒ 霰弹：打 pelletCount 条散射射线，每颗独立 walked 一遍本流程。
+    ///   为什么不再用「近距离 ×1.4」：6 伤 ×1.4 = 8.4 取整只有 8（+33%），玩家感知不到；
+    ///   改成真散射后，**贴脸全中 5×3=15、远距离只中 1~2 发**，落差靠几何自然产生，不需要魔法倍率。</summary>
     void FirePierce()
     {
         Vector3 origin, dir, vis;
         float dist;
         ComputeShot(out origin, out dir, out dist, out vis);
 
-        Vector3 end = origin + dir * dist;
         int limit = def.pierceLimit <= 0 ? int.MaxValue : def.pierceLimit;
-        int pierced = 0;
+        int pellets = Mathf.Max(1, def.pelletCount);
+        // 【v0.2gc · 2026-11-20】打空时弹道终点 = 准星落点，而不是「射线上 100 米外」。
+        //   打地面（没打到怪）时 hitscan 什么都打不到（地面不在射击 mask 里），
+        //   旧代码 end = origin + dir*dist，于是弹道整条贴在相机射线上 ——
+        //   正交相机下退化成 7 像素的一个点，看起来就是「子弹不飞向准星」。
+        Vector3 end = AimSolver.HasSolution ? AimSolver.HitPoint : origin + dir * dist;
+        float bestDist = float.MaxValue;
+        int totalHits = 0;
+        float totalRaw = 0f;
 
-        seen.Clear();
-        RaycastHit[] hits = CombatUtil.HitscanAllAssist(origin, dir, dist, mask);
-        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-
-        for (int i = 0; i < hits.Length; i++)
+        for (int p = 0; p < pellets; p++)
         {
-            EnemyHealth enemy = FindEnemy(hits[i].collider);
-            if (enemy == null || enemy.isdead || !seen.Add(enemy))
-                continue;
+            Vector3 pdir = pellets > 1 ? SpreadDir(dir, def.spreadDeg) : dir;
+            int pierced = 0;
 
-            bool killed = CombatUtil.HurtEnemy(hits[i].collider, def.damage, hits[i].point);
-            SoundLibrary.PlayAt("SFX_Elem_Pierce_Hit", hits[i].point, 0.9f);   // 【P2.5-80】穿透元素
-            end = hits[i].point;
-            ApplyOnHit(enemy, killed, hits[i].point);
+            seen.Clear();
+            RaycastHit[] hits = CombatUtil.HitscanAllAssist(origin, pdir, dist, mask);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
-            pierced++;
-            if (pierced >= limit)
-                break;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                EnemyHealth enemy = FindEnemy(hits[i].collider);
+                if (enemy == null || enemy.isdead || !seen.Add(enemy))
+                    continue;
+
+                float raw = HitDamage(hits[i].point);
+                bool killed = CombatUtil.HurtEnemy(hits[i].collider, raw, hits[i].point, 0f, false, def.ignoreBoneArmor);
+                SoundLibrary.PlayAtLimited("SFX_Elem_Pierce_Hit", hits[i].point, 0.9f, 0.04f, 2);   // 霰弹 5 弹丸会叠 5 声
+                ConfirmHit();
+                if (hits[i].distance < bestDist) { bestDist = hits[i].distance; end = OnAimRay(origin, pdir, hits[i].point); }
+                ApplyOnHit(enemy, killed, hits[i].point);
+
+                totalHits++; totalRaw += raw;
+                pierced++;
+                if (pierced >= limit)
+                    break;
+            }
         }
+
+        if (pellets > 1 && System.Environment.GetEnvironmentVariable("GB_SGLOG") == "1")
+            Debug.Log("[SG] 弹丸=" + pellets + " 命中段=" + totalHits + " 原始总伤=" + totalRaw.ToString("0.#")
+                      + " 最近命中距离=" + (bestDist == float.MaxValue ? -1f : bestDist).ToString("0.0") + "m");
 
         if (def.fireTrail)
             FlameTrail.Spawn(vis, end, def.trailDuration, def.trailDps, limit == int.MaxValue ? 3 : limit);
@@ -350,11 +433,15 @@ public class WeaponRuntime : MonoBehaviour
         float dist;
         ComputeShot(out origin, out dir, out dist, out vis);
 
-        Vector3 end = origin + dir * dist;
+        // 【v0.2gc · 2026-11-20】打空时弹道终点 = 准星落点，而不是「射线上 100 米外」。
+        //   打地面（没打到怪）时 hitscan 什么都打不到（地面不在射击 mask 里），
+        //   旧代码 end = origin + dir*dist，于是弹道整条贴在相机射线上 ——
+        //   正交相机下退化成 7 像素的一个点，看起来就是「子弹不飞向准星」。
+        Vector3 end = AimSolver.HasSolution ? AimSolver.HitPoint : origin + dir * dist;
         RaycastHit hit;
         bool got = CombatUtil.HitscanAssist(origin, dir, dist, mask, out hit);
         if (got)
-            end = hit.point;
+            end = OnAimRay(origin, dir, hit.point);   // 【v0.2gc】视觉终点钉在准星上（引爆点仍用真实 hit.point）
 
         // 直伤段（GrenadeLauncher / AssaultNade 的 damage = 0，不走这里）
         if (def.damage > 0f)
@@ -369,7 +456,8 @@ public class WeaponRuntime : MonoBehaviour
                 EnemyHealth enemy = FindEnemy(hits[i].collider);
                 if (enemy == null || enemy.isdead || !seen.Add(enemy))
                     continue;
-                bool killed = CombatUtil.HurtEnemy(hits[i].collider, def.damage, hits[i].point);
+                bool killed = CombatUtil.HurtEnemy(hits[i].collider, HitDamage(hits[i].point), hits[i].point, 0f, false, def.ignoreBoneArmor);
+                ConfirmHit();
                 ApplyOnHit(enemy, killed, hits[i].point);
                 pierced++;
                 if (pierced >= limit)
@@ -438,13 +526,42 @@ public class WeaponRuntime : MonoBehaviour
         if (enemy == null || enemy.isdead || !seenSet.Add(enemy))
             return;
 
-        bool killed = CombatUtil.HurtEnemy(col, def.damage, point, def.damageMergeWindow);
+        bool killed = CombatUtil.HurtEnemy(col, HitDamage(point), point, def.damageMergeWindow, false, def.ignoreBoneArmor);
         ApplyOnHit(enemy, killed, point);
     }
 
     // ============================================================
     // 附加效果 / 爆炸
     // ============================================================
+
+    /// <summary>【2026-11-14 · 4a】本发有效伤害：霰弹近距（≤closeBonusRange）时 × closeBonusMul。
+    ///   原因：射速与单发上 SG/SR 数值几乎完全重叠，玩家分不清定位；霰弹改成「贴脸才疼」。</summary>
+    /// <summary>【2026-11-14 · SG 霰弹】在以 dir 为轴、半角 deg 度的圆锥内取一个随机方向（圆盘均匀覆盖）。
+    ///   纯函数，探针可直接调用验证偏角范围。</summary>
+    public static Vector3 SpreadDir(Vector3 dir, float deg)
+    {
+        if (deg <= 0.01f) return dir;
+        Vector3 f = dir.normalized;
+        float r = Mathf.Sqrt(Random.value) * Mathf.Tan(deg * Mathf.Deg2Rad);
+        float a = Random.value * Mathf.PI * 2f;
+        Vector3 right = Vector3.Cross(Vector3.up, f);
+        if (right.sqrMagnitude < 1e-6f) right = Vector3.Cross(Vector3.forward, f);
+        right.Normalize();
+        Vector3 up = Vector3.Cross(f, right);
+        return (f + right * (Mathf.Cos(a) * r) + up * (Mathf.Sin(a) * r)).normalized;
+    }
+
+    /// <summary>【2026-11-14 · 4a】近距倍率（纯函数，供探针直接验）。</summary>
+    public static float CloseBonusMul(WeaponDefinition d, float dist)
+    {
+        if (d == null || d.closeBonusRange <= 0f || d.closeBonusMul <= 1.001f) return 1f;
+        return dist <= d.closeBonusRange ? d.closeBonusMul : 1f;
+    }
+
+    float HitDamage(Vector3 point)
+    {
+        return def.damage * CloseBonusMul(def, Vector3.Distance(transform.position, point));
+    }
 
     /// <summary>命中后：点燃 + 霜冻 + 噬血 + 命中爆炸 + （KillPoint 时）击杀爆炸。</summary>
     void ApplyOnHit(EnemyHealth enemy, bool killed, Vector3 point)
@@ -466,7 +583,11 @@ public class WeaponRuntime : MonoBehaviour
         if (def.frostOnHit)
         {
             enemy.ApplyFrost(def.frostDuration, def.frostSlow, def.frostVulnerability);
-            SoundLibrary.PlayAt("SFX_Elem_Frost_Freeze", point, 1f);   // 【P2.5-80】
+            // 【2026-11-13 二次修】鼎文定位：「基础枪没有青蛙叫，只有点霜冻合成时才出现」。
+            //   基础枪不走这条分支 ⇒ 元凶就是这条 SFX_Elem_Frost_Freeze（低音"咕"一声，3.75 发/秒连成串）。
+            //   上一轮只降音量没换音色 → 还是青蛙。这次直接换成程序化"结冰"音（0.12s / RMS 0.05）。
+            //   GB_FROSTFREEZE_OLD=1 可回旧素材做 A/B。
+            FrostFreezeSynth.PlayAt(point);
         }
 
         // 【P2-C1】噬血核心：命中回血 / 回材料
@@ -546,7 +667,7 @@ public class WeaponRuntime : MonoBehaviour
         if (!FxLibrary.PlayExplosion(fxPos, d.explosionFx, d.explosionFxLifetime))
             FlameFx.PlayExplosion(fxPos);
 
-        CombatUtil.HurtEnemiesInSphere(pos, d.explosionRadius, Mathf.RoundToInt(d.explosionDamage));
+        CombatUtil.HurtEnemiesInSphere(pos, d.explosionRadius, Mathf.RoundToInt(d.explosionDamage), d.ignoreBoneArmor);
 
         // 【P2.5·S5-5】爆炸音：音效库优先（换音效只改 SoundLibrary），找不到才回退 d.explosionSound
         // 【P2.5-80】BLAST 元素专属爆炸声（SFX_Elem_Blast_Boom 一直没接过）
@@ -618,6 +739,13 @@ public class WeaponRuntime : MonoBehaviour
         AimSolver.EnsureSolved();
         visualOrigin = transform.position;
 
+        // 【v0.2fc】删掉 v0.2fb 的「手柄专属水平射线」。
+        //   它是一个错误设计：水平射线在空地上第一下命中的是 30+ 米外的墙，
+        //   HitscanAssist 见到「有命中」就直接返回，低位补偿永远不触发 ⇒ 打不中任何东西。
+        //   而且它让「手柄 / 鼠标」变成两条判定路径（违反单一化铁律）。
+        //   现在两侧共用一条：AimSolver.CameraRay。手柄只要把屏幕点喂对
+        //   （吸附到敌人身上 / 前方 6 米地面点），射线自然穿过目标。
+
         // 【HIT-GEO 2026-10-22】命中射线一律 = 准星那条线（相机射线），不再看 aimMode。
         //   起因：5 把基础枪全是 aimMode=Forward ? 走的是「枪口 + 纯水平 yaw」，
         //   于是 ① 枪口右偏 0.5m → 5m 内横偏 ② 固定 1.06m 高 → 矮目标/分裂小怪打不中
@@ -629,13 +757,18 @@ public class WeaponRuntime : MonoBehaviour
             hitOrigin = r.origin;
             dir = r.direction;
             dist = MaxRayDistance;
-            Vector3 pv = transform.position + Vector3.up * 1.0f;
-            float tv = Mathf.Max(0f, Vector3.Dot(pv - r.origin, r.direction));
+            // 【v0.2gc · 2026-11-20】弹道视觉起点回到「枪口」，不再投到射线上。
+            //   旧做法 vis = 射线上「玩家深度」那一点 ⇒ 起点、终点都在同一条射线上；
+            //   而相机是正交的（方向恒等于 camera.forward）⇒ 这条线投到屏幕上就是**一个点**。
+            //   结果：玩家看不见子弹在飞，只看到准星闪一下、火花出现在别处
+            //   ⇒「你画的准星的点不跟子弹走」。改成从枪口画到命中点：线是斜的、看得见，
+            //   终点仍然严格落在准星那个点上。
+            visualOrigin = transform.position;
             if (System.Environment.GetEnvironmentVariable("GB_H_GEO") == "1")
                 Debug.Log("[GEO] hitOrigin=" + hitOrigin.ToString("F2") + " dir=" + dir.ToString("F3")
-                    + " vis=" + visualOrigin.ToString("F2") + " player=" + transform.position.ToString("F2")
+                    + " vis=" + visualOrigin.ToString("F2") + " gun=" + transform.position.ToString("F2")
+                    + " sp=" + AimSolver.ScreenPoint.ToString("F0")
                     + " hitpt=" + (AimSolver.HasSolution ? AimSolver.HitPoint.ToString("F2") : "none"));
-            visualOrigin = r.origin + r.direction * tv;
             return;
         }
 
@@ -645,6 +778,30 @@ public class WeaponRuntime : MonoBehaviour
         hitOrigin = visualOrigin;
         dir = AimSolver.HasSolution ? AimSolver.HorizontalDir : transform.forward;
         dist = MaxRayDistance;
+    }
+
+    // ============================================================
+    // 【v0.2gc · 2026-11-20】准星 = 弹着点
+    // ============================================================
+
+    /// <summary>最后一次「真的打到怪」的时间（unscaled）。准星靠它闪命中四角。</summary>
+    public static float LastHitAt = -99f;
+    public static int HitConfirmCount;
+
+    static void ConfirmHit()
+    {
+        LastHitAt = Time.unscaledTime;
+        HitConfirmCount++;
+    }
+
+    /// <summary>把命中点拉回准星那条射线（**只用于视觉**）。
+    ///   三件事会让 hit.point 偏离准星线：① 低位补偿从起点下方 0.40m 补射线、
+    ///   ② 多重弹道 buff 时的球扫半径、③ 霰弹散射。偏离几厘米到半米，屏幕上就是
+    ///   「准星在这、火花在那」。伤害判定一行不改，只把弹道终点/火花投影回射线。</summary>
+    static Vector3 OnAimRay(Vector3 origin, Vector3 dir, Vector3 p)
+    {
+        float t = Vector3.Dot(p - origin, dir);
+        return t > 0.02f ? origin + dir * t : p;
     }
 
     PlayerHealth player;

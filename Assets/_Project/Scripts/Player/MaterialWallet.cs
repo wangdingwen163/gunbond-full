@@ -8,7 +8,7 @@ public class MaterialWallet : MonoBehaviour
     /// <summary>【P2-C5c】开局材料。原来 25 &lt; 解锁阈值 50，而收支净负
     ///   （击杀 +1 / 被咬 -3）→ 正常玩永远解锁不了合成，核心玩法验不到。
     ///   鼎文拍板：改成 60（开局就能合成一次）。</summary>
-    public const decimal StartMaterial = 50;
+    public const decimal StartMaterial = 50;   // 【M15 口径统一】注释里旧的「拍板 60」作废，以 50 为准（【B5】融合价 50，开局正好合一次）
     public const decimal LowMatWarning = 5;   // 【P3-7】材料 = 子弹：<= 此值 HUD 报警
     public static decimal mat = StartMaterial;
     public static MaterialWallet instance;
@@ -66,14 +66,16 @@ public class MaterialWallet : MonoBehaviour
             // 材料按整数显示（以前是 3 位小数，如 38.515）
             bool flashing = Time.unscaledTime < lossFlashUntil;
             bool low = mat <= LowMatWarning;   // 【P3-7】材料 = 子弹：见底报警
-            string text = "material:" + (long)decimal.Truncate(mat);
+            // 【P5-4 · 2026-11-28】原来写死 "material:" / "[E 合成]" / "无弹药!"：
+            //   中文界面显示英文单词、英文界面显示中文（全场景扫描抓到）。改成走 L.T 分片拼装。
+            string text = L.T("料") + ":" + (long)decimal.Truncate(mat);
             bool fuseReady = UpgradeManager.instance != null && UpgradeManager.instance.FusionUnlocked;
             if (flashing)
                 text += "  -" + lossAmount;
             else if (fuseReady)
-                text += "   [E 合成] ◀";   // 【R2】材料够了就明确喊一声（以前是角落里一行小字，7 局 0 次融合）
+                text += "   [E " + L.T("合成") + "] ◀";   // 【R2】材料够了就明确喊一声
             if (low)
-                text += "   无弹药!";    // 【P3-7】让玩家知道枪打不响是没子弹
+                text += "   " + L.T("无弹药!");    // 【P3-7】让玩家知道枪打不响是没子弹
             mattext.text = text;
 
             mattext.color = flashing

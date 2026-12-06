@@ -12,6 +12,9 @@ public static class SettingsManager
     public static bool  Fullscreen   { get; private set; } = true;
     public static int   Language     { get; private set; } = 0;
 
+    /// <summary>【S3 · 语言 A+B】玩家有没有亲手选过语言（没选过 = 首次启动按系统语言自动判断）。</summary>
+    public static bool LangChosen { get { return SaveSystem.Data.langChosen != 0; } }
+
     public static readonly int[][] Resolutions =
     {
         new[] { 1920, 1080 },
@@ -89,7 +92,9 @@ public static class SettingsManager
     public static void SetLanguage(int lang)
     {
         Language = lang;
-        SaveSystem.Data.language = lang;
+        SaveData d = SaveSystem.Data;
+        d.language = lang;
+        d.langChosen = 1;   // 【S3】亲手选过 → 以后不再按系统语言自动判断
         SaveSystem.Save();
     }
 

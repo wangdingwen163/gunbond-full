@@ -10,26 +10,48 @@ using UnityEngine;
 /// </summary>
 public static class MetaProgress
 {
-    public const int EchoCap = 400;
+    // 【2026-11-13 · 第 1 批】封顶拆两段：打深 / 打干净各自封顶，不再互相挤占。
+    //   旧版单一 EchoCap 400 的问题：全清 5 层 233 杀 = 200 + 117 + 120 = 437 → 被削到 400，
+    //   也就是「打得越完美，被砍得越多」。现在 200 + 150 + 120 = 470 才是真正上限。
+    public const int LevelEchoCap = 200;    // 层数部分（5 层 × 40）
+    public const int KillEchoCap = 150;     // 击杀部分（300 杀 × 0.5）
+    public const int GlobalEchoCap = 800;   // 保险丝（含难度加成后的绝对上限）
+
+    /// <summary>【2026-11-13】难度系数：保守 1.00 / 中 1.25 / 激进 1.55。
+    ///   旧版残响公式不含难度 ⇒ 选难只是加压不给回报，两个难度节点（共 1200 残响）在最优策略里永远排最后。
+    ///   加系数后：难度从「惩罚」变成「挑战换收益」。</summary>
+    public static readonly float[] TierEchoMul = { 1.00f, 1.25f, 1.55f };
+
+    public static float MulOf(int tier)
+    {
+        int i = tier < 0 ? 0 : (tier >= TierEchoMul.Length ? TierEchoMul.Length - 1 : tier);
+        return TierEchoMul[i];
+    }
     public const int LevelSlots = 5;
     public const int RecentSlots = 5;
 
-    public static int ComputeEcho(bool win, int level, int kills)
+    public static int ComputeEcho(bool win, int level, int kills, int tier = 0)
     {
-        int v = Mathf.RoundToInt(Mathf.Max(0, level) * 40f + Mathf.Max(0, kills) * 0.5f + (win ? 120 : 0));
-        return Mathf.Clamp(v, 0, EchoCap);
+        int lv = Mathf.Min(Mathf.RoundToInt(Mathf.Max(0, level) * 40f), LevelEchoCap);
+        int kl = Mathf.Min(Mathf.RoundToInt(Mathf.Max(0, kills) * 0.5f), KillEchoCap);
+        int v = Mathf.RoundToInt((lv + kl) * MulOf(tier)) + (win ? 120 : 0);
+        return Mathf.Clamp(v, 0, GlobalEchoCap);
     }
 
     /// <summary>一局结束时调用一次（含死亡与通关）。返回本局残响。</summary>
-    public static int OnRunEnd(bool win, int level, int kills, float seconds)
+    public static int OnRunEnd(bool win, int level, int kills, float seconds, int tier = 0)
     {
         var d = SaveSystem.Data;
         SaveSystem.EnsureMetaDefaults(d);
 
-        int echo = ComputeEcho(win, level, kills);
+        int echo = ComputeEcho(win, level, kills, tier);
         d.echo += echo;
+        // 【M4 · 成就】累计残响 + 连败计数（通关清零）
+        d.echoTotalLifetime += Mathf.Max(0, echo);
+        d.consecutiveLosses = win ? 0 : d.consecutiveLosses + 1;
         d.totalRuns += 1;
-        d.totalKills += Mathf.Max(0, kills);
+        // 【v0.2gh8 · P3】击杀已由 GameManager.NotifyKill 逐只累加，这里再加一次会翻倍
+        //   （实测 3 局 533 杀 → 存档 +1066）。
         if (win) d.totalWins += 1;
         d.bestLevel = Mathf.Max(d.bestLevel, Mathf.Clamp(level, 0, LevelSlots));
         d.bestScore = Mathf.Max(d.bestScore, Mathf.Max(0, kills) * 10);
@@ -51,8 +73,52 @@ public static class MetaProgress
         SaveSystem.MarkDirty();
         SaveSystem.Save();
 
-        Debug.Log("[META] 本局残响 +" + echo + "（累计 " + d.echo + "）｜总局数 " + d.totalRuns
+        Debug.Log("[META] 本局残响 +" + echo + "（累计 " + d.echo + "）｜难度 " + tier + " ×" + MulOf(tier).ToString("F2")
+            + "｜总局数 " + d.totalRuns
             + " 通关 " + d.totalWins + " 最高层 " + d.bestLevel + " 累计击杀 " + d.totalKills);
+        return echo;
+    }
+
+    /// <summary>【2026-11-13 · C】中途放弃（暂停菜单「重开一局 / 返回初始界面」）。
+    ///   旧版：这两条路径直接重载场景 → 残响、总局数、累计击杀、最近对局**全部不记录**，
+    ///   玩家开局不顺想重开 = 白打十分钟，而且界面上没有任何提示。
+    ///   现在按「已到达层数」结算 70%（不给通关奖励），既避免白打，也避免「打到第 5 关就退」比正常死亡更划算。
+    ///   统计字段照常写入（总局数/击杀/最高层都算），只有残响打折。</summary>
+    public static int OnRunAbandon(int level, int kills, float seconds, int tier, string why)
+    {
+        var d = SaveSystem.Data;
+        SaveSystem.EnsureMetaDefaults(d);
+
+        int full = ComputeEcho(false, level, kills, tier);
+        int echo = Mathf.RoundToInt(full * 0.7f);
+        d.echo += echo;
+        // 【M4 · 成就】放弃也算一局未通关（残响已按 70% 计）
+        d.echoTotalLifetime += Mathf.Max(0, echo);
+        d.consecutiveLosses += 1;
+        d.totalRuns += 1;
+        // 【v0.2gh8 · P3】击杀已由 GameManager.NotifyKill 逐只累加，这里再加一次会翻倍
+        //   （实测 3 局 533 杀 → 存档 +1066）。
+        d.bestLevel = Mathf.Max(d.bestLevel, Mathf.Clamp(level, 0, LevelSlots));
+        d.bestScore = Mathf.Max(d.bestScore, Mathf.Max(0, kills) * 10);
+        if (level >= 1 && level <= LevelSlots) d.runsAtLevel[level - 1] += 1;
+
+        var list = new System.Collections.Generic.List<SaveData.RecentRun>(d.recentRuns ?? new SaveData.RecentRun[0]);
+        list.Insert(0, new SaveData.RecentRun
+        {
+            level = Mathf.Clamp(level, 0, LevelSlots),
+            kills = Mathf.Max(0, kills),
+            seconds = Mathf.Max(0f, seconds),
+            win = false,
+            echo = echo
+        });
+        while (list.Count > RecentSlots) list.RemoveAt(list.Count - 1);
+        d.recentRuns = list.ToArray();
+
+        SaveSystem.MarkDirty();
+        SaveSystem.Save();
+
+        Debug.Log("[META] 中途放弃（" + why + "）→ 残响 +" + echo + "（按 70% 给：满额 " + full
+            + "，第 " + level + " 层 / " + kills + " 杀 / 难度 ×" + MulOf(tier).ToString("F2") + "）｜累计 " + d.echo);
         return echo;
     }
 

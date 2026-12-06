@@ -129,14 +129,48 @@ public class EnemyBehemothAI : MonoBehaviour
     float ringLogAt;
     float clampLogAt;
     float ringClampLogAt;
+    float ringDrawLogAt;
+    float slamTestAt = -10f;
     /// <summary>【v0.2er · 验收】整场战斗里巨像离场地中心的最大坐标（应恒 ≤ 38.6）。</summary>
     float maxBound;
 
     /// <summary>【v0.2eo】到最近一面墙的水平距离（m）。用于判断「这个位置砸地环会不会铺出墙外」。</summary>
     float WallDist()
     {
-        Vector3 p = transform.position;
-        return Mathf.Min(ArenaHalf - Mathf.Abs(p.x), ArenaHalf - Mathf.Abs(p.z));
+        // 【v0.2et】四向射线实测，不再假设墙在 39.5 —— 之前就是拿假设值当真理，
+        //   所以环的收口一直按错的墙位算，看着仍然越界。
+        Vector3 origin = transform.position + Vector3.up * 0.6f;
+        float best = 999f;
+        Vector3[] dirs = { Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
+        for (int i = 0; i < 4; i++)
+        {
+            RaycastHit[] hits = Physics.RaycastAll(origin, dirs[i], 60f, ~0, QueryTriggerInteraction.Ignore);
+            float far = -1f;   // 该方向最远的那面墙 = 外圈围墙（场内还有装饰矮墙，最近的不是边界）
+            for (int h = 0; h < hits.Length; h++)
+            {
+                Collider c = hits[h].collider;
+                if (c == null) continue;
+                if (c.isTrigger) continue;
+                Transform t = c.transform;
+                if (t.IsChildOf(transform)) continue;
+                if (t.GetComponent<EnemyHealth>() != null) continue;
+                if (t.GetComponent<PlayerHealth>() != null) continue;
+                if (t.GetComponentInParent<PlayerHealth>() != null) continue;
+                string nm = c.gameObject.name;
+                if (!(nm.StartsWith("Wall") || nm.StartsWith("Boundary"))) continue;
+                if (hits[h].distance > far) far = hits[h].distance;
+            }
+            // 【v0.2eu】关键修正：四个方向各取最远的墙，再取「四个方向里最近的一个」。
+            //   上一版把 4 个方向混在一起取全局最大值 ⇒ 巨像贴着东墙时返回的是西墙 39.66，
+            //   于是「离墙够远」永远成立，砸地照旧、红环照旧越界。
+            if (far > 0f && far < best) best = far;
+        }
+        if (best > 100f)
+        {
+            Vector3 p = transform.position;
+            best = Mathf.Min(ArenaHalf - Mathf.Abs(p.x), ArenaHalf - Mathf.Abs(p.z));   // 兜底
+        }
+        return best;
     }
 
     /// <summary>【v0.2er】越界拦截：冲锋那 0.7s 里 `EnemyMovement` 是关着的（`mv.enabled=false`，
@@ -145,7 +179,8 @@ public class EnemyBehemothAI : MonoBehaviour
     ///   同时 Charge 阶段改成「到点即停」，不再靠计时器跑满。</summary>
     void ClampToArena()
     {
-        const float Limit = 38.6f;
+        // 【S3·B03 收尾】与 EnemyMovement 统一为一条线（原来 38.6 会和 38.2 打架）
+        float Limit = EnemyMovement.ArenaClamp;
         Vector3 p = transform.position;
         maxBound = Mathf.Max(maxBound, Mathf.Max(Mathf.Abs(p.x), Mathf.Abs(p.z)));
         float cx = Mathf.Clamp(p.x, -Limit, Limit);
@@ -187,6 +222,24 @@ public class EnemyBehemothAI : MonoBehaviour
     ///   （不继承怪的缩放/旋转）—— 克隆体也不会把这个环复制走。</summary>
     void BuildRing()
     {
+        // 【v0.2fh · 鼎文决定】红圈永久删除，只改巨像自己（其他敌人的环一律不动）。
+        //   替代：本体发光（暖白 → 橙 → 橙红 → 最后闪白）。
+        //   为什么不再用地面环：墙只有 1.2m、相机俯视 ⇒ 墙外地面可见，任何越界像素都露；
+        //   钳制只能保住几何半径，贴墙时又被压成 0.5m，预警和观感两头不讨好。
+        ring = null;
+        return;
+    }
+
+    void _DisabledBuildRing()
+    {
+        // 【v0.2fd · 恢复】红环回来了。
+        //   2026-11-08 取证推翻了「墙透光」的假设：
+        //     墙材质 Standard / Opaque / ZWrite 1 / alpha 1（完全不透明）；
+        //     环材质 GroundMark / ZTest LEqual（受深度约束，不会穿墙绘制）；
+        //     真因是墙只有 1.2m 高（scale y 0.3 × 碰撞 4m）、墙顶 1.4m，相机俯视直接越过墙顶；
+        //     而巨像被钳在 ±38.6、环外半径 1.6 ⇒ 环外缘到 40.2，墙内面在 39.66 ⇒ 确实越界 0.54m。
+        //   所以：环本身没问题，恢复它；越界靠下方 SetRing 的「外半径钳到墙内」兜住。
+        //   鼎文 2026-11-08 决定：若恢复后仍看出界，就永久删除本环，改用自发光/变色/停顿替代。
         // 【v0.2eo · B】innerRatio 0.55 -> 0.86：环带从 1.58m 收到 0.49m（外半径仍 = slamRadius 3.5m）。
         //   原来 1.93~3.5m 的宽红带贴墙时 31% 面积铺进墙外虚空，俯视看就是「红边压出场地」。
         ring = RingMesh.Spawn("BehemothSlamRing", transform, Mat(), 0.4f, SlamRingInnerRatio, 0.03f, RingMesh.RingMode.Decal);
@@ -195,8 +248,47 @@ public class EnemyBehemothAI : MonoBehaviour
         ring.SetActive(false);
     }
 
+    // ── 【v0.2fh】本体发光替代红圈 ──
+    bool glowOn;
+    float glowAt, glowDur;
+    Color glowBase;
+    bool glowBaseCaptured;
+
+    void StartGlow(float dur)
+    {
+        if (self == null) return;
+        if (!glowBaseCaptured)
+        {
+            glowBase = self.baseTint;
+            glowBaseCaptured = true;
+        }
+        glowAt = Time.time;
+        glowDur = Mathf.Max(0.12f, dur);
+        glowOn = true;
+    }
+
+    void TickGlow()
+    {
+        if (!glowOn) return;
+        if (self == null) { glowOn = false; return; }
+
+        float k = Mathf.Clamp01((Time.time - glowAt) / glowDur);
+        if (k >= 1f)
+        {
+            glowOn = false;
+            if (glowBaseCaptured) self.SetBaseTint(glowBase);
+            Debug.Log("[巨像·发光] 结束（前摇 " + glowDur.ToString("F2") + "s）");
+            return;
+        }
+
+        Color c = Color.Lerp(new Color(1f, 0.92f, 0.80f), new Color(1f, 0.42f, 0.12f), k);
+        if (k > 0.88f) c = Color.Lerp(c, Color.white, (k - 0.88f) / 0.12f);
+        self.SetBaseTint(c);
+    }
+
     void Update()
     {
+        TickGlow();
         if (self == null || self.isdead) return;
 
         if (pl == null)
@@ -230,7 +322,7 @@ public class EnemyBehemothAI : MonoBehaviour
                 SetRing(false, 0.8f);
                 // 【v0.2eo · C】贴墙不起震荡：环外半径 = slamRadius(3.5m)，离墙不足一个环半径时
                 //   环必然铺进墙外虚空 → 改为只冲锋（冲锋把玩家从墙边撞开，压力不丢）。
-                bool wallOk = WallDist() >= slamRadius;
+                bool wallOk = WallDist() >= slamRadius + 1.0f;   // 【v0.2ew】余量 0.3 -> 1.0：5cm 在屏幕上等于贴墙
                 if (dist <= slamRange && slamCd <= 0f && wallOk)
                 {
                     BeginSlamWindup();
@@ -238,7 +330,7 @@ public class EnemyBehemothAI : MonoBehaviour
                 else if (dist <= slamRange && slamCd <= 0f && !wallOk && Time.time - wallLogAt > 3f)
                 {
                     wallLogAt = Time.time;
-                    Debug.Log("[BEHEMOTH] 贴墙不砸地：墙距 " + WallDist().ToString("F2")
+                    Debug.Log("[BEHEMOTH] 贴墙不砸地：实测墙距 " + WallDist().ToString("F2")
                         + "m < 环半径 " + slamRadius.ToString("F1") + "m -> 只冲锋");
                 }
                 else if (dist <= chargeTrigger && (dist >= chargeMinRange || !wallOk) && chargeCd <= 0f)
@@ -311,6 +403,19 @@ public class EnemyBehemothAI : MonoBehaviour
                 break;
         }
 
+        // 【v0.2et · 自测】GB_H_SLAMTEST=1：每 6s 把巨像搬到 36.5（贴墙）并强制起一次砸地前摇，
+        //   用来直接看「最大红环」到底有没有越过墙面
+        if (System.Environment.GetEnvironmentVariable("GB_H_SLAMTEST") == "1"
+            && phase == Phase.Chase && Time.time - slamTestAt > 6f)
+        {
+            slamTestAt = Time.time;
+            Vector3 tp = new Vector3(36.5f, transform.position.y, 0f);
+            transform.position = tp;
+            if (nav != null && nav.isOnNavMesh) nav.nextPosition = tp;
+            BeginSlamWindup();
+            Debug.Log("[BEHEMOTH] 自测砸地：(36.5,0) 墙距 " + WallDist().ToString("F2"));
+        }
+
         ClampToArena();
 
         if (Time.time - lastSummary >= SummaryEvery)
@@ -318,13 +423,15 @@ public class EnemyBehemothAI : MonoBehaviour
             lastSummary = Time.time;
             Debug.Log("[BEHEMOTH] 冲锋 " + Charges + " 次 · 震荡 " + Slams + " 次 · 震荡命中 " + SlamHits
                 + " 次 · 冲撞击退 " + ChargeKnockbacks + " 次"
-                + " · 边界峰值 " + maxBound.ToString("F2") + "（上限 38.60）");
+                + " · 边界峰值 " + maxBound.ToString("F2") + "（上限 38.60）"
+                + " · 实测墙距 " + WallDist().ToString("F2"));
         }
     }
 
     /// <summary>起手：停住、亮环、喙醒，0.55s 后才真正锁定目标点开始冲。</summary>
     void BeginChargeWindup(float dist)
     {
+        StartGlow(chargeWindup);   // 【v0.2fh】冲锋前摇：本体亮 → 闪白
         phase = Phase.ChargeWindup;
         t = 0f;
         SetRing(true, 3.2f);
@@ -341,7 +448,8 @@ public class EnemyBehemothAI : MonoBehaviour
 
         // 锁定起冲瞬间的玩家位置：玩家侧移就能躲（可躲，不是追踪）
         chargeStart = transform.position;
-        chargeTarget = pl.position;
+        // 【S3·B03 收尾】冲锋锁定点同样夹进场地内侧（贴墙冲锋不再顶着墙线跑）
+        chargeTarget = EnemyMovement.ClampTarget(pl.position);
         chargeTarget.y = transform.position.y;
         // 【v0.2er · 自测】GB_H_CHARGETEST=1：把目标硬推到 30m 外（必然越界），
         //   用来证明越界拦截真的生效
@@ -427,6 +535,7 @@ public class EnemyBehemothAI : MonoBehaviour
 
     void BeginSlamWindup()
     {
+        StartGlow(slamWindup);     // 【v0.2fh】砸地前摇：1.2s 完整渐变
         phase = Phase.SlamWindup;
         t = 0f;
         Slams++;
@@ -507,6 +616,9 @@ public class EnemyBehemothAI : MonoBehaviour
 
     void SetRing(bool on, float diameter)
     {
+        // 【v0.2fh】红圈已删除：所有画环调用直接空转（方法保留，调用点不用改）
+#pragma warning disable 0162   // 【S3·B17】下面是刻意保留的死代码（环万一回来），不是漏写
+        if (true) return;
         if (suppressRing)
         {
             if (ring != null && ring.activeSelf) ring.SetActive(false);
@@ -521,7 +633,7 @@ public class EnemyBehemothAI : MonoBehaviour
             // 【v0.2es】环半径不许超出墙内可用空间：贴墙时冲锋预警环（1.6m）会铺到墙外虚空。
             //   砸地环另有「离墙 < 3.5m 不起震荡」的前置门槛，正常不会触发这里。
             float r = diameter * 0.5f;
-            float allow = WallDist() - 0.05f;
+            float allow = WallDist() - 0.6f;   // 【v0.2ew】留 0.6m 可见余量
             if (r > allow)
             {
                 r = Mathf.Max(0.5f, allow);
@@ -533,6 +645,13 @@ public class EnemyBehemothAI : MonoBehaviour
                 }
             }
             ring.transform.localScale = new Vector3(r, 1f, r);
+            if (r >= 1f && Time.time - ringDrawLogAt > 1f)
+            {
+                ringDrawLogAt = Time.time;
+                Debug.Log("[环] 画环 半径=" + r.ToString("F2") + " 中心=(" + transform.position.x.ToString("F1")
+                    + "," + transform.position.z.ToString("F1") + ") 墙距=" + WallDist().ToString("F2")
+                    + " 余量=" + (WallDist() - r).ToString("F2"));
+            }
         }
         // 【v0.2eo · 验收】满圈时打一次真实几何：外半径 / 内半径 / 带宽（都从 scale 反算，不是写死的漂亮数字）
         if (on && diameter >= slamRadius * 2f - 0.01f && Time.time - ringLogAt > 5f)
@@ -541,12 +660,17 @@ public class EnemyBehemothAI : MonoBehaviour
             float outer = diameter * 0.5f;
             Debug.Log("[BEHEMOTH] 砸地环满圈：外半径 " + outer.ToString("F2") + "m · 内半径 "
                 + (outer * SlamRingInnerRatio).ToString("F2") + "m · 带宽 "
-                + (outer * (1f - SlamRingInnerRatio)).ToString("F2") + "m");
+                + (outer * (1f - SlamRingInnerRatio)).ToString("F2") + "m"
+                + " · 墙距 " + WallDist().ToString("F2")
+                + " · 环外缘距墙 " + (WallDist() - outer).ToString("F2") + "m" + (WallDist() - outer < 0f ? " 【越界】" : ""));
         }
     }
 
+#pragma warning restore 0162
     void OnDestroy()
     {
+        glowOn = false;
+        if (glowBaseCaptured && self != null) self.SetBaseTint(glowBase);
         if (ring != null) Destroy(ring);
     }
 }

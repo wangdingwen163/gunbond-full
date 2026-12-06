@@ -51,6 +51,6 @@ public class PlayerBaseTint : MonoBehaviour
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.08f);
             n++;
         }
-        Debug.Log("[PTINT] player tinted " + n + " renderers -> " + c.ToString("F2"));
+        Dbg.Log("[PTINT] player tinted " + n + " renderers -> " + c.ToString("F2"));
     }
 }

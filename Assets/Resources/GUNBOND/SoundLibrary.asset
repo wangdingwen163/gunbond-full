@@ -337,9 +337,9 @@ MonoBehaviour:
     - {fileID: 8300000, guid: f6f8dd03b8079a34083cc13eef30b732, type: 3}
     volume: 0.8
     clipGains:
-    - 0.52213883
-    - 0.4899853
-    - 0.49842942
+    - 0.4534
+    - 0.4289
+    - 0.4227
     loop: 0
   - id: SFX_Fire_FT
     clips:
@@ -359,9 +359,9 @@ MonoBehaviour:
     - {fileID: 8300000, guid: e97bc4104cc648a40890015837e66ad7, type: 3}
     volume: 0.8
     clipGains:
-    - 0.43389484
-    - 0.42732614
-    - 0.43569472
+    - 0.4861
+    - 0.4834
+    - 0.4834
     loop: 0
   - id: SFX_Fire_SG
     clips:
@@ -370,9 +370,9 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 2c0417a613930b143b4c4edcecb9e98d, type: 3}
     volume: 0.8
     clipGains:
-    - 0.3895683
-    - 0.38337272
-    - 0.38875186
+    - 0.4227
+    - 0.4207
+    - 0.4207
     loop: 0
   - id: SFX_Fire_SR
     clips:
@@ -381,7 +381,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: d8e4a0e8987d0f34d9530fb20658dd07, type: 3}
     volume: 0.8
     clipGains:
-    - 0.41032913
-    - 0.40346262
-    - 0.41007724
+    - 0.4972
+    - 0.4916
+    - 0.4944
     loop: 0

@@ -87,6 +87,70 @@ function Restore-LastScene {
 }
 Restore-LastScene
 
+# ---------- 法务文件随包分发 ----------
+# Apache 2.0（LuckiestGuy 字体）要求「分发时附带许可全文」。
+# 游戏致谢页已写明「许可全文随游戏附带（LICENSES 目录）」—— 若目录不存在，那句话就是假的。
+# 做法：扫描输出根下所有含 GUNBOND.exe 的目录，把 LICENSES/ 与三个法务文档复制进去。
+function Copy-Legal {
+    $legalFiles = @("EULA.md", "PRIVACY.md", "THIRD_PARTY_LICENSES.md")
+    $licDir = Join-Path $Repo "LICENSES"
+    # 只处理当前构建产物；_archive_* 是历史版本快照，不改动
+    $targets = @(Get-ChildItem $Out -Directory -ErrorAction SilentlyContinue | Where-Object {
+        $_.Name -notlike "_archive*" -and (Test-Path (Join-Path $_.FullName "GUNBOND.exe"))
+    })
+    if ($targets.Count -eq 0) { Write-Host "  [法务] 输出目录下没有含 GUNBOND.exe 的子目录，跳过"; return }
+    foreach ($t in $targets) {
+        foreach ($f in $legalFiles) {
+            $src = Join-Path $Repo $f
+            if (Test-Path $src) { Copy-Item $src $t.FullName -Force }
+        }
+        if (Test-Path $licDir) {
+            $dst = Join-Path $t.FullName "LICENSES"
+            if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
+            Copy-Item $licDir $dst -Recurse -Force
+        }
+        $licN = 0
+        $dstLic = Join-Path $t.FullName "LICENSES"
+        if (Test-Path $dstLic) { $licN = @(Get-ChildItem $dstLic -File).Count }
+        Write-Host ("  [法务] {0} → 3 个文档 + LICENSES/{1} 个文件" -f $t.Name, $licN)
+    }
+}
+Copy-Legal
+
+# ---------- 【M1 · 2026-11-23】排除 Burst 调试目录 ----------
+# Unity 在某些配置下会生成 GUNBOND_BurstDebugInformation_DoNotShip；
+# 它名字就写着 DoNotShip，但打包脚本原来不管它 ⇒ 每次都被打进发布目录。
+function Remove-BurstDebug {
+    $dirs = @(Get-ChildItem $Out -Directory -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -like "*BurstDebugInformation*" })
+    if ($dirs.Count -eq 0) { Write-Host "  [Burst] 无调试目录，跳过"; return }
+    foreach ($d in $dirs) {
+        $sz = [int]((Get-ChildItem $d.FullName -Recurse -File -ErrorAction SilentlyContinue |
+                     Measure-Object Length -Sum).Sum / 1KB)
+        Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host ("  [Burst] 已删 " + $d.Name + " (" + $sz + " KB)")
+    }
+}
+Remove-BurstDebug
+
+# ---------- 【S3·2026-11-26】清掉诊断探针产物 ----------
+# 教训：v0.2gh11 第一次打包后，我在**发布目录里**跑了一次 GB_UISHOT 探针做烟测，
+#   探针把 14 张验收截图写进 <包>\uishop\ —— 差点把调试截图当发行内容发出去。
+# 规矩：只要输出目录里出现 uishop / probeshot，一律删；发版前不靠人记得。
+function Remove-ProbeOutput {
+    # 只扫「本次构建产物」目录（mono-release / il2cpp-release / *-dev）；
+    # 绝不动 GUNBOND_Trial_v* 成品包 —— 2026-11-26 因为扫太宽，把玩家在 gh11 里按 F11 的 40 张截图删了。
+    $dirs = @(Get-ChildItem $Out -Directory -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -in @("uishop", "probeshot", "shots") -and
+                             $_.FullName -match '\\(mono|il2cpp)-(release|dev)\\' })
+    if ($dirs.Count -eq 0) { Write-Host "  [探针] 无诊断产物，跳过"; return }
+    foreach ($d in $dirs) {
+        Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host ("  [探针] 已删 " + $d.FullName.Replace($Out, "<Out>"))
+    }
+}
+Remove-ProbeOutput
+
 Write-Host ("退出码 = {0}   耗时 = {1:N1}s" -f $p.ExitCode, $sw.Elapsed.TotalSeconds)
 Write-Host ""
 Write-Host "==== [BUILD] 行 ===="

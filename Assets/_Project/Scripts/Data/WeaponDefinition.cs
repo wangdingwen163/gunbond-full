@@ -86,6 +86,12 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("<= 0 = 不限（打穿路径上所有目标）；> 0 = 最多命中几个。仅 Pierce 模式生效")]
     public int pierceLimit = 0;
 
+    [Tooltip("弹丸数：> 1 = 霰弹，每次开火打这么多条散射射线；<= 1 = 旧的单射线")]
+    public int pelletCount = 0;
+
+    [Tooltip("弹丸散射半角（度），pelletCount > 1 时生效")]
+    public float spreadDeg = 0f;
+
     [Header("爆炸（fireMode = Explosion，或 explosionAnchor = KillPoint）")]
     public ExplosionAnchor explosionAnchor = ExplosionAnchor.HitPoint;
     public float explosionRadius = 0f;
@@ -134,6 +140,15 @@ public class WeaponDefinition : ScriptableObject
     public int siphonHealth = 0;
     [Tooltip("每次命中回复的材料")]
     public float siphonMaterial = 0f;
+
+    [Header("定位修正（2026-11-14 · 4a）")]
+    [Tooltip("命中时无视骨甲（狙击定位：专破大体型）")]
+    public bool ignoreBoneArmor = false;
+
+    [Tooltip("近距增伤：命中点距玩家 ≤ 此值（米）时伤害 × closeBonusMul；0 = 不启用（霰弹定位）")]
+    public float closeBonusRange = 0f;
+    [Tooltip("近距增伤倍率")]
+    public float closeBonusMul = 1f;
 
     [Header("音效")]
     [Tooltip("开火音效；留空则用 AudioSource 自己的 clip")]

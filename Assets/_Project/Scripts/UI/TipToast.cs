@@ -29,11 +29,25 @@ public class TipToast : MonoBehaviour
     {
         public string text;
         public Color accent;
+        /// 【2026-11-15 · 修】入队时刻：面板开太久时，排队项也会过期，恢复后不该再播。
+        public float createdAt;
     }
 
     GameObject root;
     CanvasGroup group;
     Image accentBar, divider, hairline;
+    Image bgImg;                 // 【C4】深底圆角底板
+    bool hiddenByPanel;          // 【C4】被面板互斥挂起
+    bool demoLogged;          // 【修·警告 CS0414】demoShown 只写不读，删掉
+    float demoNextAt, diagNextAt;
+
+    static string CornerStr(RectTransform rt)
+    {
+        var c = new Vector3[4];
+        rt.GetWorldCorners(c);
+        return "(" + c[0].x.ToString("F0") + "," + c[0].y.ToString("F0") + ")-("
+             + c[2].x.ToString("F0") + "," + c[2].y.ToString("F0") + ")";
+    }
     Text nameText, descText;
     float hideAt;
     bool showing;
@@ -48,6 +62,8 @@ public class TipToast : MonoBehaviour
     const float MaxHold = 9f;
     const float FadeIn = 0.15f;
     const float FadeOut = 0.35f;
+    /// 【2026-11-15 · 修】排队项最长存活：超过就直接丢（单条停留上限 9s + 缓冲）
+    const float QueueMaxAge = 12f;
 
     static readonly Color TextColor = new Color(0.97f, 0.95f, 0.91f);
     static readonly Color DescColor = new Color(0.63f, 0.66f, 0.72f);
@@ -92,17 +108,17 @@ public class TipToast : MonoBehaviour
         Color accent;
         if (k == EnemyKind.Bunny)
         {
-            text = "突袭兵：成群的快怪，先清边缘别被绕后";
+            text = L.T("突袭兵：成群的快怪，先清边缘别被绕后");
             accent = new Color(0.95f, 0.55f, 0.22f);
         }
         else if (k == EnemyKind.Bear)
         {
-            text = "盾卫：正面减伤 60%，绕到侧后打才痛";
+            text = L.T("盾卫：正面减伤 60%，绕到侧后打才痛");
             accent = new Color(0.42f, 0.64f, 0.90f);
         }
         else
         {
-            text = "巨像：免疫控制与骨甲，换高单发或穿透";
+            text = L.T("巨像：骨甲减伤 35%，狙击无视骨甲 · 换爆炸/穿透更省劲");
             accent = new Color(0.88f, 0.36f, 0.30f);
         }
         Show(text, accent);
@@ -119,6 +135,30 @@ public class TipToast : MonoBehaviour
         if (instance != null) instance.Enqueue(text, accent);
     }
 
+    /// <summary>【4a 2026-11-15】插队显示：**清空排队 + 立刻替换当前条**。
+    ///   实机问题：`守卫长要跑了！还有 6 秒` 排在战斗提示后面，等轮到它，守卫长已经跑了。
+    ///   这种"必须当场看到"的告警走这条通道。</summary>
+    public static void ShowNow(string text, Color accent)
+    {
+        EnsureExists();
+        if (instance != null) instance.EnqueueUrgent(text, accent);
+    }
+
+    public static void ShowNow(string text)
+    {
+        ShowNow(text, GoldColor);
+    }
+
+    void EnqueueUrgent(string text, Color accent)
+    {
+        if (root == null) Build();
+        if (root == null) return;
+        int dropped = pending.Count;
+        pending.Clear();
+        Present(new Tip { text = text, accent = accent, createdAt = Time.unscaledTime });
+        Debug.Log("[提示条] 插队显示「" + text + "」" + (dropped > 0 ? "（丢弃排队 " + dropped + " 条）" : ""));
+    }
+
     // ---------------------------------------------------------------- 排队
 
     void Enqueue(string text, Color accent)
@@ -126,7 +166,7 @@ public class TipToast : MonoBehaviour
         if (root == null) Build();
         if (root == null) return;
 
-        var tip = new Tip { text = text, accent = accent };
+        var tip = new Tip { text = text, accent = accent, createdAt = Time.unscaledTime };
 
         if (showing || pending.Count > 0)
         {
@@ -139,6 +179,21 @@ public class TipToast : MonoBehaviour
 
     void Present(Tip tip)
     {
+        // 【2026-11-15 · 修】过期就丢，不再播（防「面板开很久 → 恢复后播上一关的旧提示」）
+        while (Time.unscaledTime - tip.createdAt > QueueMaxAge && pending.Count > 0)
+        {
+            Debug.Log("[提示条] 丢弃过期排队项「" + (tip.text ?? "")
+                + "」（已排 " + (Time.unscaledTime - tip.createdAt).ToString("F1") + "s）");
+            tip = pending.Dequeue();
+        }
+        if (Time.unscaledTime - tip.createdAt > QueueMaxAge)
+        {
+            Debug.Log("[提示条] 丢弃过期提示「" + (tip.text ?? "") + "」");
+            showing = false;
+            if (root != null) root.SetActive(false);
+            return;
+        }
+
         string text = tip.text ?? "";
         string name = text, desc = "";
         int cut = text.IndexOf('：');
@@ -193,7 +248,8 @@ public class TipToast : MonoBehaviour
         }
 
         int chars = text.Length;
-        float hold = Mathf.Clamp(BaseHold + PerChar * chars, MinHold, MaxHold);
+        bool demoHold = System.Environment.GetEnvironmentVariable("GB_TIPDEMO") == "1";
+        float hold = demoHold ? 60f : Mathf.Clamp(BaseHold + PerChar * chars, MinHold, MaxHold);
 
         group.alpha = 0f;
         fadeT = 0f;
@@ -321,6 +377,26 @@ public class TipToast : MonoBehaviour
         rt.anchoredPosition = new Vector2(-40f, 120f);
         rt.sizeDelta = new Vector2(320f, BarH);
 
+        // 【C4】深底圆角底板：和底部提示带 / 结算同一套「近黑底 + 金细边」。
+        //   原来只有文字 + 一层阴影，压在亮地面或卡片上就读不清（试玩日志里它还压到了选枪卡）。
+        {
+            var bgGo = new GameObject("Bg", typeof(RectTransform));
+            var brt = bgGo.GetComponent<RectTransform>();
+            brt.SetParent(root.transform, false);
+            brt.anchorMin = Vector2.zero;
+            brt.anchorMax = Vector2.one;
+            brt.offsetMin = new Vector2(-11f, -6f);
+            brt.offsetMax = new Vector2(11f, 6f);
+            bgImg = bgGo.AddComponent<Image>();
+            bgImg.sprite = UITheme.Rounded(48, 48, 8f);
+            bgImg.type = Image.Type.Sliced;
+            bgImg.color = new Color(0.055f, 0.062f, 0.078f, 0.94f);
+            bgImg.raycastTarget = false;
+            var bo = bgGo.AddComponent<Outline>();
+            bo.effectColor = new Color(0.91f, 0.76f, 0.42f, 0.30f);
+            bo.effectDistance = new Vector2(1f, -1f);
+        }
+
         // 左侧类型色条：3 x 18，垂直居中
         accentBar = Bar(root.transform, "Accent", GoldColor, Solid(), new Vector2(3f, 18f),
             Vector2.zero, new Vector2(0f, 0.5f));
@@ -347,6 +423,7 @@ public class TipToast : MonoBehaviour
         hairline.color = Color.white;
         hairline.raycastTarget = false;
 
+        if (bgImg != null) bgImg.transform.SetAsFirstSibling();   // 底板必须垫在最下面
         root.SetActive(false);
     }
 
@@ -383,7 +460,80 @@ public class TipToast : MonoBehaviour
 
     void Update()
     {
+        // 【C4 验收】GB_TIPDEMO=1：常显一条（截图看新底板用；实战不会这样）
+        if (System.Environment.GetEnvironmentVariable("GB_TIPDEMO") == "1"
+            && Time.unscaledTime > 3f && !showing && Time.unscaledTime > demoNextAt)
+        {
+            demoNextAt = Time.unscaledTime + 1f;
+            ShowEnemyTip(EnemyKind.Bunny);
+            // 截图时必须顶到最上层：实战里 2600 够用（场上没有其他画布），
+            // 但探针每一张图都开着一个全屏暗底面板（order 更高），2600 会被压在下面拍不到。
+            var dcv = GetComponent<Canvas>();
+            if (dcv != null) dcv.sortingOrder = 9900;
+        }
+
+        if (System.Environment.GetEnvironmentVariable("GB_TIPDEMO") == "1"
+            && Time.unscaledTime > diagNextAt)
+        {
+            diagNextAt = Time.unscaledTime + 1f;
+            var cv = gameObject.GetComponent<Canvas>();
+            var rrt = root != null ? root.transform as RectTransform : null;
+            Debug.Log("[C4TEST] root=" + (root != null ? root.activeSelf.ToString() : "null")
+                + " alpha=" + (group != null ? group.alpha.ToString("F2") : "-")
+                + " canvasOrder=" + (cv != null ? cv.sortingOrder : -999)
+                + " canvasEnabled=" + (cv != null ? cv.enabled.ToString() : "-")
+                + " rect=" + (rrt != null ? rrt.position.ToString("F0") + " size=" + rrt.sizeDelta.ToString("F0") : "-")
+                + " screen=" + Screen.width + "x" + Screen.height
+                + " corners=" + (rrt != null ? CornerStr(rrt) : "-")
+                + " cull=" + (root != null && root.GetComponentInChildren<CanvasRenderer>(true) != null
+                    ? root.GetComponentInChildren<CanvasRenderer>(true).cull.ToString() : "?"));
+        }
+
         if (root == null || !root.activeSelf) return;
+
+        // 【C4】与面板互斥：任何面板冻结了游戏（选枪/合成/三选一/休整/暂停/结算/图鉴），
+        //   名牌立刻淡出并**冻结停留计时**，避免压在卡片上（试玩日志：与 GunSelectRoot / BuffChoicePanel 重叠 2 个）。
+        if (PauseHub.IsPaused)
+        {
+            // 【2026-11-15 · 修·核心】**不再冻结停留计时**。
+            //   实机问题：守卫长预警（99.9s 弹）在休整面板打开（105.9s）时被冻结，
+            //   面板关闭后「续播」到下一层 —— 玩家在下一关还看到「守卫长要跑了！还有 6 秒」，
+            //   而守卫长早就跑了。提示的寿命是绝对的：面板只是让它暂时看不见，不该让它复活。
+            bool demo = System.Environment.GetEnvironmentVariable("GB_TIPDEMO") == "1";
+            group.alpha = demo ? 1f : Mathf.MoveTowards(group.alpha, 0f, Time.unscaledDeltaTime * 8f);
+            if (!hiddenByPanel)
+            {
+                hiddenByPanel = true;
+                Debug.Log("[提示条] 面板开着（持有者 " + PauseHub.Count + "）→ 名牌挂起");
+            }
+            if (!demoLogged && System.Environment.GetEnvironmentVariable("GB_TIPDEMO") == "1")
+            {
+                demoLogged = true;
+                Debug.Log("[提示条] 互斥判定命中：实战中此条会隐藏（demo 仍继续画，只为截图看底板）");
+            }
+            // demo 模式下仍然继续画（否则截图永远拍不到），只是把挂起记进日志
+            if (!demo)
+                return;
+        }
+        else if (hiddenByPanel)
+        {
+            hiddenByPanel = false;
+            fadeT = 0f;
+            if (Time.unscaledTime >= hideAt)
+            {
+                // 挂起期间已经过寿命 -> 直接丢，不再「面板一关就接着播」
+                showing = false;
+                root.SetActive(false);
+                Debug.Log("[提示条] 面板关闭 → 本条已过期，丢弃"
+                    + (pending.Count > 0 ? "（接着播队列 " + pending.Count + " 条）" : ""));
+                if (pending.Count > 0) Present(pending.Dequeue());
+                return;
+            }
+            // 还没过期：至少给 1.6s 看得见（最多延长 1.6s，不会跨关续播）
+            hideAt = Mathf.Max(hideAt, Time.unscaledTime + 1.6f);
+            Debug.Log("[提示条] 面板关闭 → 名牌恢复（剩 "
+                + Mathf.Max(0f, hideAt - Time.unscaledTime).ToString("F1") + "s）");
+        }
 
         float now = Time.unscaledTime;
         if (now < hideAt)

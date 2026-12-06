@@ -31,8 +31,6 @@ public class ScreenshotKey : MonoBehaviour
 
     static ScreenshotKey inst;
     bool busy;
-    string toast;
-    float toastUntil;
     int pressCount;
 
     // ---------------- 启动：整个进程只建一次 ----------------
@@ -52,11 +50,11 @@ public class ScreenshotKey : MonoBehaviour
         string custom = System.Environment.GetEnvironmentVariable("GB_SHOTDIR");
         if (!string.IsNullOrEmpty(custom)) return custom;
 
-        string root = Application.dataPath;
-        string parent = Directory.GetParent(root) != null
-            ? Directory.GetParent(root).FullName
-            : root;
-        return Path.Combine(parent, "shots");
+        // 【2026-11-26】原来写到 <exe 同级>/shots/ —— 玩家在游戏目录里按 F11 的截图，
+        //   会在换包/清理时跟着一起没（今天真的清掉过 40 张）。改到用户存档目录：
+        //     <persistentDataPath>/shots/  =  %USERPROFILE%\AppData\LocalLow\王鼎文\GUNBOND\shots
+        //   这个目录只属于玩家，永远不会被构建覆盖。日志里会打完整路径。
+        return Path.Combine(Application.persistentDataPath, "shots");
     }
 
     void Update()
@@ -123,17 +121,11 @@ public class ScreenshotKey : MonoBehaviour
             Debug.Log(info);
             AppendLog(dir, baseName + "_" + tags[i], info);
 
-            toast = "已截图 " + (i + 1) + "/3" + (i == 1 ? "（关后处理）" : "");
-            toastUntil = Time.unscaledTime + 1.0f;
-
             yield return new WaitForSecondsRealtime(StepGap);
         }
 
         if (fx != null) fx.effectOn = fx0;           // 恢复原状
         busy = false;
-
-        toast = "已保存 3 张：" + baseName + "*";
-        toastUntil = Time.unscaledTime + 2.5f;
         Debug.Log("[SHOT] 连拍完成 " + baseName + " 目录 " + dir + "\n  " + string.Join("\n  ", files));
     }
 
@@ -197,23 +189,4 @@ public class ScreenshotKey : MonoBehaviour
     }
 
     // ---------------- 屏幕提示（很小，不挡视线） ----------------
-    void OnGUI()
-    {
-        if (string.IsNullOrEmpty(toast) || Time.unscaledTime > toastUntil) return;
-
-        GUIStyle st = new GUIStyle(GUI.skin.label);
-        st.fontSize = Mathf.Max(14, Screen.height / 45);
-        st.alignment = TextAnchor.UpperRight;
-        st.normal.textColor = Color.white;
-
-        string s = toast;
-        Vector2 sz = st.CalcSize(new GUIContent(s));
-        Rect r = new Rect(Screen.width - sz.x - 24f, 16f, sz.x + 8f, sz.y + 4f);
-
-        Color old = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, 0.55f);
-        GUI.DrawTexture(r, Texture2D.whiteTexture);
-        GUI.color = old;
-        GUI.Label(r, s, st);
-    }
 }

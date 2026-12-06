@@ -14,14 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   id: SG+PIERCE
   displayName: "\u7A7F\u7532\u9730\u5F39"
-  description: "\u4E00\u6761\u7EBF\u6253\u7A7F\u4E00\u6574\u6392\n\u9730\u5F39\u67AA\u57FA\u5E95"
+  description: "\u6bcf\u53d1\u9730\u5f39\u7a7f 2 \u53ea"
   cardColor: {r: 0.58500004, g: 0.56, b: 0.42499998, a: 1}
   fireMode: 1
   aimMode: 0
-  damage: 6
-  fireInterval: 0.6
-  ammoCost: 0.5
-  pierceLimit: 8
+  damage: 3
+  fireInterval: 0.45
+  ammoCost: 0.33
+  closeBonusRange: 0
+  closeBonusMul: 1
+  pierceLimit: 2
+  pelletCount: 5
+  spreadDeg: 2.5
   explosionAnchor: 0
   explosionRadius: 0
   explosionDamage: 0

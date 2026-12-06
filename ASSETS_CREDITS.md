@@ -19,6 +19,7 @@
 | R6 | Castle 爆炸特效包 | `Assets\Explosion Effect\Castle Pack\` | 其自带 Demo 场景 | 授权未知 | 查 Asset Store 授权条目（可否商用 / 需否署名） | ☐ 待查 |
 | R7 | 教程 PDF | `Assets\Tutorials-SurvivalShooter-Upgrade to 5.pdf` | ✅ 零引用 | 无 | 直接删 | ☐ 待做 |
 | R8 | 中文字体 | `Assets\Fonts\` | 全 UI | 商用授权未知 | **换成 SIL OFL 字体**（思源黑体 / Noto Sans SC，可商用免署名） | ☐ 待做 |
+| R13 | 敌人受击/死亡粒子材质 | `Assets\_Imported\Art\Materials\FluffParticleMaterial.mat` + `Art\Textures\PuffSprite.png` | **7 个敌人 prefab**（3× `HitParticles` / 4× `DeathParticles`） | `.meta` 时间戳 **2016-02-24**、贴图名 `PuffSprite` —— 高度疑似 Unity 官方示例包，商售有风险 | **2026-11-15：换自制贴图（程序化生成）+ 整链迁入 `_Project\`** | ✅ **已关闭** |
 
 ---
 
@@ -27,6 +28,8 @@
 ### 2.1 美术 — 角色 / 敌人
 
 | 素材 | 路径 | 来源 | 授权 | 需署名 | AI 生成 | 处置 |
+| `PuffSprite.png` | `Assets\_Project\Art\Textures\` | **自制**（2026-11-15 程序化生成：7 瓣不规则云团 + 径向明暗，128×128） | 自有 | ❌ 不需要 | ❌ 否 | 替换原外部图（原图已移入 `.bak_1115_assets/removed`） |
+| `FluffParticleMaterial.mat` | `Assets\_Project\Art\Materials\` | **自制配置**（内置 Standard shader + `_ALPHABLEND_ON`，引用自制 PuffSprite） | 自有 | ❌ 不需要 | ❌ 否 | 2026-11-15 由 `_Imported` 迁入（GUID `01ffe1f3…` 不变，7 个 prefab 引用完好） |
 |---|---|---|---|---|---|---|
 | | | | | | | |
 
@@ -40,7 +43,22 @@
 
 | 素材 | 路径 | 来源 | 授权 | 需署名 | AI 生成 | 处置 |
 |---|---|---|---|---|---|---|
+| `SoundEffects.mixer` | `Assets\_Project\Audio\Mixers\` | Unity Audio Mixer 配置（空分组，无第三方内容） | 自有配置 | ❌ 不需要 | ❌ 否 | 2026-11-15 由 `_Imported` 迁入，**GUID 不变**（5 个敌人 prefab 引用完好） |
+| 枪械开火 `SFX_Fire_{AR,SG,SR,GL}` | `Assets\_Project\Audio\SFX\Weapons\` | **自制程序化合成**（numpy） | 自有 | ❌ 不需要 | ❌ 否 | 响度统一 **−23.1 dBFS** |
+| 火焰枪 `SFX_Fire_FT` | 同上 | 自制（持续 loop 音） | 自有 | ❌ 不需要 | ❌ 否 | 刻意压低 **−26.9 dBFS** |
+| 敌人受击/死亡音 | `Assets\_Project\Audio\SFX\Combat\` | **自制程序化合成**（骨骼咔哒 / 塌散） | 自有 | ❌ 不需要 | ❌ 否 | 每事件 3 变体 |
 | | | | | | | |
+
+
+#### 2.3b 音频响度标准（2026-11-13 实测拉平 · 2026-11-15 定稿）
+
+| 类别 | 目标 | 实测 | 判据 |
+|---|---|---|---|
+| 枪械开火（AR/SG/SR/GL） | **−23.1 dBFS** | 4 把全部 −23.1（极差 ≤0.03 dB） | 50ms 短时 RMS 峰值 → dBFS |
+| 火焰枪（FT，持续 loop） | **−26.9 dBFS** | 刻意比单发低 3.8 dB | 持续音同响度会压住 BGM |
+| 同一事件的多变体 | 极差 **0.00 dB** | 12 个开火变体一致 | `SoundLibrary.clipGains[]` 逐 clip 增益 |
+
+> 改法：`Editor/P2_5_AudioBalance.cs` 测 50ms 短时 RMS → 按类别目标算增益（clamp −15..+6 dB）→ 写回 `SoundLibrary.asset` 的 `clipGains[]`。
 
 ### 2.4 字体
 
@@ -77,6 +95,7 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-09-27 | 建立；用 GUID 反查定位 R1（AI 图 → 准星）、R2（Zombunny → 主场景引用） |
+| 2026-11-15 | **R13 关闭**：`FluffParticleMaterial` + `PuffSprite` 由外部素材换为**自制**（程序化生成 7 瓣云团），整链迁入 `_Project\Art\`；`SoundEffects.mixer` 迁入 `_Project\Audio\Mixers\`（GUID 不变，5 个 prefab 引用完好）；新增 **2.3b 音频响度标准**（−23.1 dBFS / FT −26.9） |
 
 ---
 

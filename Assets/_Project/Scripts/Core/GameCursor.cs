@@ -49,6 +49,8 @@ public class GameCursor : MonoBehaviour
             return false;
         if (CoverUI.IsShowing || GunSelectUI.IsShowing)
             return false;
+        if (CreditsUI.IsOpen)   // 【gh23】致谢页（可从暂停里开）
+            return false;
         return true;
     }
 

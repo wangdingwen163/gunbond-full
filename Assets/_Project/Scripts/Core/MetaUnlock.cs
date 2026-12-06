@@ -31,12 +31,12 @@ public static class MetaUnlock
 
     public static readonly NodeInfo[] Nodes =
     {
-        new NodeInfo { node = UnlockNode.GunGL,    title = "格林机枪",   desc = "第 3 把基础枪",              cost = 150 },
+        new NodeInfo { node = UnlockNode.GunGL,    title = "格林机枪",   desc = "第 3 把基础枪（配合燃烧/冰霜材料才完整）", cost = 150 },
         new NodeInfo { node = UnlockNode.MatBurn,  title = "材料 · 燃烧", desc = "解锁后可合成燃烧路线",        cost = 250 },
         new NodeInfo { node = UnlockNode.TierMid,  title = "难度 · 中",   desc = "敌人快 20%，准备时间减半",    cost = 300 },
-        new NodeInfo { node = UnlockNode.GunSR,    title = "狙击枪",     desc = "第 4 把基础枪",              cost = 400 },
+        new NodeInfo { node = UnlockNode.GunSR,    title = "狙击枪",     desc = "第 4 把基础枪（配冰霜出穿透，配合才完整）", cost = 400 },
         new NodeInfo { node = UnlockNode.MatFrost, title = "材料 · 冰霜", desc = "冰冻 / 穿透两条路线",        cost = 500 },
-        new NodeInfo { node = UnlockNode.GunFT,    title = "喷火枪",     desc = "第 5 把基础枪",              cost = 700 },
+        new NodeInfo { node = UnlockNode.GunFT,    title = "喷火枪",     desc = "第 5 把基础枪（先解锁燃烧材料）", cost = 700 },
         new NodeInfo { node = UnlockNode.TierHard, title = "难度 · 激进", desc = "敌人快 38%，几乎贴脸",        cost = 900 },
     };
 

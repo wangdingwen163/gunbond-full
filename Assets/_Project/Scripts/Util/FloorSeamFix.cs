@@ -93,7 +93,7 @@ public class FloorSeamFix : MonoBehaviour
             mr.receiveShadows = false;
         }
 
-        Debug.Log("[SEAM] 填缝平面 " + best.name + " bounds=" + gb.size.ToString("F1")
+        Dbg.Log("[SEAM] 填缝平面 " + best.name + " bounds=" + gb.size.ToString("F1")
             + " 放于 y=" + (gb.max.y + 0.012f).ToString("F3") + " 色 (0.105,0.100,0.125)");
     }
 }

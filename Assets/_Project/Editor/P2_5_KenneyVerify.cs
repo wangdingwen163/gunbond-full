@@ -43,7 +43,12 @@ public static class P2_5_KenneyVerify
 
     // ============================================================ 自动执行
 
-    [InitializeOnLoadMethod]
+    // ★ 2026-11-15 停用自动执行 —— 2026-09-30 的一次性「Kenney 验证」工具。会建临时场、切 RenderSettings、出 11 张图。
+    //   实测 2026-11-15 17:24 复发并跑完整套（约 2 分钟）。虽会还原 RenderSettings、不存主场景，但属于无谓复发。
+
+    //   需要时仍可用 Tools/GUNBOND 菜单手动跑（方法体保留）。
+
+    // [InitializeOnLoadMethod]
     static void AutoRun()
     {
         if (!System.IO.Directory.Exists(OutDir)) System.IO.Directory.CreateDirectory(OutDir);

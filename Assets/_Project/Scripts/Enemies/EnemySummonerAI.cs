@@ -93,9 +93,26 @@ public class EnemySummonerAI : EnemyKeeperBase
         sigil.name = "SummonSigil";
         Collider c0 = sigil.GetComponent<Collider>();
         if (c0 != null) Destroy(c0);
-        sigil.transform.SetParent(transform, false);
-        sigil.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+
+        // 【v0.2fx · 2026-11-19 贴地圆盘】原来这两行是：
+        //   SetParent(transform, false) + localPosition.y = 0.06
+        // 两个后果，正好对上鼎文 11-19 真机说的「带头发的怪漏光」：
+        //   ① 看得见的地板顶面在 y≈0.188~0.261（GroundLevel.Fallback = 0.19），
+        //      圆盘只抬到 0.06 → 埋进地砖 13~20cm，**只从砖缝透出一条断续绿折线**；
+        //   ② 挂在怪身上就继承它的旋转/非均匀缩放 → 怪一歪，圆盘斜切进长袍，
+        //      绿光从裙摆/头发的缝里漏出来（所以看着像"发光物穿模"）。
+        // 改法同 BossPhase 处决环：不挂父、Y 锁地板顶面 + clearance、每帧强制水平。
+        sigil.transform.SetParent(null, false);
         sigil.transform.localScale = new Vector3(1.6f, 0.01f, 1.6f);
+        var rf = sigil.AddComponent<RingFollower>();
+        rf.target = transform;
+        rf.clearance = 0.03f;
+        rf.radius = 0.8f;        // 圆柱默认半径 0.5 × 缩放 1.6 = 世界半径 0.8 米
+        rf.lockRotation = true;  // 只认水平：怪转身/受击倾斜都带不歪
+        rf.SnapNow();
+        Debug.Log("[Sigil] 召唤法阵 世界y=" + sigil.transform.position.y.ToString("F3")
+            + " 地板顶面=" + GroundLevel.TopWithin(transform.position, 0.8f).ToString("F3")
+            + " clearance=" + rf.clearance.ToString("F2"));
 
         Renderer r = sigil.GetComponent<Renderer>();
         Material m = Mat();
@@ -135,7 +152,17 @@ public class EnemySummonerAI : EnemyKeeperBase
 
         float warn = summonInterval - 1.2f;
         bool warning = castT >= warn && !fallbackChase;
-        if (sigil != null && sigil.activeSelf != warning) sigil.SetActive(warning);
+        if (sigil != null && sigil.activeSelf != warning)
+        {
+            sigil.SetActive(warning);
+            // 【v0.2fx】隐藏期间 RingFollower 的 LateUpdate 不跑，重新亮起时先对一次位置，
+            //   否则会有一帧停在怪很久以前的位置（看起来像"法阵闪一下"）。
+            if (warning)
+            {
+                var rf = sigil.GetComponent<RingFollower>();
+                if (rf != null) rf.SnapNow();
+            }
+        }
 
         if (castT >= summonInterval)
         {
@@ -144,15 +171,31 @@ public class EnemySummonerAI : EnemyKeeperBase
         }
     }
 
+    bool zeroLogged;
+
     void DoSummon()
     {
-        summons++;
         int got = 0;
         if (LevelDirector.instance != null)
             got = LevelDirector.instance.SummonMinions(summonPerTime, transform.position);
 
-        if (got > 0)
-            SoundLibrary.PlayAt("SFX_Explosion", transform.position, 0.35f);
+        // 【v0.2gf · 2026-11-20】拉不到就不消耗次数。
+        //   实测一局里出现 `[SUMMON] 第 1/3 次：拉到 0 只（队列剩 0，预备剩 0）`：
+        //   本波队列已经出完 + 预备池已释放 ⇒ 它把 3 次机会全烧在"空拉"上，
+        //   等真有兵可拉时已经没有次数了（等于白瞎一只召唤者）。
+        if (got <= 0)
+        {
+            if (!zeroLogged)
+            {
+                zeroLogged = true;
+                Debug.Log("[SUMMON] 本次无兵可拉（队列/预备都空）→ 不消耗次数，下次再试；"
+                    + "已用 " + summons + "/" + maxSummons);
+            }
+            return;
+        }
+        zeroLogged = false;
+        summons++;
+        SoundLibrary.PlayAt("SFX_Explosion", transform.position, 0.35f);
 
         Debug.Log("[SUMMON] 第 " + summons + "/" + maxSummons + " 次：拉到 " + got
             + " 只（dist=" + Dist.ToString("F1") + "，队列剩 "

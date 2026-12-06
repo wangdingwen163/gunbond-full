@@ -27,7 +27,13 @@ public static class P2_5_EnemySwap
     // 朝向修正（Kenney 模型前向若不同，改这里）：单位 = 度
     const float FaceYaw = 0f;
 
-    [InitializeOnLoadMethod]
+    // ★ 2026-11-15 停用自动执行 —— 2026-09-30 的一次性「换敌人」工具。会 Instantiate + SaveAsPrefabAsset + SaveScene。
+    //   实测 2026-11-15 17:24 复发：因 _Imported 已于 11-14 隔离，模板找不到 → 在 SaveScene 前 return（未破坏），
+    //   但 Marker 仍被写成 done。它同样靠 tmp 里的 Marker 判重。
+
+    //   需要时仍可用 Tools/GUNBOND 菜单手动跑（方法体保留）。
+
+    // [InitializeOnLoadMethod]
     static void AutoRun()
     {
         EditorApplication.delayCall += () =>

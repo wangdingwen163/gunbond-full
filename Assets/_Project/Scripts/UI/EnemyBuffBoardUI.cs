@@ -89,6 +89,7 @@ public class EnemyBuffBoardUI : MonoBehaviour
     bool built;
     bool bannerTested;
     bool detailed;
+    bool ebProbeDone;   // 【S2-c】GB_EBBOARD 只跑一次
 
     readonly int[] lastLayers = new int[RowCount];
     readonly float[] flashUntil = new float[RowCount];
@@ -123,8 +124,39 @@ public class EnemyBuffBoardUI : MonoBehaviour
         }
     }
 
+    /// <summary>【S2-c 验收】自拍一张 + 把面板上真正渲染的每个字符串打日志。
+    ///   为什么要自己拍：UiShotProbe 的战斗图拍到的是封面（当时 run 还没开始），
+    ///   而本面板只在 run 里 active —— 只能由它自己拍。</summary>
+    System.Collections.IEnumerator EbShot(string tag)
+    {
+        yield return new WaitForSecondsRealtime(1.5f);
+        string line = "[敌进板·验收] active=" + (root != null && root.activeSelf)
+            + " detailed=" + detailed + " | 标题=" + (title != null ? title.text : "-");
+        for (int i = 0; i < RowCount; i++)
+            line += " | " + nameTexts[i].text + " / " + bodyTexts[i].text.Replace("\n", "⏎");
+        Debug.Log(line);
+
+        string d = System.IO.Path.Combine(
+            System.IO.Directory.GetParent(Application.dataPath).FullName, "uishop");
+        System.IO.Directory.CreateDirectory(d);
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(d, "eb_" + tag + ".png"));
+        yield return new WaitForSecondsRealtime(0.8f);
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(d, "eb_" + tag + "_b.png"));
+    }
+
+    /// <summary>【S2-c】语言切换：列宽变了 → 强制重排（DetailLayoutChanged 靠 layoutCounts 判）。</summary>
+    void OnLangChanged()
+    {
+        if (!built || root == null)
+            return;
+        for (int i = 0; i < RowCount; i++)
+            layoutCounts[i] = -1;
+        Layout();
+    }
+
     void OnDestroy()
     {
+        L.OnChanged -= OnLangChanged;
         if (instance == this)
             instance = null;
         if (panelTex != null)
@@ -152,6 +184,31 @@ public class EnemyBuffBoardUI : MonoBehaviour
         {
             bannerTested = true;
             LevelBannerUI.Show(2, 5, "弩廊", "换层提示 · 版面验收", new Color(0.9f, 0.6f, 0.3f));
+        }
+
+        // 【S2-c 验收】GB_EBBOARD=1 收起态 / =2 展开态：给三类敌人各挂几层强化再截图。
+        //   只认环境变量（发布包零开销），和 GB_BANNERTEST 同一种写法。
+        if (!ebProbeDone)
+        {
+            string ebv = System.Environment.GetEnvironmentVariable("GB_EBBOARD");
+            if (!string.IsNullOrEmpty(ebv))
+            {
+                ebProbeDone = true;
+                BuffRuntime.ApplyEnemy(EnemyKind.Bear, EnemyBuffId.Hp, 35f);
+                BuffRuntime.ApplyEnemy(EnemyKind.Bear, EnemyBuffId.Hp, 35f);
+                BuffRuntime.ApplyEnemy(EnemyKind.Bear, EnemyBuffId.Speed, 18f);
+                BuffRuntime.ApplyEnemy(EnemyKind.Elephant, EnemyBuffId.FirstHit, 60f);
+                BuffRuntime.ApplyEnemy(EnemyKind.Elephant, EnemyBuffId.Damage, 45f);
+                BuffRuntime.ApplyEnemy(EnemyKind.Bunny, EnemyBuffId.Spawn, 15f);
+                if (ebv == "2")
+                {
+                    detailed = true;
+                    for (int i = 0; i < RowCount; i++) layoutCounts[i] = -1;
+                    Layout();
+                }
+                Debug.Log("[敌进板] GB_EBBOARD=" + ebv + " 已挂强化（展开=" + detailed + "）");
+                StartCoroutine(EbShot("c1"));
+            }
         }
 
         // 【v0.2en】Tab 键 + 鼠标点击都能展开（此前只有按键，且卡片没有点击热区）
@@ -269,6 +326,9 @@ public class EnemyBuffBoardUI : MonoBehaviour
         detailed = false;
         Layout();
 
+        // 【S2-c】切语言 → 名字列宽 / 摘要预算都变了，必须重排一次（文字本身每帧查表，不用管）
+        L.OnChanged += OnLangChanged;
+
         var cg = root.GetComponent<CanvasGroup>();
         if (cg == null) cg = root.AddComponent<CanvasGroup>();
         cg.alpha = 0.92f;
@@ -277,12 +337,36 @@ public class EnemyBuffBoardUI : MonoBehaviour
         built = true;
     }
 
+    /// <summary>【S2-c】名字列宽：中文 66 单位够（突袭兵 = 54），英文最长 Colossus = 74.6 → 78。</summary>
+    static float NameCol() { return L.IsEN ? 78f : NameColW; }
+
+    /// <summary>【S2-c】收起态总宽：英文比中文长，2 条强化时「Damage +45% ×1 · First-hit -60% ×1」
+    ///   实测 251 单位，中文列宽只给得出 242 → 必被裁成「·…」。加宽 20 单位（屏上 +13px）就够了。</summary>
+    static float CompactW() { return L.IsEN ? WidthCompact + 20f : WidthCompact; }
+
+    /// <summary>【S2-c】EstWidth 对**拉丁文**系统性偏保守：它把 `% × ·` 都当全角（中文确实如此），
+    ///   但英文串里这些字符按比例宽度排，实测「Damage +45% ×1 · First-hit -60% ×1」
+    ///   真实 251 单位、EstWidth 估 297（+18%）。列宽 262 按估算值裁会平白裁掉一项，
+    ///   所以英文预算 ×1.18 —— 仍比真实宽度大 18%，不会真的溢出。</summary>
+    const float EnEstBias = 1.18f;
+
+    /// <summary>【S2-c】收起态正文列宽（给摘要裁剪用，必须与 Layout 的算法一致）。</summary>
+    static float SummaryBudget() { return CompactBodyW() * (L.IsEN ? EnEstBias : 1f); }
+    static float CompactBodyW()
+    {
+        float w = CompactW();
+        float pipBlock = 4f * PipW + 3f * PipGap;
+        float textRight = w - 24f - pipBlock - 6f;
+        return Mathf.Max(24f, textRight - (12f + NameCol() + 6f));
+    }
+
     /// <summary>重排。两种模式的行高差别很大（收起 49 / 展开**按实际项数**），
     ///   而且展开态行数会变（最多 7 项）—— 行高写死会直接压到下一行，必须显式重算。</summary>
     void Layout()
     {
         var rt = root.GetComponent<RectTransform>();
-        float w = detailed ? WidthDetail : WidthCompact;
+        float w = detailed ? WidthDetail : CompactW();
+        float nameColW = NameCol();   // 【S2-c】英文名更长（Colossus = 74.6 > 66）→ 名字列 78
 
         SetTopLeft(title.rectTransform, 12f, -PadTop, w - 76f, TitleH);
         if (hint != null)
@@ -302,9 +386,9 @@ public class EnemyBuffBoardUI : MonoBehaviour
             {
                 // 【v0.2el】单行：名字 | 摘要 | 方块。摘要是 bestFit，
                 //   强化变多时自动缩字而不是换行压到下一行。
-                SetTopLeft(nameTexts[i].rectTransform, 12f, rowTop, NameColW, 22f);
-                SetTopLeft(bodyTexts[i].rectTransform, 12f + NameColW + 6f, rowTop + 1f,
-                           Mathf.Max(24f, textRight - (12f + NameColW + 6f)), 20f);
+                SetTopLeft(nameTexts[i].rectTransform, 12f, rowTop, nameColW, 22f);
+                SetTopLeft(bodyTexts[i].rectTransform, 12f + nameColW + 6f, rowTop + 1f,
+                           Mathf.Max(24f, textRight - (12f + nameColW + 6f)), 20f);
                 bodyTexts[i].resizeTextForBestFit = true;
                 bodyTexts[i].resizeTextMinSize = 11;
                 bodyTexts[i].resizeTextMaxSize = BodyPx;
@@ -354,9 +438,10 @@ public class EnemyBuffBoardUI : MonoBehaviour
         if (detailed && DetailLayoutChanged())
             Layout();
 
-        title.text = "敌人进化　共 " + totalLayers + " 层 · " + buffedKinds + "/3";
+        // 【S2-c】Refresh 每帧都跑 → 文案现查表；切语言只额外需要一次 Layout（见 OnLangChanged）
+        title.text = L.T("敌人进化　共 {0} 层 · {1}/3", totalLayers, buffedKinds);
         if (hint != null)
-            hint.text = (detailed ? "Tab 收起" : "Tab 展开");
+            hint.text = detailed ? L.T("Tab 收起") : L.T("Tab 展开");
 
         for (int i = 0; i < RowCount; i++)
         {
@@ -379,14 +464,32 @@ public class EnemyBuffBoardUI : MonoBehaviour
             {
                 string[] lines = BuffRuntime.EnemyBuffLines(k);
                 bodyTexts[i].text = lines.Length == 0
-                    ? "尚未被强化"
+                    ? L.T("尚未被强化")
                     : string.Join("\n", lines);
             }
             else
             {
+                // 【S2-c】摘要的宽度预算按**当前语言的实际列宽**给：英文名字列更宽（66→78）
                 bodyTexts[i].text = s.buffLayers <= 0
-                    ? "未被强化"
-                    : BuffRuntime.EnemyBuffSummary(k);
+                    ? L.T("未被强化")
+                    : BuffRuntime.EnemyBuffSummary(k, Mathf.RoundToInt(SummaryBudget()), BodyPx);
+
+                // 【2026-11-28 · 取证】GB_EBBMEAS=1：量「摘要文字右沿离卡片右沿还有多少」
+                //   判据 = 省略号计入预算后，gap 应该 > 0（旧版会是负数/贴边）。
+                if (System.Environment.GetEnvironmentVariable("GB_EBBMEAS") == "1")
+                {
+                    float cw = CompactW();
+                    float nameColW2 = NameCol();
+                    float pipBlock2 = 4f * PipW + 3f * PipGap;
+                    float textRight2 = cw - 24f - pipBlock2 - 6f;
+                    float boxW = Mathf.Max(24f, textRight2 - (12f + nameColW2 + 6f));
+                    float pref = bodyTexts[i].preferredWidth;
+                    Debug.Log("[EBBMEAS] " + k + " layers=" + s.buffLayers
+                        + " 卡宽=" + cw.ToString("0") + " 框宽=" + boxW.ToString("0")
+                        + " 实际需宽=" + pref.ToString("0")
+                        + " 右沿余量=" + (textRight2 - pref).ToString("0")
+                        + "｜" + bodyTexts[i].text);
+                }
             }
 
             bodyTexts[i].color = s.buffLayers <= 0

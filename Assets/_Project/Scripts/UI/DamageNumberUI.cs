@@ -22,6 +22,10 @@ public class DamageNumberUI : MonoBehaviour
     [Header("外观")]
     public float fontSize = 26f;
     public Color normalColor = new Color(1f, 0.92f, 0.55f, 1f);        // 普通：暖黄
+    /// <summary>【C2】重击包（合并窗口攒起来的大数字）：橙红 + 字号跳一档。</summary>
+    public Color heavyColor = new Color(1f, 0.60f, 0.26f, 1f);
+    [Tooltip("【C2】重击包字号增量（普通 26 → 重击 32）")]
+    public int heavyBonusPx = 6;
     public Color vulnerableColor = new Color(0.55f, 0.88f, 1f, 1f);    // 易伤（冰冻中）：青
     public Vector2 riseDistance = new Vector2(0f, 58f);
     public float lifetime = 0.75f;
@@ -143,6 +147,11 @@ public class DamageNumberUI : MonoBehaviour
         outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
         outline.effectDistance = new Vector2(1.6f, -1.6f);
 
+        // 【C2】第二层：向下 3px 软投影（Outline 只管四周硬描边，缺一层落地阴影，白字压在亮地上会飘）
+        var shadow = n.go.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
+        shadow.effectDistance = new Vector2(0f, -3f);
+
         n.go.SetActive(false);
         pool.Add(n);
         return n;
@@ -220,7 +229,10 @@ public class DamageNumberUI : MonoBehaviour
     }
 
     /// <summary>真正弹出一个数字（「直达」与「合并结算」都走这里）。</summary>
-    void Emit(Vector3 worldPos, int amount, bool vulnerable)
+    void Emit(Vector3 worldPos, int amount, bool vulnerable) { Emit(worldPos, amount, vulnerable, false); }
+
+    /// <summary>【C2】heavy = 合并窗口结算出来的重击包。</summary>
+    void Emit(Vector3 worldPos, int amount, bool vulnerable, bool heavy)
     {
         if (canvas == null)
             return;
@@ -233,6 +245,19 @@ public class DamageNumberUI : MonoBehaviour
         if (sp.z <= 0f)      // 在相机身后
             return;
 
+        EmitScreen(new Vector2(sp.x, sp.y), amount, vulnerable, heavy);
+    }
+
+    /// <summary>【C2 · 自证用】直接按屏幕坐标弹一个数字（探针三连发验证配色/字号/上浮）。</summary>
+    public void DebugShowScreen(Vector2 screenPos, int amount, bool vulnerable, bool heavy)
+    {
+        EmitScreen(screenPos, amount, vulnerable, heavy);
+    }
+
+    void EmitScreen(Vector2 sp, int amount, bool vulnerable, bool heavy)
+    {
+        if (canvas == null) return;
+
         // 【P4-2 · B3 修】屏外的伤害数字不弹：命中点在屏幕外时它只会挂在边缘外，
         //   实机看不见，自查面板却一直记成「UI 出界」。
         if (sp.x < 0f || sp.x > Screen.width || sp.y < 0f || sp.y > Screen.height)
@@ -243,9 +268,16 @@ public class DamageNumberUI : MonoBehaviour
             n.go.SetActive(true);
 
         n.text.text = amount.ToString();
-        Color c = vulnerable ? vulnerableColor : normalColor;
+        Color c = heavy ? heavyColor : (vulnerable ? vulnerableColor : normalColor);
         c.a = 1f;
         n.text.color = c;
+        n.text.fontSize = Mathf.RoundToInt(fontSize) + (heavy ? heavyBonusPx : 0);   // 【C2】重击跳一档
+
+        if (System.Environment.GetEnvironmentVariable("GB_DMGLOG") == "1")
+            Debug.Log("[C2] amount=" + amount + " size=" + n.text.fontSize
+                + " color=" + c.ToString("F2") + " heavy=" + heavy
+                + " rise=" + (heavy ? (riseDistance.y * 1.3f) : riseDistance.y).ToString("F0")
+                + " scalePop=0.82→1.0");
 
         Vector2 cand = new Vector2(sp.x + Random.Range(-spreadPx, spreadPx), sp.y);
         n.startPos = ResolveOverlap(cand, n);   // 【P2.5-78】避让：别和屏幕上已有的数字叠在一起
@@ -253,7 +285,7 @@ public class DamageNumberUI : MonoBehaviour
         // 【P4-2 · B3 修】贴边钉回屏内：数字是按命中点摆的，屏幕边缘那几下会有一半挂在屏外，
         //   自查面板一直记成「UI 出界」。留半宽半高（160x44 要乘 Canvas 缩放），整块才真在屏内。
         //   上升 58px 也要算进去：从屏幕顶边弹出的数字是「边升边出界」，只钳起点没用。
-        n.rise = riseDistance;
+        n.rise = heavy ? riseDistance * 1.3f : riseDistance;   // 【C2】重击飞得更高
         float hw = 80f * (canvas != null ? canvas.scaleFactor : 1f) + Mathf.Abs(n.rise.x);
         float hh = 22f * (canvas != null ? canvas.scaleFactor : 1f);
         n.startPos.x = Mathf.Clamp(n.startPos.x, hw, Mathf.Max(hw, Screen.width - hw));
@@ -318,8 +350,14 @@ public class DamageNumberUI : MonoBehaviour
                 continue;
             }
 
-            float e = 1f - (1f - t) * (1f - t);   // ease-out
+            // 【C2】二次 → 三次缓出：末段更慢，数字停得住，不再"嗖一下没了"
+            float e = 1f - Mathf.Pow(1f - t, 3f);
             n.rt.position = new Vector3(n.startPos.x + n.rise.x * e, n.startPos.y + n.rise.y * e, 0f);
+
+            // 【C2】入场 0.12s 从 0.82 弹到 1.0（打中的那一瞬有"顶出来"的重量）
+            float pop = Mathf.Clamp01(t / 0.12f);
+            float sc = 0.82f + 0.18f * (1f - Mathf.Pow(1f - pop, 3f));
+            n.rt.localScale = new Vector3(sc, sc, 1f);
 
             Color c = n.text.color;
             c.a = 1f - t;
@@ -341,7 +379,7 @@ public class DamageNumberUI : MonoBehaviour
             }
             if (now - a.startAt >= a.window)
             {
-                Emit(a.pos, a.total, a.vulnerable);
+                Emit(a.pos, a.total, a.vulnerable, true);   // 【C2】攒出来的包 = 重击
                 accDone.Add(kv.Key);
             }
         }

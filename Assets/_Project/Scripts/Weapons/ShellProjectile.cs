@@ -31,6 +31,12 @@ public class ShellProjectile : MonoBehaviour
         float dist = Vector3.Distance(from, to);
         sp.dur = Mathf.Clamp(dist / Mathf.Max(1f, speed), 0.08f, 0.55f);
         sp.arc = Mathf.Min(0.55f, dist * 0.07f);   // 轻微抛物线，俯视角能看出「在飞」
+        // 【2026-11-14 · 4a 真因】必须先落位再建视觉。
+        //   TrailRenderer 的第一个顶点取「创建那一帧的 transform.position」——
+        //   原来 BuildVisual 先跑、位置还在 (0,0,0)，于是拖尾第一段是
+        //   「世界原点 → 枪口」的一条长条 → 实机看到的就是"炮弹后面一道光，角度不对"。
+        //   （同一个坑 EnemyBolt.cs:28 早就踩过并修过，这里漏了。）
+        go.transform.position = from;
         sp.BuildVisual();
         Launched++;
     }
@@ -80,17 +86,22 @@ public class ShellProjectile : MonoBehaviour
             rend.receiveShadows = false;
         }
 
+        // 【2026-11-14 · 4a】炮弹拖尾：恢复，但修正首帧锚点（见 Launch 里的注释）。
+        //   对齐用 View（正对相机），避开俯视角下条带侧翻。
         var trail = gameObject.AddComponent<TrailRenderer>();
-        trail.time = 0.055f;
-        trail.minVertexDistance = 0.03f;
-        trail.startWidth = 0.075f;
+        trail.time = 0.09f;
+        trail.minVertexDistance = 0.02f;
+        trail.startWidth = 0.07f;
         trail.endWidth = 0.0f;
         trail.numCapVertices = 2;
+        trail.alignment = LineAlignment.View;
+        trail.textureMode = LineTextureMode.Stretch;
         trail.startColor = new Color(1f, 0.78f, 0.35f, 1f);
         trail.endColor = new Color(1f, 0.45f, 0.12f, 0f);
         trail.shadowCastingMode = ShadowCastingMode.Off;
         trail.receiveShadows = false;
         if (m != null) trail.sharedMaterial = m;
+        trail.Clear();      // 保险：清掉创建瞬间可能写入的伪顶点
     }
 
     void Update()

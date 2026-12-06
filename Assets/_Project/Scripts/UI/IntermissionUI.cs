@@ -15,6 +15,9 @@ using UnityEngine.UI;
 public class IntermissionUI : MonoBehaviour
 {
     public static IntermissionUI instance;
+
+    /// <summary>【v0.2fg】面板是否开着（焦点仲裁用）。</summary>
+    public static bool isOpen;
     public static bool IsOpen;
 
     /// <summary>【2026-10-27】「面板真的活着」的判据。
@@ -45,6 +48,7 @@ public class IntermissionUI : MonoBehaviour
     Sprite white;
     Text titleText;
     Text subText;
+    Text themeText;   // 层主题（一句战术提示），单独一行
     Button[] optBtns = new Button[3];   // 【甲】超时那波要把「强化」灰掉
 
     // 【v0.2de】手柄选卡：LB/RB 移动，A 确认。padSel = -1 表示还没动过手柄
@@ -174,6 +178,14 @@ public class IntermissionUI : MonoBehaviour
     ///   但「强化」灰掉 —— 惩罚落在"变强"上，不落在"保命"上。</summary>
     public void Open(int no, int total, bool allowUpgrade)
     {
+        Open(no, total, allowUpgrade, null);
+    }
+
+    /// <summary>【4a 2026-11-15】note = 额外说明（如「守卫长逃脱 · 材料 -30」）。
+    ///   为什么放这里：守卫长逃脱必然紧接本面板，而面板会把 TipToast 挂起 —— 实机表现为
+    ///   「到了下一关才看到提示」。宿主就在眼前，写进副标题才看得见。</summary>
+    public void Open(int no, int total, bool allowUpgrade, string note)
+    {
         upgradeAllowed = allowUpgrade;
         // 【2026-10-27】场景重载后 `built` 可能还是 true、但 panel 已随旧场景销毁 →
         //   之前会在 `if (panel == null) return;` 静默返回（日志有「打开」却没有面板）。
@@ -191,16 +203,43 @@ public class IntermissionUI : MonoBehaviour
         LevelDirector.LevelDef lvdef = (LevelDirector.instance != null) ? LevelDirector.instance.DefOf(no + 1) : null;
         string lvName = (lvdef != null && !string.IsNullOrEmpty(lvdef.name)) ? lvdef.name : "";
         if (titleText != null)
-            titleText.text = "第 " + (no + 1) + " 层" + (lvName.Length > 0 ? " · " + lvName : "") + " 完成";
+            titleText.text = lvName.Length > 0
+                ? L.T("第 {0} 层 · {1} 完成", no + 1, L.T(lvName))
+                : L.T("第 {0} 层 完成", no + 1);
         if (subText != null)
         {
-            string theme = (lvdef != null && !string.IsNullOrEmpty(lvdef.subtitle)) ? lvdef.subtitle : "";
-            subText.text = (theme.Length > 0 ? theme + "　｜　" : "")
-                + "休整：挑一样再上路（" + (no + 1) + " / " + total + "）";
+            // 【gh21 · 2026-11-28】原样取 subtitle → 英文模式直接露中文（鼎文试玩截图）。
+        //   LevelDef.subtitle 是中文原文，展示前必须过 L.T。
+        string theme = (lvdef != null && !string.IsNullOrEmpty(lvdef.subtitle)) ? L.T(lvdef.subtitle) : "";
+            if (themeText != null)
+            {
+                themeText.text = theme;
+                themeText.gameObject.SetActive(theme.Length > 0);
+                // 无主题的层（如第 1 层）不要留一个空行 → 行动句上移
+                subText.rectTransform.anchoredPosition = new Vector2(0f, theme.Length > 0 ? -126f : -104f);
+            }
+            string baseSub = L.T("这一层打完了 · 三选一（已过 {0} / 共 {1}）", no + 1, total);
+            if (!string.IsNullOrEmpty(note))
+            {
+                // 金红色把"惩罚"和常规说明分开
+                subText.supportRichText = true;
+                subText.text = baseSub + "\n<color=#E88A5A>" + L.T1(note) + "</color>";   // 【i18n-2】note 可能已被上游翻过
+                subText.fontSize = 18;   // 两行时收一点，避免顶到选项卡
+                Debug.Log("[休整] 附加说明：" + note);
+            }
+            else
+            {
+                subText.supportRichText = true;
+                subText.text = baseSub;
+                subText.fontSize = 20;
+            }
+            // 副标题把 note 写进日志，便于事后核对（提示条不再承担这条信息）
+
         }
 
         // 【P3-12】修补选项动态文案：满血时明说「会折算成料」，避免死选项
-        Transform rep = panel.transform.Find("Card/Opt2/N");
+        Transform rep = panel.transform.Find("Card/Opt2/S");
+        if (rep == null) rep = panel.transform.Find("Card/Opt2/N");
         if (rep != null)
         {
             Text rtx = rep.GetComponent<Text>();
@@ -209,7 +248,8 @@ public class IntermissionUI : MonoBehaviour
                 PlayerHealth rph = Object.FindObjectOfType<PlayerHealth>();
                 int rm = (LevelDirector.instance != null) ? LevelDirector.instance.repairToMaterial : 15;
                 rtx.text = (rph == null || rph.starthealth >= rph.OverhealHpMax)
-                    ? ("血量已满 → 折算 +" + rm + " 料") : "回一口血（可超血），保命";
+                    ? L.T("血量已满 → 折算 +{0} 料", rm) : L.T("可超出上限，保命");
+                TextFit.Fit(rtx, 298f, 11);   // 【S2-c】同上：定宽行只缩字不折行
             }
         }
 
@@ -230,15 +270,21 @@ public class IntermissionUI : MonoBehaviour
             if (n0 != null)
             {
                 Text nt = n0.GetComponent<Text>();
-                if (nt != null) nt.text = allowUpgrade ? "两次三选一 · 敌人也会跟着变强" : "本波超时 · 这次不给强化";
+                if (nt != null)
+                {
+                    nt.text = allowUpgrade ? L.T("两次三选一 · 敌人也会跟着变强") : L.T("本波超时 · 这次不给强化");
+                    TextFit.Fit(nt, 298f, 12);   // 【S2-c】同样是定宽行，英文装不下就缩，不许折成两行压标题
+                }
             }
         }
 
         panel.SetActive(true);
+        PanelFade.In(panel);   // 【C3】0.15s 淡入 + 上浮 12px
         IsOpen = true;
         // 【2026-11-01】休整面板必须冻结时间：以前清波后才开面板（场上没活怪）看不出问题，
         //   现在超时也开面板 → 剩 1~3 只怪会在面板后面继续追着打（鼎文：三选一时敌人还在进攻）。
         // 【v0.2dc】改由 PauseHub 统一下发，避免与暂停菜单/三选一互相覆盖。
+        isOpen = true;
         PauseHub.Acquire("intermission");
         openedAt = Time.unscaledTime;
         autoPicked = false;
@@ -254,12 +300,14 @@ public class IntermissionUI : MonoBehaviour
         if (panel != null) panel.SetActive(false);
         IsOpen = false;
         BuffRuntime.uiOpen = false;
+        isOpen = false;
         PauseHub.Release("intermission");      // 与 Open 的 Acquire 配对
     }
 
     /// <summary>【2026-10-27】对象随场景销毁时把门闩也放下，否则重开一局会卡死。
     void OnDestroy()
     {
+        PauseHub.Release("intermission");   // 【S3·B18】兜底
         if (instance == this)
         {
             instance = null;
@@ -447,18 +495,32 @@ public class IntermissionUI : MonoBehaviour
         crt.anchorMin = new Vector2(0.5f, 0.5f); crt.anchorMax = new Vector2(0.5f, 0.5f);
         crt.pivot = new Vector2(0.5f, 0.5f);
         crt.anchoredPosition = Vector2.zero;
-        crt.sizeDelta = new Vector2(860f, 580f);
+        // 【2026-11-14 定稿】乙-3 浅底卡行（整体）+ 乙-2 目录式数值列（右侧）—— 鼎文 2026-11-14 拍板。
+        //   原「甲 / 乙 / 丙」三套与「乙-1 / 乙-2 / 乙-3」三套 + GB_IMSTYLE 开关全部删除，只留这一套。
+        // 【2026-11-14 定稿·第二版】鼎文：删右侧留白 → 只缩宽不缩高
+        //   卡 860×600 → 600×600；行 780 → 520；数值贴回行右缘 18；正文区 300。
+        crt.sizeDelta = new Vector2(600f, 600f);
         Image cardImg = card.AddComponent<Image>();
-        cardImg.sprite = white;
-        cardImg.color = new Color(0.10f, 0.10f, 0.12f, 0.96f);
+        UITheme.Card(card, 14f, new Color(0.078f, 0.086f, 0.102f, 0.97f));
+        UITheme.Hairline(card.transform, 520f, 0.42f, "TopHair");
 
-        titleText = MakeLabel(card.transform, "Title", "第 1 关 · 完成", 44, FontStyle.Bold,
-            new Color(1f, 0.88f, 0.5f), new Vector2(0f, -46f), new Vector2(800f, 56f));
-        subText = MakeLabel(card.transform, "Sub", "", 22, FontStyle.Normal,
-            new Color(0.85f, 0.83f, 0.80f), new Vector2(0f, -106f), new Vector2(800f, 32f));
+        titleText = MakeLabel(card.transform, "Title", L.T("第 1 层 · 完成"), 38, FontStyle.Bold,
+            new Color(1f, 0.88f, 0.5f), new Vector2(0f, -40f), new Vector2(560f, 56f));
+        // 卡宽 860 → 600 后，原来「主题｜行动句」合一行会溢出卡外 → 拆成两行
+        themeText = MakeLabel(card.transform, "SubTheme", "", 17, FontStyle.Normal,
+            new Color(0.80f, 0.79f, 0.76f), new Vector2(0f, -100f), new Vector2(540f, 24f));
+        subText = MakeLabel(card.transform, "Sub", "", 20, FontStyle.Normal,
+            new Color(0.92f, 0.90f, 0.86f), new Vector2(0f, -126f), new Vector2(560f, 30f));
 
-        string[] labels = { "强化 · 双选", "补给 · 补齐弹药", "修补 · +25 血" };
-        string[] notes = { "两次三选一 · 敌人也会跟着变强", "补到本层需求（存量高时给 10%）", "回血后仍给一次强化" };
+        string[] labels = { L.T("强化 · 双选"), L.T("补给 · 补到本层"), L.T("修补 · +25 血") };
+        string[] notes = {
+            L.T("连开两次三选一，成型更快"),
+            L.T("直接补到本层用量（上限 240）"),
+            L.T("回 25 血，另送一次三选一")
+        };
+        // 右侧数值：乙-2 目录式的「大数字 + 小单位」两行，贴行右缘
+        string[] big = { "×2", "240", "+25" };
+        string[] unit = { L.T("次强化"), L.T("料 上限"), L.T("血 · 赠强化") };
         Color[] cols = {
             new Color(0.32f, 0.42f, 0.62f, 1f),
             new Color(0.30f, 0.42f, 0.32f, 1f),
@@ -466,23 +528,34 @@ public class IntermissionUI : MonoBehaviour
         };
 
         for (int i = 0; i < 3; i++)
-        {
-            int captured = i;
-            optBtns[i] = MakeButton(card.transform, "Opt" + i, labels[i], notes[i], cols[i],
-                new Vector2(0f, -170f - i * 116f), new Vector2(760f, 96f),
-                () => { Debug.Log("[P3-11·来源] 鼠标点选项 " + captured); Pick(captured); });
-        }
+            OptRow(card.transform, i, new Vector2(0f, -180f - i * 112f), new Vector2(520f, 100f),
+                cols[i], labels[i], notes[i], big[i], unit[i]);
 
         MakeLabel(card.transform, "Hint", "（键盘 1 / 2 / 3 ｜ 手柄 LB/RB 选择 · A 确认）", 18, FontStyle.Normal,
-            new Color(0.7f, 0.68f, 0.65f), new Vector2(0f, -520f), new Vector2(760f, 26f));
+            new Color(0.7f, 0.68f, 0.65f), new Vector2(0f, -540f), new Vector2(560f, 26f));
+
+        // 【S2-c · 2026-11-25】静态文案（选项名/说明/单位/提示/修补小字）整树登记，语言一变自动重刷；
+        //   会随状态变的两处（修补行 S / 选项一的 N）先排除，它们在 Open() 里自己拼。
+        Transform opt2s = card.transform.Find("Opt2/S");
+        if (opt2s != null) LTexts.Exclude(opt2s.GetComponent<Text>());
+        Transform opt0n = card.transform.Find("Opt0/N");
+        if (opt0n != null) LTexts.Exclude(opt0n.GetComponent<Text>());
+        LTexts.Exclude(titleText);
+        LTexts.Exclude(subText);
+        LTexts.Exclude(themeText);
+        LTexts.ApplyAll(card.transform);
+        LTexts.ReportOverflow(card.transform, "Intermission");
 
         panel.SetActive(false);
     }
 
-    Button MakeButton(Transform parent, string name, string label, string note, Color color,
-        Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction onClick)
+    /// <summary>【2026-11-14 定稿】休整选项行：浅底卡行 + 左 4px 色条 + 底部色线，
+    ///   右侧数值走「大数字（金 26 Bold）+ 小单位（13 灰）」两行。
+    ///   文字全部真左对齐（pivot 贴左 + MiddleLeft + Wrap）—— 旧版 MiddleCenter + Overflow 会从框左侧甩出去。</summary>
+    void OptRow(Transform parent, int idx, Vector2 pos, Vector2 size, Color col,
+        string label, string note, string effect, string unit)
     {
-        var go = new GameObject(name, typeof(RectTransform));
+        var go = new GameObject("Opt" + idx, typeof(RectTransform));
         go.layer = 5;
         go.transform.SetParent(parent, false);
         var rt = go.GetComponent<RectTransform>();
@@ -492,37 +565,132 @@ public class IntermissionUI : MonoBehaviour
         rt.sizeDelta = size;
 
         Image img = go.AddComponent<Image>();
-        img.sprite = white;
-        img.color = color;
+        img.sprite = UITheme.Rounded(64, 16, 12f);
+        img.type = Image.Type.Sliced;
+        img.color = new Color(0.115f, 0.126f, 0.148f, 0.98f);
         img.raycastTarget = true;
 
         Button btn = go.AddComponent<Button>();
         btn.targetGraphic = img;
-
-        // 【v0.2de】手柄选中框：平时关着，padSel 命中时打开（三张卡各一个）
         Outline ol = go.AddComponent<Outline>();
         ol.effectColor = new Color(1f, 0.89f, 0.55f, 1f);
-        ol.effectDistance = new Vector2(3f, -3f);
+        ol.effectDistance = new Vector2(2f, -2f);
         ol.enabled = false;
-        if (name.Length == 4 && name.StartsWith("Opt"))
-        {
-            int idx = name[3] - '0';
-            if (idx >= 0 && idx < 3) optOutlines[idx] = ol;
-        }
+        optOutlines[idx] = ol;
+
         ColorBlock cb = btn.colors;
         cb.normalColor = Color.white;
-        cb.highlightedColor = new Color(0.92f, 0.90f, 0.85f, 1f);
-        cb.pressedColor = new Color(0.70f, 0.68f, 0.64f, 1f);
+        cb.highlightedColor = new Color(0.94f, 0.92f, 0.88f, 1f);
+        cb.pressedColor = new Color(0.72f, 0.70f, 0.66f, 1f);
         btn.colors = cb;
-        btn.onClick.AddListener(onClick);
+        int captured = idx;
+        btn.onClick.AddListener(() => { Debug.Log("[P3-11·来源] 鼠标点选项 " + captured); Pick(captured); });
         btn.onClick.AddListener(UiSfx.Click);
+        optBtns[idx] = btn;
 
-        MakeLabel(go.transform, "L", label, 30, FontStyle.Bold, new Color(1f, 0.97f, 0.92f),
-            new Vector2(0f, -12f), new Vector2(size.x - 40f, 40f));
-        MakeLabel(go.transform, "N", note, 18, FontStyle.Normal, new Color(0.92f, 0.90f, 0.86f),
-            new Vector2(0f, -54f), new Vector2(size.x - 40f, 28f));
+        float half = size.x * 0.5f;
 
-        return btn;
+        // 左 4px 类型色条
+        var bar = new GameObject("TypeBar", typeof(RectTransform));
+        bar.layer = 5;
+        bar.transform.SetParent(go.transform, false);
+        var br2 = bar.GetComponent<RectTransform>();
+        br2.anchorMin = new Vector2(0f, 0.5f); br2.anchorMax = new Vector2(0f, 0.5f);
+        br2.pivot = new Vector2(0f, 0.5f);
+        br2.anchoredPosition = new Vector2(12f, 0f);
+        br2.sizeDelta = new Vector2(4f, size.y - 34f);
+        var bi2 = bar.AddComponent<Image>();
+        bi2.sprite = UITheme.Rounded(8, 64, 2f);
+        bi2.type = Image.Type.Sliced;
+        bi2.color = col;
+        bi2.raycastTarget = false;
+
+        // 底部 1px 色线
+        var ln = new GameObject("RowEdge", typeof(RectTransform));
+        ln.layer = 5;
+        ln.transform.SetParent(go.transform, false);
+        var lrt = ln.GetComponent<RectTransform>();
+        lrt.anchorMin = new Vector2(0f, 0f); lrt.anchorMax = new Vector2(1f, 0f);
+        lrt.pivot = new Vector2(0.5f, 0f);
+        lrt.anchoredPosition = new Vector2(0f, 0f);
+        lrt.sizeDelta = new Vector2(-40f, 1f);
+        var limg = ln.AddComponent<Image>();
+        limg.sprite = white;
+        limg.color = new Color(col.r, col.g, col.b, 0.35f);
+        limg.raycastTarget = false;
+
+        float tx = -half + 34f;
+        float tw = 300f;   // 正文区（鼎文定：三条说明最宽 250，留 50 余量）
+        // 【S2-c · 2026-11-25】拉丁字比中文方，同样 300px 下英文会折成两行、
+        //   而标题框只有 34 高（MiddleLeft 双行会向上溢到上一行）。定宽文本一律先翻后量、
+        //   装不下就缩字号，绝不换行 —— TextFit 内部现算宽度（不信 preferredWidth 旧值）。
+        Text lTxt = LT(go.transform, "L", label, 26, FontStyle.Bold, new Color(1f, 0.97f, 0.92f), tx, tw, -14f, 34f);
+        TextFit.Fit(lTxt, tw - 2f, 15);
+        Text nTxt = LT(go.transform, "N", note, 16, FontStyle.Normal, new Color(0.88f, 0.87f, 0.84f), tx, tw, -46f, 26f);
+        TextFit.Fit(nTxt, tw - 2f, 12);
+        if (idx == 2)
+        {
+            Text sTxt = LT(go.transform, "S", L.T("回一口血，保命"), 14, FontStyle.Normal,
+                new Color(UITheme.Gold.r, UITheme.Gold.g, UITheme.Gold.b, 0.88f), tx, tw, -72f, 20f);
+            TextFit.Fit(sTxt, tw - 2f, 11);
+        }
+
+        // 右侧数值（乙-2 目录式）：数字在上、单位在下，贴行右缘。不留箭头、不留胶囊背景。
+        // 数值列贴行右缘 18（定稿：GB_NUMRIGHT 探针已删）
+        RT(go.transform, "Big", effect, 26, FontStyle.Bold, UITheme.Gold, 18f, 160f, 9f, 34f);
+        RT(go.transform, "Unit", unit, 13, FontStyle.Normal, new Color(0.62f, 0.63f, 0.66f), 18f, 160f, -12f, 18f);
+    }
+
+    /// <summary>左对齐文本：left = 左边距相对行中心；top = 距行顶。放不下就换行，不许溢出。</summary>
+    Text LT(Transform parent, string name, string content, int size, FontStyle fs, Color color,
+        float left, float width, float top, float height, TextAnchor align = TextAnchor.MiddleLeft)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.layer = 5;
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = new Vector2(left, top);
+        rt.sizeDelta = new Vector2(width, height);
+        Text t = go.AddComponent<Text>();
+        t.text = content;
+        t.font = font;
+        t.fontSize = size;
+        t.fontStyle = fs;
+        t.color = color;
+        t.alignment = align;
+        t.horizontalOverflow = HorizontalWrapMode.Wrap;
+        // 【2026-11-14 修】Truncate 在行高比框高大时会把**整行吃掉**
+        //   （26px 字放 34 高框：实测标题整行不见）→ 改 Overflow，横向仍然 Wrap
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        t.raycastTarget = false;
+        return t;
+    }
+
+    /// <summary>右对齐文本：right = 右边距，top = 距行顶（负数向下）。</summary>
+    Text RT(Transform parent, string name, string content, int size, FontStyle fs, Color color,
+        float right, float width, float top, float height)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.layer = 5;
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(1f, 0.5f); rt.anchorMax = new Vector2(1f, 0.5f);
+        rt.pivot = new Vector2(1f, 0.5f);
+        rt.anchoredPosition = new Vector2(-right, top);
+        rt.sizeDelta = new Vector2(width, height);
+        Text t = go.AddComponent<Text>();
+        t.text = content;
+        t.font = font;
+        t.fontSize = size;
+        t.fontStyle = fs;
+        t.color = color;
+        t.alignment = TextAnchor.MiddleRight;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        t.raycastTarget = false;
+        return t;
     }
 
     Text MakeLabel(Transform parent, string name, string content, int size, FontStyle style,

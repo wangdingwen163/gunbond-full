@@ -273,8 +273,12 @@ public class SeasonFx : MonoBehaviour
         var vel = mist.velocityOverLifetime;
         vel.enabled = true;
         vel.space = ParticleSystemSimulationSpace.World;
-        vel.y = new ParticleSystem.MinMaxCurve(0.22f, 0.40f);
+        // 【v0.2fh】Unity 要求 velocityOverLifetime 的 x/y/z **全部同一曲线模式**。
+        //   原来只给了 y 和 x，z 留在默认 Constant(0) ⇒ 每帧刷
+        //   "Particle Velocity curves must all be in the same mode"（一局 29 万行）。
         vel.x = new ParticleSystem.MinMaxCurve(-0.10f, 0.10f);
+        vel.y = new ParticleSystem.MinMaxCurve(0.22f, 0.40f);
+        vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
 
         var sz = mist.sizeOverLifetime;
         sz.enabled = true;
@@ -366,7 +370,10 @@ public class SeasonFx : MonoBehaviour
         var vel = dust.velocityOverLifetime;
         vel.enabled = true;
         vel.space = ParticleSystemSimulationSpace.World;
+        // 【v0.2fh】同上：x/z 必须一起给，否则混合模式刷屏
+        vel.x = new ParticleSystem.MinMaxCurve(0f, 0f);
         vel.y = new ParticleSystem.MinMaxCurve(-0.03f, 0.10f);
+        vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
 
         var nz = dust.noise;
         nz.enabled = true;

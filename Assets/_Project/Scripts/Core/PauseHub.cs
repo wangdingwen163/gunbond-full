@@ -15,14 +15,33 @@ public static class PauseHub
     static readonly System.Collections.Generic.HashSet<string> holders =
         new System.Collections.Generic.HashSet<string>();
 
+    // 【S3·B18】每个持有者的「拿到手的时间」+ 是否已经报过「拿太久」。
+    //   漏 Release 现在的表现是「整局静默冻结」，只有在事后翻日志时才知道谁忘了还；
+    //   有这张表就能在冻结 60 秒时自己打一行警告，把静默故障变成可检索的日志。
+    static readonly System.Collections.Generic.Dictionary<string, float> since =
+        new System.Collections.Generic.Dictionary<string, float>();
+    static readonly System.Collections.Generic.HashSet<string> warned =
+        new System.Collections.Generic.HashSet<string>();
+
+    const float WarnAfterSec = 60f;
+
     public static int Count { get { return holders.Count; } }
     public static bool IsPaused { get { return holders.Count > 0; } }
+
+    /// <summary>【v0.2gh】诊断用：某个持有者现在是不是捏着暂停（探针/日志口径）。</summary>
+    public static bool Has(string owner)
+    {
+        return !string.IsNullOrEmpty(owner) && holders.Contains(owner);
+    }
 
     public static void Acquire(string owner)
     {
         if (string.IsNullOrEmpty(owner)) return;
         if (holders.Add(owner))
         {
+            since[owner] = Time.realtimeSinceStartup;
+            warned.Remove(owner);
+            EnsureWatchdog();
             Apply();
             Debug.Log("[PAUSE] +" + owner + " → " + holders.Count + " 个持有者"
                 + " ｜ " + Dump());
@@ -34,6 +53,8 @@ public static class PauseHub
         if (string.IsNullOrEmpty(owner)) return;
         if (holders.Remove(owner))
         {
+            since.Remove(owner);
+            warned.Remove(owner);
             Apply();
             Debug.Log("[PAUSE] -" + owner + " → " + holders.Count + " 个持有者"
                 + " ｜ " + Dump());
@@ -43,9 +64,12 @@ public static class PauseHub
     /// <summary>强制恢复：场景重载 / 测试脚手架用。会清空所有持有者。</summary>
     public static void ForceResume(string why)
     {
+        string who = Dump();   // 【S3·N2】先记下「清掉的是谁」，否则查不出是谁忘了 Release
         holders.Clear();
+        since.Clear();
+        warned.Clear();
         Time.timeScale = 1f;
-        Debug.Log("[PAUSE] 强制恢复（" + why + "）");
+        Debug.Log("[PAUSE] 强制恢复（" + why + "）｜清掉：" + who + "｜当前：" + Dump());
     }
 
     static void Apply()
@@ -61,6 +85,41 @@ public static class PauseHub
         return sb.ToString();
     }
 
+    // ---------------- 看门狗：谁捏着暂停超过 60 秒 ----------------
+    class Watchdog : MonoBehaviour
+    {
+        float nextCheck;
+
+        void Update()
+        {
+            if (Time.realtimeSinceStartup < nextCheck) return;
+            nextCheck = Time.realtimeSinceStartup + 5f;
+
+            if (holders.Count == 0) return;
+            foreach (var h in holders)
+            {
+                float t0;
+                if (!since.TryGetValue(h, out t0)) continue;
+                if (warned.Contains(h)) continue;
+                float held = Time.realtimeSinceStartup - t0;
+                if (held < WarnAfterSec) continue;
+                warned.Add(h);
+                Debug.LogWarning("[PAUSE] 持有者 \"" + h + "\" 已经捏着暂停 " + held.ToString("F0")
+                    + "s 没还 —— 很可能漏了 Release（当前：" + Dump() + "）");
+            }
+        }
+    }
+
+    static void EnsureWatchdog()
+    {
+        if (Time.realtimeSinceStartup < 2f) return;   // 开局加载期别建
+        var go = GameObject.Find("PauseHubWatchdog");
+        if (go != null) return;
+        go = new GameObject("PauseHubWatchdog");
+        Object.DontDestroyOnLoad(go);
+        go.AddComponent<Watchdog>();
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void DomainReset() { holders.Clear(); }
+    static void DomainReset() { holders.Clear(); since.Clear(); warned.Clear(); }
 }

@@ -51,17 +51,17 @@ public static class P2_5_P3b_Install
         else sb.AppendLine("[P3-7] FamineGuard 已存在，不重复加");
 
         fg.enabledGuard = true;
-        fg.triggerMat = 0f;
+        fg.triggerMat = 5f;
         fg.windowSeconds = 25f;
-        fg.escapeKills = 4;
-        fg.escapeAmmo = 15;
+        fg.escapeKills = 7;
+        fg.escapeAmmo = 8;
         fg.spawnPressureMul = 1.4f;
         fg.fodderOnEnter = 2;
         fg.bloodKey = KeyCode.Q;
         fg.bloodCost = 20;
         fg.bloodAmmo = 15;
         fg.bloodMaxUses = 2;
-        fg.freeFusionAmmo = 15;
+        fg.freeFusionAmmo = 0;
         fg.hudSortingOrder = 40;
         sb.AppendLine("[P3-7] FamineGuard: 窗口=" + fg.windowSeconds.ToString("F0") + "s"
             + " 自救击杀=" + fg.escapeKills + " -> +" + fg.escapeAmmo + " 料"

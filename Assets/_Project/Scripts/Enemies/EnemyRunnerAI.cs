@@ -96,9 +96,18 @@ public class EnemyRunnerAI : MonoBehaviour
         ring.name = "RunnerChargeRing";
         Collider c0 = ring.GetComponent<Collider>();
         if (c0 != null) Destroy(c0);
-        ring.transform.SetParent(transform, false);
-        ring.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+        // 【v0.2fx · 2026-11-19 贴地圆盘】同 SummonSigil 的根因：挂父 + localY=0.05
+        //   → 埋进地砖（地板顶面 0.188~0.261），只看得到砖缝里一条线；挂父还继承旋转。
+        //   改成不挂父 + RingFollower 锁地板高度。默认不建（见上方 GB_RUNNERRING），
+        //   这里同步修，免得哪天打开 A/B 开关又冒一个同样的毛病。
+        ring.transform.SetParent(null, false);
         ring.transform.localScale = new Vector3(0.8f, 0.01f, 0.8f);
+        var rf = ring.AddComponent<RingFollower>();
+        rf.target = transform;
+        rf.clearance = 0.03f;
+        rf.radius = 0.6f;        // 蓄力时会涨到 1.5 倍（半径 0.4 → 0.6），按最大取
+        rf.lockRotation = true;
+        rf.SnapNow();
 
         Renderer r = ring.GetComponent<Renderer>();
         Material m = Mat();
@@ -204,7 +213,10 @@ public class EnemyRunnerAI : MonoBehaviour
     ///   玩家贴墙时突袭兵会冲过墙（NavMesh ±43 / 墙内面 39.5）。每帧硬钳到 38.6 + 到点即停。</summary>
     void ClampToArena()
     {
-        const float Limit = 38.6f;
+        // 【S3·B03 收尾】原来这里是 38.6，比 EnemyMovement 的 38.2 还外 0.4m ⇒
+        //   冲刺结束时位置在 38.6，下一帧被 EnemyMovement 钳回 38.2 又记一次「越界拦截」。
+        //   现在全工程只用 ArenaClamp 一条线。
+        float Limit = EnemyMovement.ArenaClamp;
         Vector3 p = transform.position;
         float cx = Mathf.Clamp(p.x, -Limit, Limit);
         float cz = Mathf.Clamp(p.z, -Limit, Limit);
@@ -236,7 +248,8 @@ public class EnemyRunnerAI : MonoBehaviour
         dashes++;
 
         // 锁定起冲瞬间的玩家位置：玩家侧移就能躲（这是"可躲"的实现，不是追踪）
-        dashTarget = pl.position;
+        // 【S3·B03 收尾】锁定点也要夹进场地内侧：否则玩家贴墙时突袭兵照样冲进墙线
+        dashTarget = EnemyMovement.ClampTarget(pl.position);
         dashTarget.y = transform.position.y;
 
         if (mv != null)

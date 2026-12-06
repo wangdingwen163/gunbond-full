@@ -56,3 +56,10 @@ crashlytics-build.properties
 *.bak
 *.bak_*
 *.bak-*
+
+# 本地隔离区（调试件 / 未溯源素材，不入库）
+.隔离_*/
+
+# 本地调参备份
+*_bak_sg
+*_bak_sg.meta

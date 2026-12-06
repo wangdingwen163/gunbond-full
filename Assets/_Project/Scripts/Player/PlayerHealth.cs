@@ -14,6 +14,12 @@ public class PlayerHealth : MonoBehaviour
     public int regenCurrent;
     public int regenMax;
 
+    // 【M4 · 成就】受伤统计（本层 / 首领战）。无伤成就靠这两个值判。
+    public static int DamageTakenThisFloor { get; private set; }
+    public static int BossDamageTaken { get; private set; }
+    public static void ResetFloorDamage() { DamageTakenThisFloor = 0; }
+    public static void ResetRunDamage() { DamageTakenThisFloor = 0; BossDamageTaken = 0; }
+
     /// <summary>【P3-13】超血上限比例：回血可以超过上限（0.5 = 可到 150%）。
     ///   起因（鼎文 2026-10-13 反馈）：满血时吃红心 100% 浪费 → 应该能高于 100。
     ///   设为 0 = 退回旧行为（满血白吃）。</summary>
@@ -349,6 +355,12 @@ public class PlayerHealth : MonoBehaviour
 
         damage = true;
         lastHurtTime = Time.time;
+        // 【M4 · 成就】只统计真挨到的伤害（无敌/上帝模式已在上方 return）
+        if (amount > 0)
+        {
+            DamageTakenThisFloor += amount;
+            if (BossPhase.Active) BossDamageTaken += amount;
+        }
         regenAccumulator = 0f;
         if (amount > 0) hudPunch = Mathf.Max(hudPunch, 0.55f);   // 【P3-14c】L2 掉血也弹一下
         // 【P3-14b】挨打**不**重置超血衰减计时：
@@ -496,7 +508,8 @@ public class PlayerHealth : MonoBehaviour
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.verticalOverflow = VerticalWrapMode.Overflow;
         t.raycastTarget = false;
-        t.text = "+" + amount + (overheal ? " 超血" : " 血");
+        // 【i18n-2】运行时赋 text，LTexts 扫不到 → 必须自己查表
+        t.text = "+" + amount + (overheal ? L.T(" 超血") : L.T(" 血"));
         t.color = overheal ? new Color(0.42f, 0.92f, 1f, 1f) : new Color(0.5f, 0.95f, 0.6f, 1f);
 
         Outline ol = go.AddComponent<Outline>();
@@ -534,7 +547,7 @@ public class PlayerHealth : MonoBehaviour
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.verticalOverflow = VerticalWrapMode.Overflow;
         t.raycastTarget = false;
-        t.text = "超血：8 秒内不补血会开始衰减（满血吃红心 +10）";
+        t.text = L.T("超血：8 秒内不补血会开始衰减（满血吃红心 +10）");
         t.color = new Color(0.55f, 0.95f, 1f, 1f);
 
         Outline ol = overhealHint.AddComponent<Outline>();

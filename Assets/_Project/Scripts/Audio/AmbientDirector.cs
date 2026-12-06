@@ -46,6 +46,23 @@ public class AmbientDirector : MonoBehaviour
         get { return System.Environment.GetEnvironmentVariable("GB_AMBOFF") == "1"; }
     }
 
+    /// <summary>【2026-11-20·开机预热】合成 41 秒程序化音频（雨/风×2/低频/雷/换层音）
+    ///   原来是「进第 1 关那一帧」现场做 ⇒ 开局那一下掉帧。
+    ///   挪到开机（封面还在的时候），并把耗时打进日志，方便验收有没有真挪走。</summary>
+    public static void Prewarm()
+    {
+        if (Disabled || inst != null) return;
+        var go = new GameObject("GUNBOND_Ambient");
+        DontDestroyOnLoad(go);
+        inst = go.AddComponent<AmbientDirector>();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        inst.Build();
+        L("预热完成（开机合成，不进关现场做）· 耗时 " + sw.ElapsedMilliseconds + " ms");
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void BootPrewarm() { Prewarm(); }
+
     public static void Apply(int lv)
     {
         if (Disabled) return;
@@ -55,7 +72,9 @@ public class AmbientDirector : MonoBehaviour
             var go = new GameObject("GUNBOND_Ambient");
             DontDestroyOnLoad(go);
             inst = go.AddComponent<AmbientDirector>();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             inst.Build();
+            L("合成耗时（现场，说明预热没跑到）" + sw.ElapsedMilliseconds + " ms");
         }
         inst.SetLevel(lv);
     }

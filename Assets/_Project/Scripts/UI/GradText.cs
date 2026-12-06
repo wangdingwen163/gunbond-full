@@ -55,7 +55,7 @@ public class GradText : Text
         }
     }
 
-#pragma warning disable 0618
+#pragma warning disable 0618, 0672   // 【S3·B17】0672：Graphic.OnPopulateMesh(Mesh) 已标记过时
     protected override void OnPopulateMesh(Mesh m)
     {
         base.OnPopulateMesh(m);

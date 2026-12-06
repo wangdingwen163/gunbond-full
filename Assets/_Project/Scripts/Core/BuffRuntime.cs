@@ -89,7 +89,11 @@ public struct BuffOffer
 
 public static class BuffRuntime
 {
-    public const int DefaultCollectInterval = 20;
+    /// <summary>【v0.2fi · 鼎文拍板】首张卡门槛 20 → 12。
+    ///   实锤：2026-11-07 有一局 81.3 秒 0 张卡（20 杀但球没捡够）——
+    ///   前 90 秒没有 build 变化，玩家会直接判"这游戏没内容"。
+    ///   配合「击杀直接 +1」（见 EnemyHealth.death），首卡大概 30~40 秒就到。</summary>
+    public const int DefaultCollectInterval = 12;
 
     // 自动回复(Regen)最多把多少比例的生命改成可回复池。
     // 必须有上限：regenFraction >= 1 时 maxHealth = fullMax - regenMax 会变成 0，
@@ -115,8 +119,58 @@ public static class BuffRuntime
     public static int nextThreshold = DefaultCollectInterval;
     public static int pendingOffers;
 
+    /// <summary>【v0.2ez · 方案 1】两次弹卡的最小间隔（秒）。
+    ///   实测问题：关间附赠卡与「材料采集门槛卡」各自独立触发，9.1 秒内连弹两张。
+    ///   所有来源统一走这里排队，不再各弹各的。</summary>
+    public const float MinOfferGap = 25f;
+    static float nextAllowedAt;
+    /// <summary>【v0.2ez · 方案 2】延时发放的卡（关间附赠 20s 后才进队列）。</summary>
+    static readonly System.Collections.Generic.List<float> delayedOffers
+        = new System.Collections.Generic.List<float>();
+
+    /// <summary>【v0.2fj】当前是否在「战斗中」。
+    ///   25 秒最小间隔（v0.2ez）是为了解决“战斗中 9.1 秒连弹两张打断手感”，
+    ///   但层间休整时场上没有敌人 —— 那个间隔就变成了**空场干等**：
+    ///   实测第 2 层休整给了 3 张卡，被拆到 147.1 / 172.1 / 197.1s，
+    ///   玩家在空场站了 50 秒才进第 3 层（鼎文：第二关没有敌人，过了一会直接到第三关）。</summary>
+    public static bool combatActive = true;
+
+    public static bool CanOpenOffer
+    {
+        get { return !combatActive || Time.time >= nextAllowedAt; }
+    }
+    public static float OfferWaitLeft { get { return Mathf.Max(0f, nextAllowedAt - Time.time); } }
+
+    public static void GrantOfferDelayed(float delay)
+    {
+        delayedOffers.Add(Time.time + Mathf.Max(0f, delay));
+        Debug.Log("[卡·节流] 延时发放：+" + delay.ToString("F0") + "s（当前排队 " + delayedOffers.Count + "）");
+    }
+
+    /// <summary>每帧调用：到点的延时卡进队列。</summary>
+    public static void PollDelayedOffers()
+    {
+        for (int i = delayedOffers.Count - 1; i >= 0; i--)
+        {
+            if (Time.time >= delayedOffers[i])
+            {
+                delayedOffers.RemoveAt(i);
+                GrantOffer();
+                Debug.Log("[卡·节流] 延时卡到点 → 进队列（pending=" + pendingOffers + "）");
+            }
+        }
+    }
+
+    /// <summary>弹卡时调用：锁住下一个 25s。</summary>
+    public static void MarkOfferOpened() { nextAllowedAt = Time.time + MinOfferGap; }
+
     /// <summary>【P2-C5】已经发过多少次强化三选一。用于让间隔越往后越长。</summary>
     public static int offersGiven;
+    /// <summary>【v0.2ex · A 方案】最近给过的卡（最多 6 = 最近 2 次 × 3 张）。
+    ///   卡池只有 10 张、每次取 3 张且无记忆 ⇒ 同一张卡 30% 概率下次又出现
+    ///   （实测「冰冻刚选完又出」）。这里做去重窗口，池子不够时逐级放宽。</summary>
+    static readonly System.Collections.Generic.List<PlayerBuffId> recentOffers
+        = new System.Collections.Generic.List<PlayerBuffId>();
 
     /// <summary>【P2-C5】每次发卡后，下一次门槛额外多加这么多拾取物。
     ///   原来门槛固定 20（collected >= nextThreshold，nextThreshold += 20），
@@ -141,10 +195,14 @@ public static class BuffRuntime
         Lifesteals.Clear();
 
         collected = 0;
+        killsThisRun = 0;
         collectInterval = DefaultCollectInterval;
         nextThreshold = collectInterval;
         pendingOffers = 0;
+        nextAllowedAt = 0f;
+        delayedOffers.Clear();   // 【v0.2ez】新一局清空节流状态
         offersGiven = 0;
+        recentOffers.Clear();   // 【v0.2ex】去重窗口每局重置
         uiOpen = false;
         CombatUtil.ResetDamageCarry();
     }
@@ -196,13 +254,18 @@ public static class BuffRuntime
     // ============================================================
 
     /// <summary>【P2-C2】短名字（进化板一行放得下）。</summary>
+    /// 【S2-c】用**独立短名 key**（`盾卫·短` 等）：进化板名字列只有 66 单位，
+    ///   装不下 Shield Guard(115) / Colossus(74.6)；而同一个中文在“图鉴”“卡面”里
+    ///   必须保留全称 —— 所以**不能共用**一个 key（这是工程里第 2 次踩同一类坑）。
     public static string KindShortName(EnemyKind kind)
     {
         switch (kind)
         {
-            case EnemyKind.Bear: return "盾卫";
-            case EnemyKind.Elephant: return "巨像";
-            default: return "突袭兵";
+            // ⚠️ 不能让中文也走 L.T("盾卫·短")：中文模式会**原样吐出带 ·短 的 key**（实测截图里
+            //   真的显示成「盾卫·短」）。中文分支直接给原字，只有英文才查那张短名表。
+            case EnemyKind.Bear: return L.IsEN ? L.T("盾卫·短") : "盾卫";
+            case EnemyKind.Elephant: return L.IsEN ? L.T("巨像·短") : "巨像";
+            default: return L.IsEN ? L.T("突袭兵·短") : "突袭兵";
         }
     }
 
@@ -211,13 +274,13 @@ public static class BuffRuntime
     {
         switch (id)
         {
-            case EnemyBuffId.Hp:       return "生命";
-            case EnemyBuffId.Damage:   return "伤害";
-            case EnemyBuffId.Speed:    return "速度";
-            case EnemyBuffId.Size:     return "体积";
-            case EnemyBuffId.Spawn:    return "生成";
-            case EnemyBuffId.FirstHit: return "首击";
-            case EnemyBuffId.Split:    return "分裂";
+            case EnemyBuffId.Hp:       return L.T("生命");
+            case EnemyBuffId.Damage:   return L.T("伤害");
+            case EnemyBuffId.Speed:    return L.T("速度");
+            case EnemyBuffId.Size:     return L.T("体积");
+            case EnemyBuffId.Spawn:    return L.T("生成");
+            case EnemyBuffId.FirstHit: return L.T("首击");
+            case EnemyBuffId.Split:    return L.T("分裂");
         }
         return "?";
     }
@@ -226,15 +289,16 @@ public static class BuffRuntime
     public static string EnemyBuffValueText(EnemyKind kind, EnemyBuffId id)
     {
         var s = Get(kind);
+        // 【S2-c】带数字的文案走**模板 key**（存原文、渲染时拼）：不能先拼好中文再去查表。
         switch (id)
         {
-            case EnemyBuffId.Hp:       return "生命 +" + Mathf.RoundToInt((s.hpMul - 1f) * 100f) + "%";
-            case EnemyBuffId.Damage:   return "伤害 +" + Mathf.RoundToInt((s.dmgMul - 1f) * 100f) + "%";
-            case EnemyBuffId.Speed:    return "速度 +" + Mathf.RoundToInt((s.speedMul - 1f) * 100f) + "%";
-            case EnemyBuffId.Size:     return "体积 +" + Mathf.RoundToInt((s.sizeMul - 1f) * 100f) + "%";
-            case EnemyBuffId.Spawn:    return "生成 +" + Mathf.RoundToInt((s.spawnMul - 1f) * 100f) + "%";
-            case EnemyBuffId.FirstHit: return "首击减伤 " + Mathf.RoundToInt(s.firstHitReduce * 100f) + "%";
-            case EnemyBuffId.Split:    return "分裂";
+            case EnemyBuffId.Hp:       return L.T("生命 +{0}%", Mathf.RoundToInt((s.hpMul - 1f) * 100f));
+            case EnemyBuffId.Damage:   return L.T("伤害 +{0}%", Mathf.RoundToInt((s.dmgMul - 1f) * 100f));
+            case EnemyBuffId.Speed:    return L.T("速度 +{0}%", Mathf.RoundToInt((s.speedMul - 1f) * 100f));
+            case EnemyBuffId.Size:     return L.T("体积 +{0}%", Mathf.RoundToInt((s.sizeMul - 1f) * 100f));
+            case EnemyBuffId.Spawn:    return L.T("生成 +{0}%", Mathf.RoundToInt((s.spawnMul - 1f) * 100f));
+            case EnemyBuffId.FirstHit: return L.T("首击减伤 {0}%", Mathf.RoundToInt(s.firstHitReduce * 100f));
+            case EnemyBuffId.Split:    return L.T("分裂");
         }
         return "";
     }
@@ -319,23 +383,31 @@ public static class BuffRuntime
     {
         string[] lines = EnemyBuffLines(kind);
         if (lines.Length == 0)
-            return "尚未被强化";
+            return L.T("尚未被强化");
 
-        var sb = new System.Text.StringBuilder();
-        bool truncated = false;
+        // 【2026-11-28 · 鼎文实机】旧写法只保证「正文跑到 maxWidth 以内」，
+        //   **末尾的 " ·…" 是预算之外追加的** → 整串实际宽度 = maxWidth + 省略号宽，
+        //   英文长名（Colossus）时就让省略号顶到行末、视觉上贴卡片右沿。
+        //   现在把 " ·…" 的宽度也算进预算：先按省略号占位，再从后往前丢项，直到放得下。
+        const string Ell = " ·…";
+        float ellW = EstWidth(Ell, fontSize);
+
+        var items = new System.Collections.Generic.List<string>();
+        float w0 = 0f;
         for (int i = 0; i < lines.Length; i++)
         {
-            string sep = sb.Length > 0 ? " · " : "";
-            if (sb.Length > 0 &&
-                EstWidth(sb.ToString(), fontSize) + EstWidth(sep + lines[i], fontSize) > maxWidth)
-            {
-                truncated = true;
-                break;
-            }
-            sb.Append(sep).Append(lines[i]);
+            string sep = items.Count > 0 ? " · " : "";
+            float add = EstWidth(sep + lines[i], fontSize);
+            if (items.Count > 0 && w0 + add + ellW > maxWidth) break;
+            items.Add(lines[i]);
+            w0 += add;
         }
+        bool truncated = items.Count < lines.Length;
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < items.Count; i++)
+            sb.Append(i > 0 ? " · " : "").Append(items[i]);
         if (truncated)
-            sb.Append(" ·…");
+            sb.Append(Ell);
         return sb.ToString();
     }
 
@@ -356,6 +428,10 @@ public static class BuffRuntime
         pendingOffers++;
     }
 
+    /// <summary>【2026-11-13 · F】本局击杀数（残响用）。由 EnemyHealth 死亡时 +1。
+    ///   以前结算屏用 ScoreBoard.scroes/10 反推，一旦加了连杀/精英加分就会虚高。</summary>
+    public static int killsThisRun;
+
     public static void AddCollected(int amount)
     {
         if (amount <= 0)
@@ -364,10 +440,12 @@ public static class BuffRuntime
         collected += amount;
         while (collected >= nextThreshold)
         {
-            // 【P2-C5】门槛递增：20 → +30 → +40 → +50 … 后期不会越来越频繁
+            // 【P2-C5】门槛递增：12 → +22 → +32 → +42 … 后期不会越来越频繁
             nextThreshold += collectInterval + offersGiven * IntervalGrowth;
             offersGiven++;
             pendingOffers++;
+            Debug.Log("[卡·门槛] 累计 " + collected + " / 门槛 " + nextThreshold
+                + " → 进队列（第 " + offersGiven + " 张，pending=" + pendingOffers + "）");
         }
     }
 
@@ -417,9 +495,25 @@ public static class BuffRuntime
         }
 
         // 始终返回 3 个，避免调用方（BuffChoiceUI）按固定 3 张渲染时越界
+        // 【v0.2ex · A】去重窗口：优先从「最近没给过」的卡里抽；不够 3 张再退回全池
+        var fresh = new System.Collections.Generic.List<PlayerBuffId>(pool.Count);
+        for (int i = 0; i < pool.Count; i++)
+            if (!recentOffers.Contains(pool[i]))
+                fresh.Add(pool[i]);
+        var src = fresh.Count >= 3 ? fresh : pool;
+
+        var picks = new System.Collections.Generic.List<PlayerBuffId>(3);
+        for (int i = 0; i < 3; i++)
+            picks.Add(src[i % src.Count]);
+
         var offers = new BuffOffer[3];
         for (int i = 0; i < 3; i++)
-            offers[i] = RollOffer(pool[i % pool.Count], kinds[i]);
+            offers[i] = RollOffer(picks[i], kinds[i]);
+
+        for (int i = 0; i < picks.Count; i++) recentOffers.Add(picks[i]);
+        while (recentOffers.Count > 6) recentOffers.RemoveAt(0);
+        Debug.Log("[卡·去重] 本次=" + picks[0] + "/" + picks[1] + "/" + picks[2]
+            + " 排除池=" + (pool.Count - fresh.Count) + " 张 可选=" + fresh.Count);
         return offers;
     }
 
@@ -473,6 +567,78 @@ public static class BuffRuntime
     static int RollInt(int minInclusive, int maxInclusive)
     {
         return UnityEngine.Random.Range(minInclusive, maxInclusive + 1);
+    }
+
+    // ============================================================
+    // 【S2-c · 2026-11-25】卡面文案「按语言即时重建」
+    //   不直接翻 offer.playerTitle/playerDesc 的原因：那两句里嵌了随机数值
+    //   （「射速 +12%」），翻好的句子无法再查表。所以只存 id + 数值，
+    //   渲染时才拼句子 —— 切语言后下次弹卡 / 重绘就是新语言，不必重开一局。
+    //   原 playerTitle/playerDesc 仍保留中文，专供日志与自证。
+    // ============================================================
+    public static string PlayerTitle(PlayerBuffId id)
+    {
+        switch (id)
+        {
+            case PlayerBuffId.Damage:     return L.T("伤害提升");
+            case PlayerBuffId.FireRate:   return L.T("射速提升");
+            case PlayerBuffId.MaxHp:      return L.T("生命强化");
+            case PlayerBuffId.Speed:      return L.T("移速提升");
+            case PlayerBuffId.Projectile: return L.T("弹道扩大");
+            case PlayerBuffId.Regen:      return L.T("自动回复");
+            case PlayerBuffId.Armor:      return L.T("获得护甲");
+            case PlayerBuffId.Cost:       return L.T("节省弹药");
+            case PlayerBuffId.Lifesteal:  return L.T("吸血");
+            case PlayerBuffId.Freeze:     return L.T("冰冻");
+        }
+        return "";
+    }
+
+    public static string PlayerDesc(PlayerBuffId id, int v1, int v2)
+    {
+        switch (id)
+        {
+            case PlayerBuffId.Damage:     return L.T("枪械伤害增加 {0}%", v1);
+            case PlayerBuffId.FireRate:   return L.T("枪械射击速度增加 {0}%", v1);
+            case PlayerBuffId.MaxHp:      return L.T("生命上限增加 {0} 并回满血", v1);
+            case PlayerBuffId.Speed:      return L.T("移动速度增加 {0}%", v1);
+            case PlayerBuffId.Projectile: return L.T("弹道判定增大 {0}%", v1);
+            case PlayerBuffId.Regen:      return L.T("{0}% 生命转为可回复 · 3 秒未受伤每秒回 5 点", v1);
+            case PlayerBuffId.Armor:      return L.T("获得 {0} 点护甲（不可恢复）", v1);
+            case PlayerBuffId.Cost:       return L.T("枪械材料消耗减少 {0}%", v1);
+            case PlayerBuffId.Lifesteal:  return L.T("每击杀 {0} 个敌人，恢复 {1} 点生命", v1, v2);
+            case PlayerBuffId.Freeze:     return L.T("受击的敌人减速 {0}%", v1);
+        }
+        return "";
+    }
+
+    public static string EnemyTitle(EnemyKind kind, EnemyBuffId id)
+    {
+        string who = L.T(KindName(kind));
+        // 【P3-14 · C 方案】象卡：代价立刻兼现 —— 标题写明「它会来」
+        if (kind == EnemyKind.Elephant) return L.T("{0} 变强 + 会来", who);
+        return L.T("{0} 变强", who);
+    }
+
+    public static string EnemyDesc(EnemyKind kind, EnemyBuffId id, int v)
+    {
+        string s;
+        switch (id)
+        {
+            case EnemyBuffId.Hp:       s = L.T("该敌人生命增加 {0}%", v); break;
+            case EnemyBuffId.Damage:   s = L.T("该敌人伤害增加 {0}%", v); break;
+            case EnemyBuffId.Speed:    s = L.T("该敌人速度增加 {0}%", v); break;
+            case EnemyBuffId.Size:     s = L.T("该敌人体积增加 {0}%", v); break;
+            case EnemyBuffId.Spawn:    s = L.T("该敌人生成速度增加 {0}%", v); break;
+            case EnemyBuffId.FirstHit: s = L.T("该敌人第一次受到的伤害减少 {0}%", v); break;
+            case EnemyBuffId.Split:
+                s = L.T("12~15 秒未死亡会分裂，复制数量 +1（将分裂成 {0} 个：血量/体积减半，速度 +25%）", v + 1);
+                break;
+            default: s = ""; break;
+        }
+        if (kind == EnemyKind.Elephant)
+            s = s + L.T("；并额外多出 {0} 只巨像", ElephantCardExtra);
+        return s;
     }
 
     static void FillPlayerText(ref BuffOffer offer)

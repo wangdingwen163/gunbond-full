@@ -45,6 +45,11 @@ public class LevelDirector : MonoBehaviour
 
         // 【P4-2 · B3】本波额外塞几只召唤者（同样从 tank 桶拆，不加只数/血量）。
         public int summoner;
+
+        /// <summary>【2026-11-14 · 4a②甲】**守卫长专属波**：这一波不出小怪，只出守卫长。
+        ///   原来守卫长被 AddCaptain 塞进“本关最后一波”的同一个刷怪队列 → 清场时混着一堆小怪，
+        ///   单枪打守卫长最快 15s、AR 要 30s，还要分心清小怪 → 超时根源。</summary>
+        public bool captainWave;
     }
 
     /// <summary>【P4-4 · 2a】一层的定义。
@@ -68,9 +73,18 @@ public class LevelDirector : MonoBehaviour
 
     public static LevelDirector instance;
 
+    // 【M4 · 成就】单局统计：守卫长击杀数（ACH_CAPTAIN_ALL）
+    public static int captainsKilledThisRun;
+    public static void NotifyCaptainKilled()
+    {
+        if (instance == null) return;
+        captainsKilledThisRun++;
+        Debug.Log("[M4] 守卫长击杀 " + captainsKilledThisRun + "/5");
+    }
+
     /// <summary>【v0.2e】写进 `[RUN] start ... ver=` 的版本号 —— 以后汇总日志不用再靠文件时间猜版本。
     ///   只追加在日志末尾：`解析日志.py` 的 `start tier=(\d+).*?waves=` 不受影响。</summary>
-    public const string RunVersion = "0.2es";
+    public const string RunVersion = "0.2gh29";
 
     [Header("总开关（关掉 = 退回原来的无限刷怪）")]
     public bool useDirector = true;
@@ -86,16 +100,94 @@ public class LevelDirector : MonoBehaviour
     //   不是卡住，是**血太厚没打完**。deadline 从「开波 +55s」改成「max(开波+55s, 末只出场+25s)」。
     //   新增字段，C# 默认值直接生效（不动已烘死的场景）。
     public float waveSpawnGrace = 25f;
+
+    /// <summary>【2026-11-14 · 4a A甲】守卫长波的**硬限时**（不吃 55s、不吃末只保底、不吃血宽限）。
+    ///   为什么：`WaveDef.window` 只是"出场摊派"，对单只守卫长毫无约束 —— 实测五场守卫长
+    ///   17~28s 打完，真正限时 55s 根本碰不到，玩家「没感觉」。
+    ///   现在：到点没打死 = 守卫长逃脱 → 扣 30 料 + 销毁它 + 提示条，层数照常推进。</summary>
+    // 【2026-11-15 · A甲】35 -> 28。依据：第三轮实测 L1 21.1s 打死 / L2 35.0s / L3 35.0s 逃 /
+    //   L4 35.0s 逃 / L5 33.7s 打死。鼎文原话「35s 其实时间不短，之所以没在 35s 前杀掉是想看提示词」
+    //   → 35s 长到能让人闲着看提示，收到 28s（25~30 的中值）。
+    // 【2026-11-15】28 -> 32。依据第三轮实测：L1 21.4 / L2 20.0 / L3 28.6 / L4 24.9 / L5 18.9s
+    //   → 28s 会让 L3 差 0.6 秒逃脱，32s 给 3.4s 余量。真值在 Awake 里锁定。
+    public float captainWaveTimeout = 32f;
+
+    /// <summary>守卫长逃脱扣的材料</summary>
+    public int captainEscapePenalty = 30;
     public float bossTimeout = 120f;    // 【P3-7】首领阶段上限（原来写死 240s）
 
     [Header("弹药节奏（P3-7 / ISS-23）")]
-    public int waveSupply = 10;         // 每波开始补的「料」（材料 = 子弹）—— 【P3-12】现在当「每波最少补给」
-    public float supplyPerEnemy = 1.0f; // 【P3-12】每波补给 = max(waveSupply, 怪数 × 本值)：怪多了弹药跟着涨
+    // 【M15 · 2026-11-27】这两个字段**已不生效**（场景里烘死过、改默认值无效）。真值见 EconomyTuning。
+    [System.Obsolete("见 EconomyTuning.WaveSupplyMin")] public int waveSupply = 10;         // 每波开始补的「料」（材料 = 子弹）—— 【P3-12】现在当「每波最少补给」
+    [System.Obsolete("见 EconomyTuning.SupplyPerEnemy")] public float supplyPerEnemy = 1.0f; // 【P3-12】每波补给 = max(waveSupply, 怪数 × 本值)：怪多了弹药跟着涨
     // 【B6】补给补偿乘区：单独一个 non-serialized 字段，避免场景里烘死的 1.0 把新默认值盖掉（B6 实测踩过）
     // 【2026-10-31 · 二轮】10 波后：1.66 -> 2.00 -> **2.05**
     //   波表总量 241 只 / 3340 血 → 283 只 / 4000 血（+17.4% 只数、+19.8% 血）
     //   按 B1 以来的口径「改总量必须补料」：料/血 比从 492/3340 = 0.1473 对齐到 591/4000 = 0.1478
-    [System.NonSerialized] public float supplyB6Mul = 2.05f;
+    // 【2026-11-14 · 4a④】经济收紧：2.05 → **1.2**。原 2.05 是“改波表就补料”的一次性补偿，
+    //   但 4a-4 实测“没有一把因为料不够而卡住”→ 说明经济从来不是瓶颈，反而太宽。
+    //   收到 1.2 后，料要真的用在刀刃上（SG 的料耗感才会出来）。
+    [System.NonSerialized] public float supplyB6Mul = 1.2f;
+
+    /// <summary>【4a A甲·2】守卫长逃脱前的预警：剩这么多秒时喊一次</summary>
+    public float captainWarnSeconds = 6f;
+    bool captainWarned;
+
+    /// <summary>【4a 2026-11-15】守卫长逃脱的说明，交给休整面板显示（提示条会被面板挂起）</summary>
+    string escapeNote;
+
+    /// <summary>【4a】本局融合次数（结算用）。旧口径只数"图鉴新发现"，图鉴满 30 后永远 0。</summary>
+    /// 【2026-11-15 · 修】改静态真值：实例字段在「多实例 / 结算实例不是计数实例」时会丢，
+    ///   实测「真合了 3 次 → 结算读 0」。对外仍暴露 fusionsThisRun 属性，读的就是这个静态值。
+    static int fusionCountRun;
+    public int fusionsThisRun { get { return fusionCountRun; } }
+
+    /// <summary>【2026-11-15 · 丙】用当前枪估算打死巨像长的秒数，给一条能落地的提示。
+    ///   只是提示，不进战斗判定；伤害按基础值算（不含局内强化），够用来分"行/不行"。</summary>
+    string ElephantCaptainTip(int hp)
+    {
+        float perShot = 0f, interval = 1f;
+        bool ignore = false;
+        string gunName = "当前枪";
+
+        var gm = GunManager.instance;
+        if (gm != null && gm.CurrentDef != null)
+        {
+            var d = gm.CurrentDef;
+            gunName = string.IsNullOrEmpty(d.displayName) ? d.id : d.displayName;
+            perShot = Mathf.Max(d.damage, d.explosionDamage);
+            interval = Mathf.Max(0.05f, d.fireInterval);
+            ignore = d.ignoreBoneArmor;
+        }
+
+        // 【S3·i18n-3 · 2026-11-26】鼎文真机截图：「巨像长 280 血 · 骨甲 −35% · 破片榴弹 约需 36s／限时 32s…」
+        //   整句仍是中文 —— 这是运行时拼的提示条，LTexts 扫不到、也没走 L.T。按语言分两套。
+        bool en = L.IsEN;
+        string head = en ? ("Colossus Captain · " + hp + " HP · bone armor −35%")
+                         : ("巨像长 " + hp + " 血 · 骨甲 −35%");
+        if (perShot <= 0.01f)
+            return head + (en ? " · switch to blast or pierce" : " · 换爆炸/穿透更省劲");
+
+        float eff = ignore ? perShot : Mathf.Max(1f, perShot * (1f - EnemyHealth.BoneArmorReduction));
+        int ttk = Mathf.RoundToInt(Mathf.Ceil(hp / eff) * interval);
+        float limit = captainWaveTimeout;
+
+        if (ttk > limit * 0.85f)
+            return en
+                ? (head + " · " + L.T(gunName) + " needs ~" + ttk + "s / limit " + limit.ToString("0")
+                   + "s → fuse blast or pierce")
+                : (head + " · " + gunName + " 约需 " + ttk + "s／限时 " + limit.ToString("0")
+                   + "s → 建议融合爆炸/穿透");
+        return en ? (head + " · " + L.T(gunName) + " kills it in ~" + ttk + "s")
+                  : (head + " · " + gunName + " 约 " + ttk + "s 可破");
+    }
+
+    public void NotifyFusion()
+    {
+        fusionCountRun++;
+        Debug.Log("[FUSION] 实际融合次数 → " + fusionCountRun
+            + "（LevelDirector id=" + GetInstanceID() + "）");
+    }
     // 【P3-7 治根】波内枯竭交给 FamineGuard 的「危机窗口」（A）；
     //   原先的「饥荒救援 +5/10s」与 A 语义打架，已删除 —— 波间补给是节奏，波内枯竭是张力。
     [Tooltip("枯竭期刷怪提速倍数，由 FamineGuard 运行时改写")]
@@ -170,21 +262,29 @@ public class LevelDirector : MonoBehaviour
     /// </summary>
     static WaveDef[] BuildDefaultWaves()
     {
+        // 【42026-11-14 · 4a②甲】波表 10 → **15 波**：每层 = 普通波 ×2 + **守卫长波 ×1**。
+        //   只是把守卫长从“末波混排”拆成“自己一波”，**怪物总量、总血量一分不变**。
         return new WaveDef[]
         {
             new WaveDef { level = 1, name = "第 1 关 · 波 1", fast = 13, tank = 2,  big = 0, window = 14f },
             new WaveDef { level = 1, name = "第 1 关 · 波 2", fast = 16, tank = 4,  big = 0, window = 18f },
+            new WaveDef { level = 1, name = "第 1 关 · 守卫长", fast = 0, tank = 0, big = 0, window = 20f, captainWave = true },
+
             new WaveDef { level = 2, name = "第 2 关 · 波 1", fast = 18, tank = 5,  big = 1, window = 20f },
             new WaveDef { level = 2, name = "第 2 关 · 波 2", fast = 21, tank = 6,  big = 1, window = 22f },
+            new WaveDef { level = 2, name = "第 2 关 · 守卫长", fast = 0, tank = 0, big = 0, window = 20f, captainWave = true },
+
             new WaveDef { level = 3, name = "第 3 关 · 波 1", fast = 23, tank = 7,  big = 2, window = 24f },
             new WaveDef { level = 3, name = "第 3 关 · 波 2", fast = 25, tank = 8,  big = 2, window = 24f },
-            // ↓ L4 裂谷【四轮】37 只 / 30s（1.23/s）—— v0.2bi 是 43 只（1.43/s），鼎文仍判“不好过”。
-            //   只砍 fast 桶，tank/big 不动 → 盾精英与巨像精英的只数、后缀都不变（精英仍 15 只）。
+            new WaveDef { level = 3, name = "第 3 关 · 守卫长", fast = 0, tank = 0, big = 0, window = 20f, captainWave = true },
+
             new WaveDef { level = 4, name = "第 4 关 · 波 1", fast = 11, tank = 5,  big = 1, window = 14f },
             new WaveDef { level = 4, name = "第 4 关 · 波 2", fast = 12, tank = 6,  big = 2, window = 16f },
-            // ↓ L5 王座【四轮】42 只 / 32s（1.31/s）—— v0.2bi 是 48 只（1.50/s）
+            new WaveDef { level = 4, name = "第 4 关 · 守卫长", fast = 0, tank = 0, big = 0, window = 20f, captainWave = true },
+
             new WaveDef { level = 5, name = "第 5 关 · 波 1", fast = 12, tank = 6,  big = 2, window = 15f },
-            new WaveDef { level = 5, name = "第 5 关 · 波 2", fast = 13, tank = 7,  big = 2, window = 17f }
+            new WaveDef { level = 5, name = "第 5 关 · 波 2", fast = 13, tank = 7,  big = 2, window = 17f },
+            new WaveDef { level = 5, name = "第 5 关 · 守卫长", fast = 0, tank = 0, big = 0, window = 20f, captainWave = true }
         };
     }
 
@@ -237,7 +337,7 @@ public class LevelDirector : MonoBehaviour
     {
         int before = waves != null ? waves.Length : 0;
         waves = BuildDefaultWaves();
-        Trace("【P4-4】波表按代码重建：" + before + " 波 → " + waves.Length + " 波（5 层 × 2 波）");
+        Trace("【P4-4】波表按代码重建：" + before + " 波 → " + waves.Length + " 波（5 层 × 3 波：普通×2 + 守卫长×1）");
     }
 
     [Header("小 Boss")]
@@ -285,6 +385,9 @@ public class LevelDirector : MonoBehaviour
     float deadline;
     float lastSpawnAt;
     bool deadlineExtended;
+    int hpGraceExtends;                       // 【乙】本波已用血量宽限次数
+    const int HpGraceMaxExtends = 3;          // 最多延 3 次
+    const float HpGraceCap = 20f;             // 单次上限 20s
     float runStartAt;
     int killsAtStart;
     int offersAtStart;
@@ -346,7 +449,7 @@ public class LevelDirector : MonoBehaviour
     [System.NonSerialized] float upgradeSince = -1f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void DomainReset() { instance = null; }
+    static void DomainReset() { instance = null; fusionCountRun = 0; }
 
     /// <summary>兜底：万一场景里没装，也能自己起来（装了就不重复建）。</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -362,6 +465,17 @@ public class LevelDirector : MonoBehaviour
     {
         if (instance != null && instance != this) { Destroy(this); return; }
         instance = this;
+        // 【2026-11-15 · 修·重要】实测「C# 默认值改成 28，运行起来还是 35」，
+        //   而同批 const（巨像封顶 280）生效 → 实例字段被场景/metadata 的旧值覆盖。
+        //   Awake 在反序列化之后执行，这里锁定必定生效；以后改节奏参数以这里为准。
+        float capBefore = captainWaveTimeout;      // 赋值前的真实值（取证：35 说明被场景/metadata 覆盖）
+        int penBefore = captainEscapePenalty;
+        captainWaveTimeout = 32f;
+        captainEscapePenalty = 30;
+        captainWarnSeconds = 6f;
+        Debug.Log("[PACE] 守卫长硬限时 赋值前=" + capBefore.ToString("0") + "s → 锁定后 "
+            + captainWaveTimeout.ToString("0") + "s · 逃脱罚料 " + penBefore + "→" + captainEscapePenalty
+            + " · 预警 " + captainWarnSeconds.ToString("0") + "s");
         HarvestSpawners();
         ApplyDefaultRosters();   // 【P4-2 · B1】
     }
@@ -500,11 +614,17 @@ public class LevelDirector : MonoBehaviour
             for (int i = 0; i < 3; i++) BuffRuntime.Get((EnemyKind)i).splitCount = 2;
             Trace("[自测] GB_SPLITTEST：三种敌人 splitCount=2");
         }
+        // 【M4 · 成就】单局计数清零
+        captainsKilledThisRun = 0;
+        PlayerHealth.ResetRunDamage();
+        FamineGuard.ResetRunStats();
+
         runStartAt = Time.time;
         peakMat = (float)MaterialWallet.mat;
         killsAtStart = ScoreBoard.scroes / 10;
         offersAtStart = BuffRuntime.offersGiven;
         fusionAtStart = FusionCodex.Count;
+        fusionCountRun = 0;
         waveIndex = 0;
         roleSeen.Clear();
         // 【P4-11 · 2026-11-01】开局先把上一局的环境音停掉。
@@ -536,6 +656,8 @@ public class LevelDirector : MonoBehaviour
         }
         Debug.Log("[ROLE] 波表 HP 合计 = " + TotalWaveHp()
             + "（B1 只改出场构成、不改 starth，应与改动前完全一致）");
+        EconomyTuning.ApplyTier();
+        Debug.Log(EconomyTuning.Tag);
         Debug.Log("[RUN] start tier=" + difficultyTier + " waves=" + (waves != null ? waves.Length : 0) + " levels=" + LevelCount() + " ver=" + RunVersion);
         Trace("=== 开局：共 " + LevelCount() + " 关 / " + waves.Length + " 波 + 首领（总怪量 "
             + TotalEnemies() + " 只）===");
@@ -635,8 +757,10 @@ public class LevelDirector : MonoBehaviour
                 if (waves[i].level != lv) continue;
                 int n = waves[i].fast + waves[i].tank + waves[i].big;
                 LevelDef d = DefOf(lv);
-                if (IsLevelEnd(i) && (d == null || d.hasCaptain)) n += 1;
-                int gs = Mathf.Max(waveSupply, Mathf.RoundToInt(n * supplyPerEnemy * supplyB6Mul));
+                if (waves[i].captainWave && (d == null || d.hasCaptain)) n += 1;
+                // 【M15】补给口径统一走 EconomyTuning（场景里烘死的 waveSupply/supplyPerEnemy 不再生效）
+                int gs = Mathf.Max(EconomyTuning.WaveSupplyMin,
+                    Mathf.RoundToInt(n * EconomyTuning.SupplyPerEnemy * supplyB6Mul));
                 sup += gs;
                 Trace("    波 " + (i + 1) + "（层内第 " + WaveIndexInLevel(i) + "/" + WaveCountInLevel(i)
                     + "）只数含守卫长 " + n + " → 补给 +" + gs);
@@ -656,12 +780,20 @@ public class LevelDirector : MonoBehaviour
         {
             ApplyLevelVisual(lv);
             TraceLevel(lv);
-            // 【v0.2db】换层提示：左上角卡片 2.5s（色温微变 + 音乐之外的可读性锚点）
-            LevelDef bd = DefOf(lv);
-            LevelBannerUI.Show(lv, LevelCount(),
-                bd != null ? bd.name : "",
-                bd != null ? bd.subtitle : "",
-                bd != null ? bd.tint : Color.white);
+            // 【P4-13 · B7】换层提示：第 1 关不弹（已有选枪卡 + 教学切片卡，横幅属重复噪音）
+            //   第 2 关起才弹，作为「换层」唯一锚点。
+            if (lv > 1)
+            {
+                LevelDef bd = DefOf(lv);
+                LevelBannerUI.Show(lv, LevelCount(),
+                    bd != null ? bd.name : "",
+                    bd != null ? bd.subtitle : "",
+                    bd != null ? bd.tint : Color.white);
+            }
+            else
+            {
+                Debug.Log("[层名] 第 1 关不弹横幅（B7 甲方案）");
+            }
         }
         float t = sameLevel ? betweenWaveGap : prepareTime;
         phaseEnd = Time.time + t;
@@ -695,7 +827,7 @@ public class LevelDirector : MonoBehaviour
 
         // 【P4-2 · B6】精英 1 换 1（不加只数）+ 关末守卫长（净增 1 只，料由 supplyPerEnemy 补）
         ApplyElites(list, w.level);
-        if (IsLevelEnd(waveIndex)) AddCaptain(list, w.level);
+        if (w.captainWave) AddCaptain(list, w.level);
 
         Shuffle(list);
         // 【B6】守卫长可能被 shuffle 到队尾：6s 超时的冒烟局里队列没走完就换波 → 一只都见不到。
@@ -709,19 +841,25 @@ public class LevelDirector : MonoBehaviour
 
         waveTotal = list.Count;
         phase = Phase.Fighting;
-        deadline = Time.time + waveTimeout;
+        BuffRuntime.combatActive = true;   // 【v0.2fj】战斗中 → 25s 节流生效
+        bool capWave = w.captainWave;
+        deadline = Time.time + (capWave ? captainWaveTimeout : waveTimeout);
         deadlineExtended = false;
+        hpGraceExtends = 0;          // 【乙】本波的血量宽限次数清零
+        captainWarned = false;       // 【4a A甲·2】守卫长预警每波重置
         lastSpawnAt = Time.time - 999f;
         float stepNow = Mathf.Max(betweenSpawn, w.window / Mathf.Max(1, waveTotal));
         Trace("开波 " + w.name + "：共 " + waveTotal + " 只，摊在 " + w.window.ToString("F1") + "s 里出场"
             + (waveTotal > 0 ? "（每 " + stepNow.ToString("F2") + "s 一只 ≈ "
-                + (1f / Mathf.Max(0.01f, stepNow)).ToString("F1") + " 只/s）" : ""));
+                + (1f / Mathf.Max(0.01f, stepNow)).ToString("F1") + " 只/s）" : "")
+            + (capWave ? (" ｜【守卫长硬限时 " + captainWaveTimeout.ToString("0") + "s，到点即逃脱 -" + captainEscapePenalty + " 料】") : ""));
         Trace("  来源：" + PointOf(EnemyKind.Bunny) + " 兔 " + w.fast
             + " ｜ " + PointOf(EnemyKind.Bear) + " 熊 " + w.tank
             + " ｜ " + PointOf(EnemyKind.Elephant) + " 象 " + w.big
             + "（本波合计 " + waveTotal + "）");
         TraceRoleComposition(list);
-        int sup = Mathf.Max(waveSupply, Mathf.RoundToInt(waveTotal * supplyPerEnemy * supplyB6Mul));
+        int sup = Mathf.Max(EconomyTuning.WaveSupplyMin,
+            Mathf.RoundToInt(waveTotal * EconomyTuning.SupplyPerEnemy * supplyB6Mul));   // 【M15】
         GrantSupply(sup, w.name + " 开场");
 
         // 【P4-2 · B3 修】扣住召唤者的口粮（放在只数/血量/构成日志之后，验收基线不变）
@@ -733,7 +871,29 @@ public class LevelDirector : MonoBehaviour
         // 【P4-2 · B3 修】召唤者都不在了就把预备还回队列（先于清波判定，避免这波永远清不掉）
         ReleaseSummonReserveIfIdle();
 
+        // 【v0.2fi · P0】超时前 3 秒就开始每 2 秒抓一次残留状态。
+        //   原版只在 EndWave(timeout) 抓一次，等抓到时代码已经推进到下一波，
+        //   看不到"它到底卡了多久、卡住前在干什么"。
+        if (Time.time > deadline - 3f && Time.time >= nextLeftoverDump)
+        {
+            nextLeftoverDump = Time.time + 2f;
+            Trace("  [残留·预警] 距结算 " + Mathf.Max(0f, deadline - Time.time).ToString("F1") + "s");
+            LeftoverScan(true);
+            DumpLeftovers();
+        }
+
         WaveDef w = waves[waveIndex];
+
+        // 【4a A甲·2】守卫长逃离预警：到点前 6 秒喊一次，别让玩家"看着它就消失了"
+        if (w.captainWave && !captainWarned && AliveCount() > 0
+            && deadline - Time.time <= captainWarnSeconds)
+        {
+            captainWarned = true;
+            float left = Mathf.Max(0f, deadline - Time.time);
+            TipToast.ShowNow(L.T("守卫长要跑了！还有 {0} 秒", Mathf.CeilToInt(left)), new Color(1f, 0.55f, 0.30f));
+            Trace("【守卫长预警】剩 " + left.ToString("F1") + "s");
+        }
+
         float step = Mathf.Max(betweenSpawn, w.window / Mathf.Max(1, waveTotal))
                      / Mathf.Max(1f, spawnRateMul);   // 【P3-7 A】枯竭期加压刷怪
 
@@ -745,7 +905,7 @@ public class LevelDirector : MonoBehaviour
         }
 
         // 【甲】保底：队列清空后，结算时间不得早于「末只出场 + waveSpawnGrace」
-        if (queue.Count == 0 && !deadlineExtended)
+        if (queue.Count == 0 && !deadlineExtended && !w.captainWave)   // 【4a A甲】守卫长波不吃末只保底
         {
             deadlineExtended = true;
             float need = lastSpawnAt + waveSpawnGrace;
@@ -757,14 +917,167 @@ public class LevelDirector : MonoBehaviour
             }
         }
 
+        // 【乙 · 2026-11-13 鼎文拍板】超时前按「剩余血量」再给宽限。
+        //   实测：10 波里 6 波超时，残留全是 182~420 血的巨像（nav 正常、速度正常，就是打不死）。
+        //   固定 55s 时限对着「血量被强化过的巨像」必然不够 —— 按残血补时间，而不是让玩家白等。
+        if (queue.Count == 0 && AliveCount() > 0 && !w.captainWave   // 【4a A甲】守卫长波不吃血宽限
+            && Time.time > deadline - 0.6f && hpGraceExtends < HpGraceMaxExtends)
+        {
+            float add = CalcHpGrace();
+            if (add > 0.5f)
+            {
+                deadline += Mathf.Min(add, HpGraceCap);
+                hpGraceExtends++;
+                Trace("  【乙】超时宽限 +" + Mathf.Min(add, HpGraceCap).ToString("F1") + "s（剩 "
+                    + AliveCount() + " 只 · 第 " + hpGraceExtends + "/" + HpGraceMaxExtends + " 次）");
+            }
+        }
+
+        LeftoverScan();   // 【2026-11-13】运行中每 8s 扫一次（GB_LEFTLOG=1 才打日志）
+
         if (queue.Count == 0 && AliveCount() == 0 && Time.time - lastSpawnAt > waveClearDelay)
             EndWave(false);
         else if (!FamineGuard.isFamine && Time.time > deadline)   // 【P3-7 A】枯竭期间波不推进，保证窗口完整
-            EndWave(true);
+        {
+            // 【v0.2gg · 2026-11-20】守卫长波：队长已死 + 队列已空 ⇒ 到点改判「清波」，不判超时。
+            //   实机：守卫长早被打死，但 2 只巨像（移速 3.81）从 40.7 米外走过来要 10s+，
+            //   32s 硬限时到点照样判超时 ⇒ 白丢一张强化卡（[P3-11] 本波超时，强化不可选）。
+            //   残留小怪不销毁，照旧留给下一波。
+            if (w.captainWave && queue.Count == 0 && !CaptainAlive())
+            {
+                Trace("【守卫长已死】到点改判清波：残留 " + AliveCount() + " 只小怪留给下一波（不吞强化卡）");
+                EndWave(false);
+            }
+            else EndWave(true);
+        }
+    }
+
+    /// <summary>【v0.2gg】场上还有活着的守卫长吗（与 EndWave 的逃脱判定同一口径）。</summary>
+    bool CaptainAlive()
+    {
+        var all = EnemyHealth.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            EnemyHealth e = all[i];
+            if (e == null || e.isdead) continue;
+            if (e.GetComponent<EnemyCaptain>() != null) return true;
+        }
+        return false;
+    }
+
+    /// <summary>【乙】按剩余活怪的血量估「还需要多久」：小怪 2s / 中怪 4s / 巨像 8s。</summary>
+    float CalcHpGrace()
+    {
+        var all = EnemyHealth.All;
+        float sum = 0f;
+        for (int i = 0; i < all.Count; i++)
+        {
+            EnemyHealth e = all[i];
+            if (e == null || e.isdead) continue;
+            int hp = e.starth;
+            sum += hp <= 50 ? 2f : (hp <= 150 ? 4f : 8f);
+        }
+        return sum;
     }
 
     /// <summary>【取证】超时后还剩 1~4 只 —— 打印它们卡在哪：坐标 / 距玩家 / NavMesh 状态 / 有没有路径。
     ///   判读：`OFF-NAV` = 掉出导航网格（卡墙/卡地形）；`无路径` = 被挡住；都正常但距离一直不变 = 卡几何。</summary>
+    float nextLeftoverDump;
+
+    // 【2026-11-13 · 第 2 批】静止时长跟踪：每 8s 扫一次位置，位置没动的累加一格。
+    //   这样不用给每个敌人加 Update（几百个敌人时那是实打实的开销）。
+    static readonly System.Collections.Generic.Dictionary<int, Vector3> leftLastPos
+        = new System.Collections.Generic.Dictionary<int, Vector3>();
+    static readonly System.Collections.Generic.Dictionary<int, int> leftStill
+        = new System.Collections.Generic.Dictionary<int, int>();
+    float leftScanAt;
+    const float LeftScanGap = 8f;
+    static bool leftSelfDone;
+
+    /// <summary>【2026-11-13】定期扫描：位置连续不变就累加「静止格数」，并给每个残留一句归因。</summary>
+    void LeftoverScan(bool force = false)
+    {
+        if (!force && Time.time - leftScanAt < LeftScanGap) return;
+        leftScanAt = Time.time;
+
+        bool log = force || System.Environment.GetEnvironmentVariable("GB_LEFTLOG") == "1";
+        EnemyHealth[] all = FindObjectsOfType<EnemyHealth>();
+        int stuck = 0;
+
+        // 【自测】GB_LEFTSELFTEST=1：把第一只敌人的导航关掉，制造一个「真·卡住」的样本，
+        //   验证「静止时长累积 + 归因判定」这条链路真的会报出来（不是空转）。
+        if (!leftSelfDone && System.Environment.GetEnvironmentVariable("GB_LEFTSELFTEST") == "1")
+        {
+            for (int i = 0; i < all.Length; i++)
+            {
+                EnemyHealth e0 = all[i];
+                if (e0 == null || e0.isdead || !e0.gameObject.activeInHierarchy) continue;
+                var na = e0.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (na != null) { na.enabled = false; leftSelfDone = true;
+                    Trace("[滞留·自测] 已关掉 " + e0.name + " 的导航 → 下一轮扫描应判为「导航被关」"); }
+                break;
+            }
+        }
+
+        for (int i = 0; i < all.Length; i++)
+        {
+            EnemyHealth e = all[i];
+            if (e == null || !e.gameObject.activeInHierarchy || e.isdead) continue;
+            int id = e.GetInstanceID();
+            Vector3 p = e.transform.position;
+
+            Vector3 prev;
+            bool moved = true;
+            if (leftLastPos.TryGetValue(id, out prev)) moved = (p - prev).sqrMagnitude > 0.09f;   // >0.3m
+            leftLastPos[id] = p;
+
+            int s0;
+            leftStill.TryGetValue(id, out s0);
+            s0 = moved ? 0 : s0 + 1;
+            leftStill[id] = s0;
+
+            if (!moved && s0 >= 1) stuck++;
+
+            if (log && !moved && s0 >= 1)
+            {
+                var nav = e.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                EnemyRoleTag rt = e.GetComponent<EnemyRoleTag>();
+                string why = Classify(e, nav);
+                Trace("  [滞留] " + e.name
+                    + " 静止≈" + (s0 * LeftScanGap).ToString("F0") + "s"
+                    + " hp=" + e.starth + "/" + e.maxHp
+                    + " 距玩家=" + Vector3.Distance(p, PlayerPos()).ToString("F1")
+                    + " nav=" + (nav != null ? (nav.enabled ? (nav.isOnNavMesh ? "on-nav" : "OFF-NAV") : "disabled") : "无")
+                    + " 路径=" + (nav != null ? nav.pathStatus.ToString() : "-")
+                    + " 剩余=" + (nav != null && nav.hasPath ? nav.remainingDistance.ToString("F1") + "m" : "-")
+                    + " 角色=" + (rt != null ? rt.role.ToString() : "无")
+                    + " → 判定=" + why);
+            }
+        }
+
+        if (log && stuck > 0 && !force)
+            Trace("  [滞留·汇总] 场上静止 " + stuck + " 只（扫描间隔 " + LeftScanGap + "s）");
+    }
+
+    static Vector3 PlayerPos()
+    {
+        PlayerHealth p = FindObjectOfType<PlayerHealth>();
+        return p != null ? p.transform.position : Vector3.zero;
+    }
+
+    /// <summary>【2026-11-13】把「为什么不动」归成一类，别让人对着一堆数字猜。</summary>
+    string Classify(EnemyHealth e, UnityEngine.AI.NavMeshAgent nav)
+    {
+        if (nav == null) return "无 NavMeshAgent（不该出现）";
+        if (!nav.enabled) return "导航被关（异常）";
+        if (!nav.isOnNavMesh) return "掉出 NavMesh（卡墙/卡边）";
+        if (nav.pathStatus == UnityEngine.AI.NavMeshPathStatus.PathInvalid) return "寻路失败（目标不可达）";
+        if (nav.pathStatus == UnityEngine.AI.NavMeshPathStatus.PathPartial) return "只找到部分路径（被隔断）";
+        if (!nav.hasPath) return "没有路径（可能刚到/在等）";
+        if (nav.remainingDistance > 40f) return "离目标极远（掉队）";
+        return "正常行进中被你抓到了这一帧";
+    }
+
     void DumpLeftovers()
     {
         PlayerHealth p = FindObjectOfType<PlayerHealth>();
@@ -775,6 +1088,10 @@ public class LevelDirector : MonoBehaviour
         {
             EnemyHealth e = all[i];
             if (e == null || !e.gameObject.activeInHierarchy) continue;
+            // 【P4-13 修·负数血】尸体（isdead）不进残留清单：
+            //   它已经不参与 AliveCount / 清波判定，只是还没下沉完。
+            //   之前把它一起列出来（hp=0 / hp=-1 + nav=disabled），排查时会被当成"卡住的怪"。
+            if (e.isdead) continue;
             n++;
             if (n > 8) continue;
 
@@ -789,12 +1106,21 @@ public class LevelDirector : MonoBehaviour
             UnityEngine.AI.NavMeshHit hit;
             bool near = UnityEngine.AI.NavMesh.SamplePosition(e.transform.position, out hit, 3f, UnityEngine.AI.NavMesh.AllAreas);
 
+            string hpS = e.maxHp > 0 ? ((100 * e.starth / e.maxHp) + "%") : "?";
+            string spdS = nav != null ? nav.velocity.magnitude.ToString("F2") : "-";
+            int s0; leftStill.TryGetValue(e.GetInstanceID(), out s0);
             Trace("  [残留] " + e.name
+                + " hp=" + e.starth + "/" + e.maxHp + "(" + hpS + ")"
                 + " pos=" + e.transform.position.ToString("F1")
                 + " 距玩家=" + Vector3.Distance(e.transform.position, pp).ToString("F1")
                 + " nav=" + navS
+                + " 速度=" + spdS
                 + " 路径=" + pathS
-                + " 离网格=" + (near ? hit.distance.ToString("F2") + "m" : ">3m"));
+                + " 离网格=" + (near ? hit.distance.ToString("F2") + "m" : ">3m")
+                + " 静止≈" + (s0 * LeftScanGap).ToString("F0") + "s"
+                + " 路径状态=" + (nav != null ? nav.pathStatus.ToString() : "-")
+                + " 角色=" + (e.GetComponent<EnemyRoleTag>() != null ? e.GetComponent<EnemyRoleTag>().role.ToString() : "无")
+                + " → " + Classify(e, nav));
         }
         Trace("  [残留] 合计 " + n + " 只（最多列 8 只）");
     }
@@ -805,16 +1131,70 @@ public class LevelDirector : MonoBehaviour
         Trace((timeout ? "【超时】" : "清波 ") + w.name + "（场上还剩 " + AliveCount() + " 只）");
         if (timeout && AliveCount() > 0) DumpLeftovers();
 
+        // 【4a A甲】守卫长逃脱：25s 内没打死 → 扣料 + 它撤场，层数照常推进
+        if (timeout && w.captainWave)
+        {
+            // 【2026-11-15 · 修】先确认场上**真有活着的守卫长**。
+            //   实机数据：L2 那次超时是「波 2 残留 1 只小怪」拖到点，守卫长早被打死了，
+            //   结果照样扣了 30 料（日志 `【守卫长逃脱】撤离 0 只`）—— 不能这么罚。
+            int aliveCap = 0;
+            var scanAll = EnemyHealth.All;
+            for (int i = 0; i < scanAll.Count; i++)
+            {
+                var e2 = scanAll[i];
+                if (e2 == null || e2.isdead) continue;
+                if (e2.GetComponent<EnemyCaptain>() != null) aliveCap++;
+            }
+            if (aliveCap == 0)
+            {
+                Trace("【守卫长逃脱】跳过罚料：场上无守卫长（残留小怪 " + AliveCount() + " 只才是超时原因）");
+                goto skipEscape;
+            }
+
+            if (MaterialWallet.mat > 0)
+            {
+                decimal before = MaterialWallet.mat;
+                MaterialWallet.mat = System.Math.Max(0m, MaterialWallet.mat - captainEscapePenalty);
+                Trace("【守卫长逃脱】材料 " + ((long)before) + " -> " + ((long)MaterialWallet.mat)
+                      + "（-" + captainEscapePenalty + "）");
+            }
+            int n = 0;
+            var all = EnemyHealth.All;
+            for (int i = all.Count - 1; i >= 0; i--)
+            {
+                var e = all[i];
+                if (e == null || e.isdead) continue;
+                if (e.GetComponent<EnemyCaptain>() == null) continue;
+                e.transform.position += Vector3.up * 200f;   // 挪出战场，避免它继续追人
+                Object.Destroy(e.gameObject);
+                n++;
+            }
+            Trace("【守卫长逃脱】撤离 " + n + " 只");
+            // 【2026-11-15】不再用提示条：逃脱必然紧接休整面板，而面板会把提示条挂起
+            //   → 实机表现为「到了下一关才看到」。改成写进休整面板的副标题（宿主就在眼前）。
+            escapeNote = L.T("守卫长逃脱 · 材料 -{0}", captainEscapePenalty);
+        }
+        skipEscape: ;
+
         // 【P3-10】② 超时**不再白送**强化；【P3-12】③ 只有「这一关的最后一波」才开休整面板。
         bool levelEnd = IsLevelEnd(waveIndex);
+        // 【M4 · 成就】本层无伤（必须在清零之前判）
+        if (levelEnd)
+        {
+            if (PlayerHealth.DamageTakenThisFloor == 0) Achievements.UnlockFloorClean();
+            PlayerHealth.ResetFloorDamage();
+        }
         // 【甲·2026-11-01】超时也开休整面板（原来超时=整个面板跳过，L3/L4/L5 一次休整都没有）。
         //   惩罚改成"强化不可选"，补给/修补照给 —— 不掉血进下一关。
         if (levelEnd)
         {
             phase = Phase.Upgrade;
+            BuffRuntime.combatActive = false;   // 【v0.2fj】休整期 → 卡片不再被 25s 节流拆散
             IntermissionUI.EnsureExists();                      // 【P3-11 · 小改】关间休整
+            string note = escapeNote;
+            escapeNote = null;
             if (IntermissionUI.instance != null)
-                IntermissionUI.instance.Open(waves[waveIndex].level - 1, LevelCount(), !timeout);
+                IntermissionUI.instance.Open(waves[waveIndex].level - 1, LevelCount(), !timeout, note);
             else BuffRuntime.GrantOffer();                      // 兜底：面板没建起来就按老规矩白送
             Trace("-> 关间休整（第 " + waves[waveIndex].level + " 关 / 共 " + LevelCount() + " 关）");
         }
@@ -875,7 +1255,7 @@ public class LevelDirector : MonoBehaviour
         SpawnOne(Req(EnemyKind.Elephant, true));
         lastSpawnAt = Time.time;
         deadline = Time.time + bossTimeout;
-        GrantSupply(waveSupply, "首领战");
+        GrantSupply(EconomyTuning.WaveSupplyMin, "首领战");   // 【M15】
         Trace("首领登场：" + bossName + "（hp x" + bossHpMul.ToString("F1")
             + " / 体型 x" + bossScale.ToString("F2") + "，护卫 " + list.Count + " 只）");
 
@@ -1021,7 +1401,7 @@ public class LevelDirector : MonoBehaviour
     void ApplyElites(List<SpawnReq> list, int level)
     {
         if (level < 2) return;
-        bool end = IsLevelEnd(waveIndex);
+        bool end = IsLastMobWave(waveIndex);
         // 【三轮】★ 10 波之后「每波都上 2~3 只精英」等于把精英数从 15 抬到 20，
         //   叠加总量上涨 → 鼎文实机「L4/L5 比之前难，不太好过」。
         //   改回：**非末波只上 1 只盾精英，末波维持原样** → 精英总数回到改前的 15 只。
@@ -1049,6 +1429,11 @@ public class LevelDirector : MonoBehaviour
         }
     }
 
+    /// <summary>【P4-12 · 丙】巨像长血量上限。原表值 420 实测打不完（64s 只掉 211）→ 300。</summary>
+    // 【2026-11-15 · B】300 -> 280。表里写 420、这里封顶；28s 限时下 300 血 GL 打不完
+    //   （L3/L4 在 35s 时已是整点逃脱），降 20 血补一点击杀窗口。
+    public const float ElephantCaptainHpCap = 280f;
+
     /// <summary>【B6】关末压轴：守卫长跟着最后一波一起出（不切 Boss 相位）。</summary>
     void AddCaptain(List<SpawnReq> list, int level)
     {
@@ -1061,6 +1446,17 @@ public class LevelDirector : MonoBehaviour
         r.captain = true;
         r.captainVariant = v;
         r.captainHp = (d != null && d.captainHp > 0) ? d.captainHp : (v == 0 ? 220 : v == 1 ? 320 : 420);
+        // 【P4-12 · 丙 · 2026-11-13 实测修正】原来 420 是**表里写死**的巨像长血量，
+        //   既不经过 ScaleCurrentHp、也不吃生命强化 —— 上一轮我按"强化叠倍率"封顶（EnemyHealth.ClampElephantHp），
+        //   实机日志里一行 [丙] 都没打，因为 420 根本不是叠出来的。
+        //   实测：第 3/5 关波 2 都是被这只 420 血拖到超时（64s 只掉 211 血，骨甲减伤 3/次）。
+        //   封顶到 280（比术士长 320 还低一点）：它身上还有 骨甲每次减伤 3 + 冲锋 + 召唤 2 只，
+        //   强度靠机制而不是血量堆，420 那部分纯粹是让玩家等。
+        if (v == 2 && r.captainHp > ElephantCaptainHpCap)
+        {
+            Trace("[丙] 巨像长血量封顶 " + r.captainHp + " → " + ElephantCaptainHpCap + "（骨甲 3 减伤 + 冲锋 + 召唤已够强）");
+            r.captainHp = Mathf.RoundToInt(ElephantCaptainHpCap);
+        }
         Trace("[B6] 守卫长：第 " + level + " 层 · 变体 " + v + " · " + r.captainHp + " 血");
         list.Add(r);
     }
@@ -1246,7 +1642,7 @@ public class LevelDirector : MonoBehaviour
         if (which >= 2)
         {
             Trace("关间休整 -> 修补：额外补一次强化（不占强化位）");
-            BuffRuntime.GrantOffer();
+            BuffRuntime.GrantOfferDelayed(20f);   // 【v0.2ez · 方案 2】附赠卡延时 20s，不再与采集卡撞车
             return;
         }
 
@@ -1258,6 +1654,7 @@ public class LevelDirector : MonoBehaviour
     {
         if (amount <= 0) return;
         MaterialWallet.mat += amount;
+        AmmoProbe.Supply(amount, Time.time);
         Trace("补给 +" + amount + " 料（" + why + "）-> 现有 " + (long)MaterialWallet.mat);
     }
 
@@ -1281,6 +1678,20 @@ public class LevelDirector : MonoBehaviour
         Vector3 pos = posOverride.HasValue
             ? posOverride.Value
             : (r.point != null ? r.point.position : transform.position);
+        // 【v0.2gc · 2026-11-20】出生点先吸附到 NavMesh。
+        //   实机：每局 23/233 只（≈10%）打 "Failed to create agent because it is not
+        //   close enough to the NavMesh" —— 出生点来自场景里的 EnemySpawner.point，
+        //   有的落在烘焙网格外沿。这些怪的 NavMeshAgent 起不来 ⇒ 不追人、
+        //   术士被贴到 5.8m 也不后退（hardMin 7m 的脱身逻辑靠 nav.SetDestination 实现）。
+        UnityEngine.AI.NavMeshHit navSnap;
+        if (UnityEngine.AI.NavMesh.SamplePosition(pos, out navSnap, 2.5f, UnityEngine.AI.NavMesh.AllAreas))
+        {
+            float dSnap = Vector3.Distance(pos, navSnap.position);
+            if (dSnap > 0.05f)
+                Trace("[SPAWN] 出生点偏离 NavMesh " + dSnap.ToString("F2") + "m -> 已吸附到网格");
+            pos.x = navSnap.position.x;
+            pos.z = navSnap.position.z;
+        }
         Quaternion rot = r.point != null ? r.point.rotation : Quaternion.identity;
         GameObject go = Instantiate(pick, pos, rot);
         if (go == null) return;
@@ -1309,12 +1720,26 @@ public class LevelDirector : MonoBehaviour
                 ehC.maxHp = ehC.starth;
                 ehC.ScaleSize(1.25f);
                 ehC.lootMul = 5;
+                // 【自测·丙】GB_CAPTEST=1：队长立刻吃一次 1.4 倍生命强化。
+                //   验收 isClone 守卫：300 应变成 420，而不是被 prefab 基础值(40×2)压成 80。
+                if (System.Environment.GetEnvironmentVariable("GB_CAPTEST") == "1")
+                {
+                    int before = ehC.maxHp;
+                    ehC.ScaleCurrentHp(1.4f);
+                    Trace("[自测·丙] 队长吃 1.4 倍强化：" + before + " → " + ehC.maxHp
+                        + "（isClone=" + ehC.isClone + " · 期望 420，不是 80）");
+                }
             }
             EnemyCaptain cap = go.GetComponent<EnemyCaptain>();
             if (cap == null) cap = go.AddComponent<EnemyCaptain>();
             cap.variant = r.captainVariant;
             Trace("守卫长登场：" + (r.captainVariant == 0 ? "盾兵队长" : r.captainVariant == 1 ? "术士长" : "巨像长")
                 + " hp=" + r.captainHp + "（随 " + waves[waveIndex].name + " 一起出）");
+            // 【2026-11-15 · 丙】巨像长一出来就告诉玩家"你这把枪行不行"。
+            //   依据：枪对巨像的 TTK 差 3 倍（SR 23s / GL 44s / SG 65s），
+            //   而教学提示每局只弹一次且没说准 —— 玩家需要的是"现在该怎么办"。
+            if (r.captainVariant == 2)
+                TipToast.ShowNow(ElephantCaptainTip(r.captainHp), new Color(0.92f, 0.42f, 0.32f));
         }
         // 【P4-2 · B1】自证：每种原型第一次出场打一行（role -> prefab -> kind -> 实例上的 tag）
         if (r.hasRole && !roleSeen.Contains(r.role))
@@ -1563,6 +1988,21 @@ public class LevelDirector : MonoBehaviour
         return i >= waves.Length - 1 || waves[i + 1].level != waves[i].level;
     }
 
+    /// <summary>【4a②甲】本层**最后一个有小怪的波**（守卫长波不参与精英升级）。
+    ///   保证精英只数仍为改动前的 15 只（守卫长波没有普通怪可升）。</summary>
+    bool IsLastMobWave(int i)
+    {
+        if (waves == null || waves.Length == 0) return true;
+        if (i < 0 || i >= waves.Length) return true;
+        int lv = waves[i].level;
+        for (int j = i + 1; j < waves.Length; j++)
+        {
+            if (waves[j].level != lv) break;
+            if (!waves[j].captainWave && (waves[j].fast + waves[j].tank + waves[j].big) > 0) return false;
+        }
+        return true;
+    }
+
     /// <summary>一共几关（= waves[].level 的最大值）。</summary>
     /// <summary>【P4-4】只读：当前波索引（探针用）。</summary>
     public int WaveIndexNow { get { return waveIndex; } }
@@ -1612,6 +2052,28 @@ public class LevelDirector : MonoBehaviour
     // ==================== 结算 ====================
     void ShowResult(bool win) { ShowResultWithSubtitle(win, null); }
 
+    /// <summary>【2026-11-13 · C】中途放弃入账。由暂停菜单的「重开一局 / 返回初始界面」调用。
+    ///   已出过结算就不再重复入账（resultShown 守卫生效）。</summary>
+    public void AbandonRun(string why)
+    {
+        if (resultShown) return;
+        resultShown = true;
+
+        int lv = 1;
+        if (waves != null && waves.Length > 0)
+            lv = Mathf.Min(waves[Mathf.Clamp(waveIndex, 0, waves.Length - 1)].level, LevelCount());
+        int kills = Mathf.Max(0, BuffRuntime.killsThisRun);
+        float sec = Mathf.Max(0f, Time.time - runStartAt);
+        Debug.Log("[RUN] 放弃本局：" + why + " · 第 " + lv + " 层 · " + kills + " 杀 · " + sec.ToString("F0") + "s");
+        MetaProgress.OnRunAbandon(lv, kills, sec, difficultyTier, why);
+
+        // 【M13 · 2026-11-23】放弃路径也要跑一遍成就判定。
+        //   原来 CheckRunEnd 只在结算路径调，放弃不算负，
+        //   连败 10 局永远不解 ACH_LOSE_10，累计类也要等下次真结算才补。
+        //   放弃 = 未通关，win 传 false。
+        Achievements.CheckRunEnd(false, sec, fusionCountRun, Mathf.RoundToInt(peakMat));
+    }
+
     /// <summary>【P3-7 A】外部强制判负（枯竭窗口耗尽等）。先收拾可能挡着的面板。</summary>
     public void ForceDefeat(string subtitle)
     {
@@ -1633,10 +2095,12 @@ public class LevelDirector : MonoBehaviour
         int deadLevel = 1;
         if (waves != null && waves.Length > 0)
             deadLevel = Mathf.Min(waves[Mathf.Clamp(waveIndex, 0, waves.Length - 1)].level, LevelCount());
-        string sub = !string.IsNullOrEmpty(subtitleOverride) ? subtitleOverride
-                   : (win ? "全部波次清除"
-                   : (phase == Phase.Boss ? "倒在首领战"
-                   : ("倒在第 " + deadLevel + " 关")));
+        // 【S3·i18n-2】这里是**已经本地化好的成品句**：ResultScreenUI 直接显示，不再二次查表
+        //   （二次查表会拿英文去查中文表，命不中就回落 + 刷一堆假缺译日志）。
+        string sub = !string.IsNullOrEmpty(subtitleOverride) ? L.T(subtitleOverride)
+                   : (win ? L.T("全部波次清除")
+                   : (phase == Phase.Boss ? L.T("倒在首领战")
+                   : L.T("倒在第 {0} 关", deadLevel)));
         phase = Phase.Result;
 
         if (IntermissionUI.instance != null) IntermissionUI.instance.Close();   // 【P3-11】
@@ -1646,19 +2110,30 @@ public class LevelDirector : MonoBehaviour
         st.win = win;
         st.bossTimeout = bossTimeout;
         st.subtitle = sub;
-        st.kills = Mathf.Max(0, ScoreBoard.scroes / 10 - killsAtStart);
+        // 【2026-11-13 · F】击杀数直接读计数器，不再用「分数 ÷ 10」反推。
+        //   现在 scroes 是每杀 +10 没问题，但哪天加了连杀/精英加分，击杀会虚高 → 残响跟着虚高。
+        st.kills = Mathf.Max(0, BuffRuntime.killsThisRun);
         st.seconds = Mathf.Max(0f, Time.time - runStartAt);
         st.upgrades = Mathf.Max(0, BuffRuntime.offersGiven - offersAtStart);
         st.newFusions = Mathf.Max(0, FusionCodex.Count - fusionAtStart);
+        st.fusionsThisRun = fusionCountRun;
+        Debug.Log("[FUSION] 结算读取：实际融合=" + st.fusionsThisRun + " · 图鉴新发现=" + st.newFusions
+            + " · 实例 id=" + GetInstanceID());
         st.codexFound = FusionCodex.Count;
         st.codexTotal = FusionCodex.Total(Resources.Load<WeaponDatabase>("Data/WeaponDatabase"));
         st.peakMaterial = Mathf.RoundToInt(peakMat);
 
-        Debug.Log("[RUN] result win=" + (win ? 1 : 0) + " level=" + deadLevel + " waveIdx=" + waveIndex + " time=" + st.seconds.ToString("F1") + " kills=" + st.kills + " upgrades=" + st.upgrades + " fusions=" + st.newFusions + " peak=" + st.peakMaterial);
+        Debug.Log("[RUN] result win=" + (win ? 1 : 0) + " level=" + deadLevel + " waveIdx=" + waveIndex + " time=" + st.seconds.ToString("F1") + " kills=" + st.kills + " upgrades=" + st.upgrades + " fusions=" + st.fusionsThisRun + " newCodex=" + st.newFusions + " peak=" + st.peakMaterial);
+        // 【M4 · 成就】结算前跑一遍 20 条判定（日志 [ACH] 达成 …）
+        int achNewly = Achievements.CheckRunEnd(win, st.seconds, st.fusionsThisRun, st.peakMaterial);
+        st.achNew = Achievements.NewlyIndices(achNewly, 3);   // 【M12】结算页最多显示 3 条
+        st.achTotal = Achievements.UnlockedCount;
+
         GameManager.ReportScore(st.kills * 10);
 
         // 【P4-5a】局外进度入账（残响 + 总统计 + 最近对局）
-        st.echo = MetaProgress.OnRunEnd(win, deadLevel, st.kills, st.seconds);
+        st.tier = difficultyTier;
+        st.echo = MetaProgress.OnRunEnd(win, deadLevel, st.kills, st.seconds, difficultyTier);
 
         ResultScreenUI.EnsureExists();
         if (ResultScreenUI.instance != null) ResultScreenUI.instance.Show(st);
@@ -1674,23 +2149,33 @@ public class LevelDirector : MonoBehaviour
                     || GunSelectUI.IsShowing || ResultScreenUI.isOpen;
         bool show = useDirector && !menu
             && (phase == Phase.Prepare || phase == Phase.Fighting || phase == Phase.Boss);
+        // 录制模式：主 HUD 一律不出（面板不受影响，游戏照常可玩）
+        if (show && System.Environment.GetEnvironmentVariable("GUNBOND_SHOT_HIDEHUD") == "1") show = false;
 
         if (hudRoot.activeSelf != show) hudRoot.SetActive(show);
         if (!show) return;
 
+        // 【S3·i18n-2 · 2026-11-26】这一行是 SpacedText 逐字排的，LTexts 扫不到，
+        //   而且是**中文语序的片段拼接**（"剩余敌人 " + N）—— 英文语序不同，只能整句重写。
+        //   所以按语言分两套整句，不再拼接后指望查表。
+        bool en = L.IsEN;
         string mainTxt, subTxt;
         if (phase == Phase.Prepare)
         {
-            mainTxt = waves[waveIndex].name + " 来袭";
-            subTxt = "准备 " + Mathf.Max(0, Mathf.CeilToInt(phaseEnd - Time.time)) + " 秒";
+            int secs = Mathf.Max(0, Mathf.CeilToInt(phaseEnd - Time.time));
+            // 波次名是中文数据（"第 1 关 · 波 1"），英文侧不复用：直接按关卡/波序拼，省 15 条表项
+            mainTxt = en ? (WaveTagEN(waveIndex) + " incoming")
+                         : (waves[waveIndex].name + " 来袭");
+            subTxt = en ? ("Ready in " + secs + "s") : ("准备 " + secs + " 秒");
         }
         else if (phase == Phase.Boss)
         {
             int hp = bossRef != null ? Mathf.Max(0, bossRef.starth) : 0;
             int mx = bossRef != null ? Mathf.Max(1, bossRef.maxHp) : 1;
-            mainTxt = "首领战";
-            subTxt = "剩余敌人 " + Remaining() + "（还有 "
-                + Mathf.CeilToInt(Mathf.Max(0f, deadline - Time.time)) + "s 结算）";
+            int bossLeft = Mathf.CeilToInt(Mathf.Max(0f, deadline - Time.time));
+            mainTxt = en ? "Boss Fight" : "首领战";
+            subTxt = en ? (Remaining() + " left · resolves in " + bossLeft + "s")
+                        : ("剩余敌人 " + Remaining() + "（还有 " + bossLeft + "s 结算）");
             // 【v0.2ep · 验收】首次亮条时打一次真实几何（无头截不到 Overlay，只能打数字）
             if (!bossBar.activeSelf)
             {
@@ -1702,14 +2187,18 @@ public class LevelDirector : MonoBehaviour
         }
         else
         {
-            mainTxt = waves[waveIndex].name + "（第 " + waves[waveIndex].level + "/" + LevelCount()
-                + " 关 · 波 " + WaveIndexInLevel(waveIndex) + "/" + WaveCountInLevel(waveIndex) + "）";
-            subTxt = "剩余敌人 " + Remaining();
+            int lvNo = waves[waveIndex].level;
+            int waveNo = WaveIndexInLevel(waveIndex);
+            int waveTot = WaveCountInLevel(waveIndex);
+            mainTxt = en ? WaveTagEN(waveIndex)
+                         : (waves[waveIndex].name + "（第 " + lvNo + "/" + LevelCount()
+                          + " 关 · 波 " + waveNo + "/" + waveTot + "）");
+            subTxt = en ? (Remaining() + " enemies left") : ("剩余敌人 " + Remaining());
         }
 
         // 【P3-7】材料 = 子弹：见底时在 HUD 上直说（具体自救提示由 FamineGuard 的横幅负责）
         if ((float)MaterialWallet.mat <= (float)MaterialWallet.LowMatWarning)
-            subTxt += "　【材料耗尽 · 打怪会回料】";
+            subTxt += en ? "  ·  OUT OF MATERIAL — kills refund" : "　【材料耗尽 · 打怪会回料】";
 
         SetWaveLine(mainTxt, subTxt);
 
@@ -2105,10 +2594,21 @@ public class LevelDirector : MonoBehaviour
         return t;
     }
 
+    /// <summary>【S3·i18n-2】英文侧的波次标签："Level 2 · Wave 1/3" / "Level 2 · Captain"。
+    ///   波次名在数据里是中文（"第 2 关 · 波 1"），英文不复用它，避免 15 条无意义的表项。</summary>
+    string WaveTagEN(int idx)
+    {
+        if (waves == null || idx < 0 || idx >= waves.Length) return "";
+        WaveDef wd = waves[idx];
+        string head = "Level " + wd.level;
+        if (wd.captainWave) return head + " · Captain";
+        return head + " · Wave " + WaveIndexInLevel(idx) + "/" + WaveCountInLevel(idx);
+    }
+
     /// <summary>【v0.2dx】④ 排版：主标题 · 剩余敌人 同一行居中；左缘 &lt; 470 时砍掉括号。</summary>
     void SetWaveLine(string main, string sub)
     {
-        bool boss = main == "首领战";
+        bool boss = main == "首领战" || main == "Boss Fight";   // 【i18n】英文主标题
         if (boss != waveBossStyle)
         {
             ApplyWaveStyle(boss);
@@ -2136,6 +2636,7 @@ public class LevelDirector : MonoBehaviour
         float total = tw + (sw > 0f ? Gap + dw + Gap + sw : 0f);
 
         // 兜底：Tab 板展开到 x=446，整组左缘不得进入 470
+        bool trimmed = false;
         if (800f - total * 0.5f < 470f)
         {
             string m = waveTitle.Text;
@@ -2145,8 +2646,25 @@ public class LevelDirector : MonoBehaviour
                 waveTitle.Set(m.Substring(0, cut));
                 tw = waveTitle.Width;
                 total = tw + (sw > 0f ? Gap + dw + Gap + sw : 0f);
+                trimmed = true;
             }
         }
+        // 【S3·i18n-2】英文侧没有「（…）」，中文那招砍不到 → 再砍副标题尾巴的追加段
+        //   （"  ·  OUT OF MATERIAL — kills refund" / "　【材料耗尽 · 打怪会回料】"），最多两段
+        for (int guard = 0; guard < 2 && sw > 0f && 800f - total * 0.5f < 470f; guard++)
+        {
+            string sb = waveSub.Text;
+            int c2 = sb.IndexOf("  ·  ");
+            if (c2 <= 0) c2 = sb.IndexOf("　【");
+            if (c2 <= 0) break;
+            waveSub.Set(sb.Substring(0, c2));
+            sw = waveSub.Width;
+            total = tw + (Gap + dw + Gap + sw);
+            trimmed = true;
+        }
+        if (trimmed)
+            Debug.Log("[开波条·裁] 为避开 Tab 板砍掉后缀 → 宽 " + Mathf.Ceil(total)
+                + " · 左缘 " + Mathf.Ceil(800f - total * 0.5f) + " · " + waveTitle.Text + " | " + waveSub.Text);
 
         float left = -total * 0.5f;
         waveTitle.rect.anchoredPosition = new Vector2(left + tw * 0.5f, -58f);

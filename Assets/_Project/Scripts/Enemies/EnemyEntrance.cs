@@ -47,6 +47,10 @@ public class EnemyEntrance : MonoBehaviour
         baseScale = transform.localScale;
     }
 
+    /// <summary>【v0.2gf】登场动画是否还在跑（敌人此刻可能悬在半空）。
+    ///   EnemyKeeperBase 用它决定「现在能不能碰 NavMeshAgent」。</summary>
+    public bool IsPlaying { get { return playing; } }
+
     /// <summary>出生后立刻调用。</summary>
     public void Begin(EntranceStyle s)
     {

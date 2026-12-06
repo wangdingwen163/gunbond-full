@@ -41,6 +41,7 @@ public static class FxLibrary
         if (prefab != null)
         {
             GameObject go = Object.Instantiate(prefab, pos, Quaternion.identity);
+            KillRing(go);
             FxScale.ApplyExplosion(go);
             PlayAll(go);
             Object.Destroy(go, 1.8f);
@@ -50,6 +51,7 @@ public static class FxLibrary
         if (fallbackFx != null)
         {
             ParticleSystem exp = Object.Instantiate(fallbackFx, pos, Quaternion.identity);
+            KillRing(exp.gameObject);
             FxScale.ApplyExplosion(exp.gameObject);
             exp.Play();
             float life = fallbackLife;
@@ -70,6 +72,23 @@ public static class FxLibrary
         PlayAll(go);
         Object.Destroy(go, 1.4f);
         return true;
+    }
+
+    /// <summary>
+    /// 【2026-11-18 鼎文拍板】爆炸冲击波环（ShockRing）永久关闭。
+    /// 俯视镜头下水平环看起来像「飘在空中的圈」，拍照无法接受；prefab 里已 m_IsActive=0，
+    /// 这里再做一道运行时保险：即使以后重新生成 prefab 也不会漏回来。
+    /// </summary>
+    static void KillRing(GameObject go)
+    {
+        if (go == null) return;
+        Transform[] all = go.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null) continue;
+            if (all[i].name == "ShockRing" && all[i].gameObject.activeSelf)
+                all[i].gameObject.SetActive(false);
+        }
     }
 
     /// <summary>prefab 里的粒子系统通常 playOnAwake=false，实例化后要主动 Play</summary>

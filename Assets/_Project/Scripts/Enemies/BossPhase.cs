@@ -20,6 +20,8 @@ public class BossPhase : MonoBehaviour
 
     public int phase = 1;
     public static int Spawned, Reached2, Reached3, Executions, ExecuteKills;
+    /// <summary>【M4 · 成就】首领战是否进行中（PlayerHealth 用它分账受伤）。</summary>
+    public static bool Active;
 
     EnemyHealth hp;
     EnemyMovement mv;
@@ -57,6 +59,7 @@ public class BossPhase : MonoBehaviour
     void Start()
     {
         Spawned++;
+        Active = true;
         hp = GetComponent<EnemyHealth>();
         mv = GetComponent<EnemyMovement>();
         Debug.Log("[BOSS] 登场 hp=" + (hp != null ? hp.starth : 0) + " 阶段1");
@@ -274,6 +277,7 @@ public class BossPhase : MonoBehaviour
 
     void OnDestroy()
     {
+        Active = false;
         DestroyRing();
         DestroyFlash();
         if (cam != null && camSaved) cam.orthographicSize = camSize0;

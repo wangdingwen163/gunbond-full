@@ -38,8 +38,15 @@ public class CrosshairUI : MonoBehaviour
     // 【R4 2026-10-22】降级：测认员说「不需要准星，只有狙击才用」。
     //   保留（命中真值就在这），但把它压成「背景信息」：更细、更短、更淡。
     // 【R11 2026-10-23】鼎文：「准星还是太大」→ 再降一档（十字外径 19px / 线宽 1px / 点 1.8px）
+    // 【v0.2ge】中心点回退 1.4px（鼎文：改回之前准星的样子）；命中四角保留
     const float TickLen = 3.5f, TickThick = 0.8f, Gap = 3.5f, Dot = 1.4f, Outline = 0.6f;
     const float RingPx = 20f;   // 地面落点圈直径
+
+    // 【v0.2gc】命中四角：只在「这一枪真的打到怪」时闪 0.16s。
+    //   原来只有开火 pop（读 ShotsFired）—— 打空和打中长得一模一样，玩家没法确认
+    //   「准星这个点 = 子弹落点」。现在点自己会回应命中。
+    const float MarkLen = 4.2f, MarkThick = 1.2f, MarkGap = 7.5f, MarkSec = 0.16f;
+    Image[] markTicks;
 
     RectTransform root;
     RectTransform ring;
@@ -100,6 +107,18 @@ public class CrosshairUI : MonoBehaviour
         AddTick(new Vector2(-(Gap + TickLen * 0.5f), 0f), new Vector2(TickLen, TickThick));  // 左
         AddTick(new Vector2(Gap + TickLen * 0.5f, 0f), new Vector2(TickLen, TickThick));     // 右
         AddTick(Vector2.zero, new Vector2(Dot, Dot));                                        // 中心点
+
+        // 【v0.2gc】命中四角（斜 45°，初始全透明）
+        markTicks = new Image[4];
+        for (int i = 0; i < 4; i++)
+        {
+            Image mk = NewImage("hit" + i, new Color(1f, 0.95f, 0.55f, 0f));
+            mk.rectTransform.sizeDelta = new Vector2(MarkThick, MarkLen);
+            mk.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            float a = Mathf.Deg2Rad * (45f + 90f * i);
+            mk.rectTransform.anchoredPosition = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * MarkGap;
+            markTicks[i] = mk;
+        }
 
         // 【R4】地面落点圈：俯视射击里「我在打哪」最自然的表达是地上的圈，不是屏幕上的十字
         var rgo2 = new GameObject("GroundRing", typeof(RectTransform), typeof(Image));
@@ -200,11 +219,24 @@ public class CrosshairUI : MonoBehaviour
         pop = Mathf.MoveTowards(pop, 0f, Time.unscaledDeltaTime * 6f);
         root.localScale = Vector3.one * (1f + 0.12f * pop);
 
+        // 【v0.2gc】命中四角：LastHitAt 由 WeaponRuntime 在「真的打到怪」时写
+        float hitAge = Time.unscaledTime - WeaponRuntime.LastHitAt;
+        float mkA = (hitAge >= 0f && hitAge < MarkSec) ? (1f - hitAge / MarkSec) : 0f;
+        if (markTicks != null)
+            for (int i = 0; i < markTicks.Length; i++)
+                if (markTicks[i] != null)
+                {
+                    Color mc = markTicks[i].color;
+                    mc.a = 0.95f * mkA;
+                    markTicks[i].color = mc;
+                }
+
         // 【R4】地面落点圈：只有射线打到地面时才画（打到敌人就交给命中火花）
         if (ring != null)
         {
             Vector3 hp = AimSolver.HitPoint;
-            bool onGround = AimSolver.HasSolution && hp.y < 0.2f && Camera.main != null;
+            // 【v0.2gc】命中点吸到可见地板顶面后 y≈0.19，阈值 0.2 太贴边 → 放到 0.35
+            bool onGround = AimSolver.HasSolution && hp.y < 0.35f && Camera.main != null;
             ring.gameObject.SetActive(onGround);
             if (onGround)
             {

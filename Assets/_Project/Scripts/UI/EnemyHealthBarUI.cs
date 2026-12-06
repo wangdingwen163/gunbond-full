@@ -28,7 +28,7 @@ public class EnemyHealthBarUI : MonoBehaviour
     [Tooltip("最宽 = baseWidth * 此值（防止被强化太多次后条长到离谱）")]
     public float maxWidthMul = 2.5f;
     [Tooltip("血条相对敌人原点的世界偏移（抬高到头顶）")]
-    public Vector3 worldOffset = new Vector3(0f, 1.55f, 0f);
+    public Vector3 worldOffset = new Vector3(0f, 1.68f, 0f);   // 【P4-13】鼎文选定 1.68
 
     [Header("颜色")]
     public Color bgColor = new Color(0f, 0f, 0f, 0.55f);
@@ -52,10 +52,16 @@ public class EnemyHealthBarUI : MonoBehaviour
         public RectTransform rt;
         public RectTransform fillRt;
         public Image fill;
+        public Outline rim;
         public EnemyHealth target;
     }
 
     readonly List<Bar> pool = new List<Bar>();
+
+    int bossTestIdx = -1;      // 【验收用】GB_BOSSTEST=1 → 0（把第 1 只敌人当首领）
+    bool previewBars;          // 【验收用】GB_BARPREVIEW=1 → 画两条静态对照条
+    bool previewLogged;
+    bool bossLogged;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset()
@@ -87,6 +93,16 @@ public class EnemyHealthBarUI : MonoBehaviour
             return;
         }
         instance = this;
+        // 【P4-13 · 取证】GB_BARFULL=1：满血也显示血条，方便截图看血条形状
+        if (System.Environment.GetEnvironmentVariable("GB_BARFULL") == "1") showWhenFull = true;
+        // 【P4-13 取证】GB_BAROFF=1.68|1.72|1.76 三档高度对比
+        string bo = System.Environment.GetEnvironmentVariable("GB_BAROFF");
+        if (!string.IsNullOrEmpty(bo))
+        {
+            float y; if (float.TryParse(bo, out y)) worldOffset = new Vector3(0f, y, 0f);
+        }
+        if (System.Environment.GetEnvironmentVariable("GB_BOSSTEST") == "1") bossTestIdx = 0;
+        if (System.Environment.GetEnvironmentVariable("GB_BARPREVIEW") == "1") previewBars = true;
         BuildCanvas();
     }
 
@@ -120,6 +136,39 @@ public class EnemyHealthBarUI : MonoBehaviour
         }
     }
 
+    /// <summary>【A2b · 验收用】两条静态对照条：左杂兵（白 1px 边）/ 右首领（金 2px 边）。
+    ///   走的是和实战**完全相同**的上色路径（GetBar + rim），只是位置写死。</summary>
+    int DrawPreview(int used)
+    {
+        used = DrawStatic(used, Screen.width * 0.36f, Screen.height * 0.50f, 150f, 0.62f, false);
+        used = DrawStatic(used, Screen.width * 0.64f, Screen.height * 0.50f, 150f, 0.62f, true);
+        if (!previewLogged)
+        {
+            previewLogged = true;
+            // 血条画布平时 sortingOrder = -5（压在 HUD 下）。截图时被上层暗底盖住 → 临时顶到最上
+            canvas.sortingOrder = 9500;
+            Debug.Log("[A2b] 预览条：左 = 杂兵（白 1px α0.10）· 右 = 首领（金 2px α0.95）");
+        }
+        return used;
+    }
+
+    int DrawStatic(int used, float sx, float sy, float w, float ratio, bool boss)
+    {
+        Bar b = GetBar(used);
+        if (!b.go.activeSelf) b.go.SetActive(true);
+        b.rt.sizeDelta = new Vector2(w, barHeight);
+        b.rt.position = new Vector3(sx, sy, 0f);
+        b.fillRt.sizeDelta = new Vector2(Mathf.Max(0f, w * ratio - 2f), barHeight - 2f);
+        b.fill.color = boss ? buffedFillColor : fillColor;
+        if (b.rim != null)
+        {
+            b.rim.effectColor = boss ? new Color(0.91f, 0.76f, 0.42f, 0.95f)
+                                     : new Color(1f, 1f, 1f, 0.10f);
+            b.rim.effectDistance = boss ? new Vector2(2f, -2f) : new Vector2(1f, -1f);
+        }
+        return used + 1;
+    }
+
     Bar GetBar(int index)
     {
         while (pool.Count <= index)
@@ -133,10 +182,17 @@ public class EnemyHealthBarUI : MonoBehaviour
             b.rt.anchorMax = Vector2.zero;
             b.rt.pivot = new Vector2(0.5f, 0f);
 
+            // 【P4-13 · A2】底槽改圆角深板 + 1px 描边（原来是一条纯色方块）
             var bg = b.go.GetComponent<Image>();
-            bg.sprite = White;
-            bg.color = bgColor;
+            bg.sprite = UITheme.Rounded(64, 16, 4f);
+            bg.type = Image.Type.Sliced;
+            bg.color = new Color(0f, 0f, 0f, 0.62f);
             bg.raycastTarget = false;
+
+            var rim = b.go.AddComponent<Outline>();
+            rim.effectColor = new Color(1f, 1f, 1f, 0.10f);
+            rim.effectDistance = new Vector2(1f, -1f);
+            b.rim = rim;
 
             var fgo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
             fgo.transform.SetParent(b.go.transform, false);
@@ -146,9 +202,13 @@ public class EnemyHealthBarUI : MonoBehaviour
             b.fillRt.pivot = new Vector2(0f, 0.5f);
             b.fillRt.anchoredPosition = Vector2.zero;
             b.fill = fgo.GetComponent<Image>();
-            b.fill.sprite = White;
+            b.fill.sprite = UITheme.Rounded(64, 12, 3f);
+            b.fill.type = Image.Type.Sliced;
             b.fill.color = fillColor;
             b.fill.raycastTarget = false;
+
+            // 填充内缩 1px，让底槽露一圈黑边（否则整条像一块实心色）
+            b.fillRt.anchoredPosition = new Vector2(1f, 0f);
 
             b.go.SetActive(false);
             pool.Add(b);
@@ -179,7 +239,16 @@ public class EnemyHealthBarUI : MonoBehaviour
             // 【2026-10-02 鼎文反馈】满血的小杂兵不挂条（一枪就死，挂了太杂乱）；
             // 但"被强化过"的敌人例外 —— 它是风险标签，要能看见。
             bool buffed = e.BuffLayers > 0;
-            if (!showWhenFull && ratio >= 0.999f && !(alwaysShowIfBuffed && buffed))
+
+            // 【A2b】首领金边：BossPhase 在身上的就是真 Boss（第 2 层巨像三阶段）
+            bool boss = e.GetComponent<BossPhase>() != null;
+            if (!boss && bossTestIdx == used)
+            {
+                boss = true;   // 【验收用】GB_BOSSTEST=1：把第 1 只敌人当首领画金边
+            }
+
+            // 首领的血条**永远显示**（满血也挂），它是"这条命值得盯"的信号
+            if (!boss && !showWhenFull && ratio >= 0.999f && !(alwaysShowIfBuffed && buffed))
                 continue;
 
             Vector3 sp = cam.WorldToScreenPoint(e.transform.position + worldOffset);
@@ -206,11 +275,28 @@ public class EnemyHealthBarUI : MonoBehaviour
             b.rt.sizeDelta = new Vector2(w, barHeight);
             b.rt.position = new Vector3(sp.x, sp.y, 0f);
 
-            b.fillRt.sizeDelta = new Vector2(Mathf.Max(0f, w * ratio), barHeight);
+            b.fillRt.sizeDelta = new Vector2(Mathf.Max(0f, w * ratio - 2f), barHeight - 2f);
             b.fill.color = buffed ? buffedFillColor : fillColor;
+
+            // 【A2b】描边换金：2px 金边 + 更亮的边距，和杂兵的 1px 白 α0.10 一眼分得开
+            if (b.rim != null)
+            {
+                b.rim.effectColor = boss ? new Color(0.91f, 0.76f, 0.42f, 0.95f)
+                                         : new Color(1f, 1f, 1f, 0.10f);
+                b.rim.effectDistance = boss ? new Vector2(2f, -2f) : new Vector2(1f, -1f);
+            }
+            if (boss && !bossLogged)
+            {
+                bossLogged = true;
+                Debug.Log("[A2b] 首领血条金边生效 · 对象=" + e.name
+                    + (bossTestIdx >= 0 ? "（GB_BOSSTEST 预览）" : ""));
+            }
 
             used++;
         }
+
+        if (previewBars)
+            used = DrawPreview(used);
 
         for (int i = used; i < pool.Count; i++)
         {

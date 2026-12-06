@@ -48,7 +48,8 @@ public static class P2_5_PlayHarness
     static readonly HashSet<int> deadSeen = new HashSet<int>();
     static readonly List<string> emsg = new List<string>();
     static int errCount;
-    static EnemyHealth splEnemy;   // 持引用（敌人死亡会从 EnemyHealth.All 摘掉，靠 All 会读成没掉血）
+    static EnemyHealth splEnemy;
+    static EnemyHealth ecoTarget;   // 【弱射经济】聚焦目标（真人会打到死才换）   // 持引用（敌人死亡会从 EnemyHealth.All 摘掉，靠 All 会读成没掉血）
 
     // ===== 【P3-6f A/B】枪械对比：GB_H_AB=1 + GB_H_GUNID=<id> =====
     //   机器人真开火（走 WeaponRuntime.Shoot，射速/弹药由武器自己管）+ 自动瞄准最近敌人
@@ -169,6 +170,8 @@ public static class P2_5_PlayHarness
         SessionState.SetInt(K_DRAIN, EnvI("GB_H_DRAIN", 0));
         SessionState.SetInt("h_tdps", EnvI("GB_H_TDPS", 1));   // GB_H_TDPS=0 关掉机器人直接扣血（隔离“真开火”验证）
         SessionState.SetInt(K_FAMINE, EnvI("GB_H_FAMINE", 0));
+    SessionState.SetInt("h_god", EnvI("GB_H_GOD", 0));
+    SessionState.SetInt("h_cx4", EnvI("GB_H_CODEX4", 0));   // GB_H_CODEX4=1 图鉴 4 tab 自动验证   // GB_H_GOD=1 枯竭期玩家不死（隔离“打不打得死”与“活不活得下”）
         SessionState.SetInt("h_tier", EnvI("GB_H_TIER", -1));          // 【P3-10】-1 = 不动
         SessionState.SetInt("h_fto", EnvI("GB_H_FASTTIMEOUT", 0));     // 【P3-10】1 = waveTimeout 压到 6s（验超时不送强化）
         SessionState.SetInt("h_tierm", (EnvI("GB_H_TIER", -1) >= 0 || EnvI("GB_H_FASTTIMEOUT", 0) == 1) ? 1 : 0);
@@ -541,6 +544,7 @@ public static class P2_5_PlayHarness
             if (EnvI("GB_H_TRIG", 0) == 1) TrigTick();   // 【R14】首发就绪延迟
             if (EnvI("GB_H_TUTDUMP", 0) == 1) TutDump();   // 【R17】操作说明排版 dump
             if (SessionState.GetInt(K_FIRE, 0) == 1 && pl != null) FireReal(pl, shotIv);
+            if (EnvI("GB_H_GATE", 0) != 0 && pl != null) GateTick(pl);   // 【v0.2gh8】0 料只能弱射
             if (SessionState.GetInt(K_AIM2, 0) == 1 && pl != null && Time.time > 1.2f) MeasureAim2(pl);
             if (SessionState.GetInt(K_WALL, 0) == 1 && pl != null && Time.time > 2.6f && SessionState.GetInt("h_wallc", 0) == 0)
             {
@@ -745,6 +749,7 @@ public static class P2_5_PlayHarness
                     {
                         SessionState.SetInt("h_fmopen", 1);
                         Progress("[FAMINE] 进入枯竭 t=" + Time.time.ToString("F1"));
+                        SessionState.SetFloat("h_fmw0", Time.time);
                     }
                     if (fmMode == 2)   // 保底射击（走真代码路径 ShootWeak）
                     {
@@ -774,6 +779,68 @@ public static class P2_5_PlayHarness
                             try { FamineGuard.instance.TryBloodSwap(); } catch (System.Exception e) { errCount++; if (emsg.Count < 12) emsg.Add("blood: " + e.Message); }
                         }
                     }
+                    else if (fmMode == 5)   // 【P1 · 2026-11-23】弱射经济（确定性）：跳过无头 aim，走真实伤害管线
+                    {
+                        // 无头 -nographics 下 AimSolver 无解 -> ShootWeak 的 hitscan 常年打空（模式 2 实测
+                        // dumy=2 和 10 都是 0 杀）。这里只绕过“瞄准”，
+                        // 伤害公式、戴弹、骨甲、减伤、成本全走真实代码。
+                        if (SessionState.GetInt("h_eq", 0) == 0)
+                        {
+                            SessionState.SetInt("h_eq", 1);
+                            var gm5 = GunManager.instance;
+                            if (gm5 != null) { try { gm5.EquipId(Env("GB_H_GUN", "AR")); } catch { } }
+                        }
+                        var wr5 = pl.GetComponentInChildren<WeaponRuntime>(true);
+                        if (wr5 != null && wr5.def != null && Time.time - SessionState.GetFloat("h_fmt", -999f) > 0.32f)
+                        {
+                            SessionState.SetFloat("h_fmt", Time.time);
+                            SessionState.SetInt(K_FMW, SessionState.GetInt(K_FMW, 0) + 1);
+                            // 【v0.2gh10】与生产同口径：榴弹系 damage=0 要走 explosionDamage
+                            int rawDmg = wr5.ComputeWeakDamage(wr5.def, FamineGuard.isFamine);
+                            // 聚焦：同一个目标打到死才换。否则 23 发×2=46 点伤害摄到
+                            // 12 只身上 = 0 杀（已实测）。真人不会这么打。
+                            if (ecoTarget == null || ecoTarget.isdead
+                                || Vector3.Distance(ecoTarget.transform.position, pl.transform.position) > 25f)
+                            {
+                                ecoTarget = null; float bd = 25f;
+                                foreach (var e in EnemyHealth.All)
+                                {
+                                    if (e == null || e.isdead) continue;
+                                    float d = Vector3.Distance(e.transform.position, pl.transform.position);
+                                    if (d < bd) { bd = d; ecoTarget = e; }
+                                }
+                            }
+                            EnemyHealth best = ecoTarget;
+                            if (best != null)
+                            {
+                                int before = best.starth;
+                                best.takedamage(rawDmg, best.transform.position + Vector3.up * 0.5f, 0f);   // 与 ShootWeak 新语义一致：不过 PlayerDamage
+                                if (SessionState.GetInt("h_fmv", 0) == 0)
+                                {
+                                    SessionState.SetInt("h_fmv", 1);
+                                    Progress("[FAMINE] 弱射经济探针：AR dmg=" + wr5.def.damage + " 弱射系数=" + wr5.weakDamageMul
+                                        + " 枯竭信号=" + FamineGuard.isFamine + " -> raw=" + rawDmg
+                                        + " (不过 PlayerDamage)"
+                                        + " 目标 " + best.name + " 血 " + before + "->" + best.starth);
+                                }
+                                if (best.isdead)
+                                {
+                                    FamineGuard.NoteWeakKill();   // 【P5】与 ShootWeak 同口径
+                                    int n = SessionState.GetInt("h_fmk", 0) + 1;
+                                    SessionState.SetInt("h_fmk", n);
+                                    float fmT0 = SessionState.GetFloat("h_fmw0", Time.time);
+                                    Progress("[FAMINE] 弱射击杀 #" + n + "  t=" + Time.time.ToString("F1")
+                                        + "  窗口内用时=" + (Time.time - fmT0).ToString("F1") + "s  跳得=" + SessionState.GetInt(K_FMW, 0) + " 发");
+                                    ecoTarget = null;
+                                }
+                            }
+                            if (SessionState.GetInt("h_god", 0) == 1)
+                            {
+                                var ph5 = pl.GetComponent<PlayerHealth>();
+                                if (ph5 != null && ph5.starthealth < ph5.maxHealth) ph5.starthealth = ph5.maxHealth;
+                            }
+                        }
+                    }
                     else if (fmMode == 4)   // 免扣融合（一次）
                     {
                         if (SessionState.GetInt("h_fmf", 0) == 0)
@@ -791,6 +858,45 @@ public static class P2_5_PlayHarness
                         }
                     }
                 }
+            }
+            // 【P0 · 2026-11-23】图鉴 4 tab 自动验证：直接 ShowTab(0..3)，读私有 curTab / navBtns / navCols
+            if (SessionState.GetInt("h_cx4", 0) == 1 && SessionState.GetInt("h_cx4done", 0) == 0 && Time.time > 8f)
+            {
+                SessionState.SetInt("h_cx4done", 1);
+                try
+                {
+                    CodexUI.EnsureExists();
+                    var cx = CodexUI.instance;
+                    if (cx != null)
+                    {
+                        cx.Show();
+                        Progress("[CODEX4] 打开后 IsShowing=" + CodexUI.IsShowing);
+                        var ty = typeof(CodexUI);
+                        var fTab = ty.GetField("curTab", BindingFlags.NonPublic | BindingFlags.Instance);
+                        var fNav = ty.GetField("navBtns", BindingFlags.NonPublic | BindingFlags.Instance);
+                        var fCols = ty.GetField("navCols", BindingFlags.NonPublic | BindingFlags.Instance);
+                        bool allOk = true;
+                        for (int n = 0; n < 4; n++)
+                        {
+                            cx.ShowTab(n);
+                            int cur = (int)fTab.GetValue(cx);
+                            var nav = fNav.GetValue(cx) as System.Array;
+                            int navN = nav != null ? nav.Length : 0;
+                            int cols = (int)fCols.GetValue(cx);
+                            // tab0 融合 30 格；tab2 材料 6 格；tab1 敌人 / tab3 战绩 纯文字 = 0
+                            bool okTab = cur == n;
+                            bool okNav = (n == 0 || n == 2) ? navN > 0 : navN == 0;
+                            allOk &= okTab && okNav;
+                            Progress("[CODEX4] ShowTab(" + n + ") -> curTab=" + cur + (okTab ? " OK" : " FAIL")
+                                + " 可导航=" + navN + ((n == 0 || n == 2) ? "(期望>0)" : "(期望0)") + (okNav ? " OK" : " FAIL")
+                                + " 列=" + cols + " IsShowing=" + CodexUI.IsShowing);
+                        }
+                        cx.Hide();
+                        Progress("[CODEX4] 关闭后 IsShowing=" + CodexUI.IsShowing + " 结果=" + (allOk ? "全部通过" : "有 FAIL"));
+                    }
+                    else Progress("[CODEX4] CodexUI.instance 为空");
+                }
+                catch (System.Exception e) { Progress("[CODEX4] 异常 " + e.Message); }
             }
             // 【S5-4】验 BGM 切换：把 GameState 推到 Playing（Derive() 条件是 selectedGun>=0）
             if (SessionState.GetInt(K_PLAY, 0) == 1 && Time.time > 2f && SessionState.GetInt("h_pg", 0) == 0)
@@ -1551,6 +1657,114 @@ public static class P2_5_PlayHarness
     }
 
     // 【P2.5-69c】真的调 WeaponRuntime 的开火（私有 Shoot()），用来验证弹道/枪口/火花
+    // 【v0.2gh10 · P5】弱射伤害表：榴弹系 damage=0 必须回落到 explosionDamage，
+    //   否则弱射只有 1 点 —— 10 血小怪要 10 发，5 杀出口永远不可达。
+    static void GateDamageTick(GameObject pl)
+    {
+        if (Time.time < 4f || SessionState.GetInt("h_gd", 0) == 1) return;
+        SessionState.SetInt("h_gd", 1);
+        var wr = pl.GetComponentInChildren<WeaponRuntime>(true);
+        if (wr == null) return;
+        var gm = GunManager.instance;
+        string[] ids = { "AR", "SR", "GL", "GL+BLAST", "GL+FROST" };
+        int enemyHp = 10;
+        var sb = new System.Text.StringBuilder();
+        sb.Append("[DMG] 弱射伤害表（敌人 10 血）");
+        foreach (var id in ids)
+        {
+            if (gm != null) { try { gm.EquipId(id); } catch { } }
+            var d = wr.def;
+            if (d == null) { sb.Append("\n  " + id + " 装不上"); continue; }
+            int calm = wr.ComputeWeakDamage(d, false);
+            int fam = wr.ComputeWeakDamage(d, true);
+            int need = (enemyHp + fam - 1) / Mathf.Max(1, fam);
+            sb.Append("\n  " + id.PadRight(10) + " dmg=" + d.damage + " exp=" + d.explosionDamage
+                + " 弱射(平时)=" + calm + " 弱射(枯竭)=" + fam + " 每杀需=" + need + " 发");
+        }
+        Progress(sb.ToString());
+    }
+
+    // 【v0.2gh9 · P4】低料入窗验收：料=1 + 贵枪（一发 1.44）——
+    //   旧判据（料==0）在这里永远进不了窗，新判据（付不起）应立即进窗。
+    static void GateEntryTick(GameObject pl)
+    {
+        if (Time.time < 4f) return;
+        var wr2 = pl.GetComponentInChildren<WeaponRuntime>(true);
+        if (wr2 == null) return;
+        if (SessionState.GetInt("h_ge0", 0) == 0)
+        {
+            SessionState.SetInt("h_ge0", 1);
+            var gm = GunManager.instance;
+            if (gm != null) { try { gm.EquipId(Env("GB_H_GUN", "GL")); } catch { } }
+            MaterialWallet.mat = 1m;
+            Progress("[ENTRY] 开始：料=1 枪=" + (wr2.def != null ? wr2.def.id : "null")
+                + " 单发耗=" + (wr2.def != null ? wr2.def.ammoCost.ToString("0.##") : "-1")
+                + " 期望=2 秒后进枯竭（旧判据永远不进）");
+            return;
+        }
+        MaterialWallet.mat = 1m;   // 钉在 1：还原真机上「料停在 1、弱射不耗料」的死锁现场
+        if (Time.time > 13f && SessionState.GetInt("h_ge1", 0) == 0)
+        {
+            SessionState.SetInt("h_ge1", 1);
+            bool on = FamineGuard.instance != null && FamineGuard.instance.IsActive;
+            int bu = FamineGuard.instance != null ? FamineGuard.instance.BloodUsesLeft : -1;
+            Progress("[ENTRY] t=" + Time.time.ToString("F1") + " mat=" + MaterialWallet.mat
+                + " weakNow=" + WeaponRuntime.weakNow + " 枯竭中=" + on + " 换弹剩=" + bu
+                + " 判定=" + (on && bu > 0 ? "OK（付不起就进窗，以血换弹可选）" : "!! 不对"));
+            return;
+        }
+        float l2 = SessionState.GetFloat("h_get", -99f);
+        if (Time.time - l2 >= 2f)
+        {
+            SessionState.SetFloat("h_get", Time.time);
+            Progress("[ENTRY] t=" + Time.time.ToString("F1") + " mat=" + MaterialWallet.mat
+                + " weakNow=" + WeaponRuntime.weakNow
+                + " 枯竭中=" + (FamineGuard.instance != null && FamineGuard.instance.IsActive));
+        }
+    }
+
+    // 【v0.2gh8 · P1】发火门控验收：料恒为 0 + 强制按住开火，
+    //   期望「总射 == 弱射」且料不为负 —— 旧版这里会是「总射 >> 弱射，弱射 0」。
+    static void GateTick(GameObject pl)
+    {
+        if (EnvI("GB_H_GATE", 0) == 2) { GateEntryTick(pl); return; }
+        if (EnvI("GB_H_GATE", 0) == 3) { GateDamageTick(pl); return; }
+        if (Time.time < 4f) return;
+        var wr = pl.GetComponentInChildren<WeaponRuntime>(true);
+        if (wr == null) return;
+        if (SessionState.GetInt("h_gate0", 0) == 0)
+        {
+            SessionState.SetInt("h_gate0", 1);
+            var gm = GunManager.instance;
+            if (gm != null) { try { gm.EquipId(Env("GB_H_GUN", "AR")); } catch { } }
+            MaterialWallet.mat = 0m;
+            InputHub.ForceFireHeld = true;
+            Progress("[GATE] 开始：料压 0 + 强制按住开火，枪=" + (wr.def != null ? wr.def.id : "null")
+                + " 单发耗=" + (wr.def != null ? wr.def.ammoCost.ToString("0.###") : "-1")
+                + " 期望=只出弱射、料不为负");
+            return;
+        }
+        MaterialWallet.mat = 0m;
+        if (Time.time > 13f && SessionState.GetInt("h_gate1", 0) == 0)
+        {
+            SessionState.SetInt("h_gate1", 1);
+            InputHub.ForceFireHeld = false;
+            int total = WeaponRuntime.ShotsFired, weak = WeaponRuntime.WeakShotsFired;
+            bool ok = weak > 0 && total == weak && MaterialWallet.mat >= 0m;
+            Progress("[GATE] 结束 t=" + Time.time.ToString("F1") + " 总射=" + total + " 弱射=" + weak
+                + " mat=" + MaterialWallet.mat + " 判定=" + (ok ? "OK（0 料只出弱射）" : "!! 不对"));
+            return;
+        }
+        float last = SessionState.GetFloat("h_gatet", -99f);
+        if (Time.time - last >= 2f)
+        {
+            SessionState.SetFloat("h_gatet", Time.time);
+            Progress("[GATE] t=" + Time.time.ToString("F1") + " mat=" + MaterialWallet.mat
+                + " weakNow=" + WeaponRuntime.weakNow + " 总射=" + WeaponRuntime.ShotsFired
+                + " 弱射=" + WeaponRuntime.WeakShotsFired);
+        }
+    }
+
     static void FireReal(GameObject pl, float iv)
     {
         if (Time.time - SessionState.GetFloat(K_TGF, -999f) < iv) return;

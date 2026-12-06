@@ -32,7 +32,7 @@ public static class UiStateReset
         // 只在「重载」时会有残留；第一局全是 false，打印出来便于对照
         bool any = IntermissionUI.IsOpen || PauseMenu.isOpen
                    || ResultScreenUI.isOpen || BuffRuntime.uiOpen;
-        Debug.Log("[UiReset] 场景载入 " + scene.name
+        Dbg.Log("[UiReset] 场景载入 " + scene.name
                   + " · 复位前 inter=" + IntermissionUI.IsOpen
                   + " pause=" + PauseMenu.isOpen
                   + " result=" + ResultScreenUI.isOpen

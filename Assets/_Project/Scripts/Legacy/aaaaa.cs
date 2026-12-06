@@ -4,11 +4,12 @@ using UnityEngine;
 
 public class aaaaaa : MonoBehaviour
 {
-    public GameObject startPane;   // ÓÃÀ´ÍÏ Pane
+    public GameObject startPane;   // 脫脙脌麓脥脧 Pane
 
+    // 【gh24 · 2026-11-28 · P5-4 清账】同 gamestart.cs：不再直接写 Time.timeScale，
+    //   暂停只由 PauseHub 管。
     void Start()
     {
-        Time.timeScale = 0f;
         if (CoverUI.instance != null)
             CoverUI.instance.BindTutorialPanel(startPane);
 

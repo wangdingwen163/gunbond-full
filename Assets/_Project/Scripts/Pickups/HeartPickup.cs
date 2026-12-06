@@ -30,6 +30,11 @@ public static class HeartPickup
 
         var drop = go.AddComponent<DropItem>();
         drop.healAmount = 5;
+        // 【D5】原来只设 healAmount，vacuumSpeed/attractDistance 吃类默认值（8/4），
+        //   比材料的 9/4.5 慢一档 -> 红心更容易被“拎着走”。这里与材料对齐。
+        drop.attractDistance = 4.5f;
+        drop.vacuumSpeed = 9f;
+        drop.heightFloat = 0.3f;
         go.AddComponent<HeartSpin>();
     }
 

@@ -19,7 +19,6 @@ public class GunMuzzle : MonoBehaviour
     static Material additiveMat;
     static ParticleSystem spark;
 
-    const float MaxTracerLength = 16f;
 
     void Awake()
     {
@@ -58,22 +57,20 @@ public class GunMuzzle : MonoBehaviour
         SuppressBuiltIn();
     }
 
+    /// <summary>【v0.2ge · 2026-11-20】弹道视觉整体删除（鼎文：只删光，判定不动）。
+    ///
+    /// 【为什么删】为了「看得见」曾把线宽拉到 0.05m（≈5px）→ 一根粗光棒，难看；
+    ///   再改成飞行弹丸 + 尾迹（A/B 两档）也都不接受。原话：
+    ///   「只把光删掉就行，我试打准星基本能对上，不像之前是飘的」。
+    ///
+    /// 【保留】① Ensure(host)：枪 prefab 自带的 LineRenderer 仍要压掉，否则会露出旧激光
+    ///         ② HitSpark(to)：命中火花 = 「打中了」的反馈，不是那道光线
+    /// 【不动】命中判定 / 伤害 / 穿透 / 散射 / 爆炸全在 WeaponRuntime，与这里无关。
+    /// </summary>
     public static void FlashOn(Component host, Vector3 from, Vector3 to, float duration = 0.07f)
     {
-        // 【v0.2f】弹道线从枪口出发：先裁掉「枪口 -> 命中点」之间的墙。
-        //   命中判定已经改成相机射线，落点是准星指的；但视觉线从枪口画过去，
-        //   贴墙时可能穿墙，所以这里先求一次遮挡，把线截在墙面外 2cm。
-        Vector3 delta = to - from;
-        float len = delta.magnitude;
-        if (len > 0.05f)
-        {
-            RaycastHit block;
-            if (Physics.Raycast(from, delta / len, out block, len - 0.05f, AimSolver.Mask, QueryTriggerInteraction.Ignore))
-                to = block.point + (from - block.point).normalized * 0.02f;
-        }
-
         Ensure(host);
-        SpawnTracer(host, from, to, duration);
+        HitSpark(to);
     }
 
     static Material Additive()
@@ -90,51 +87,6 @@ public class GunMuzzle : MonoBehaviour
         additiveMat = new Material(sh);
         additiveMat.name = "M_TracerAdditive";
         return additiveMat;
-    }
-
-    static void SpawnTracer(Component host, Vector3 from, Vector3 to, float duration)
-    {
-        // 火花永远打在真实命中点：线可能因 16m 截断而提前结束，落点不能跟着提前。
-        Vector3 realTo = to;
-
-        var go = new GameObject("ShotTracer");
-        var lr = go.AddComponent<LineRenderer>();
-        lr.useWorldSpace = true;
-        lr.shadowCastingMode = ShadowCastingMode.Off;
-        lr.receiveShadows = false;
-        lr.positionCount = 2;
-
-        // 长度截断：太远的命中点只画前段，避免弹道贴着地面拖一条长线
-        Vector3 delta = to - from;
-        float len = delta.magnitude;
-        if (len > MaxTracerLength)
-            to = from + delta / len * MaxTracerLength;
-
-        lr.SetPosition(0, from);
-        lr.SetPosition(1, to);
-
-        float w = 0.032f;
-        lr.widthMultiplier = w;
-        lr.startWidth = w;
-        lr.endWidth = w * 0.3f;
-        lr.numCapVertices = 2;
-        lr.startColor = new Color(1f, 0.96f, 0.62f, 1f);
-        lr.endColor = new Color(1f, 0.55f, 0.16f, 0f);   // 末端 alpha=0 → 渐隐
-
-        Material m = Additive();
-        if (m != null) lr.sharedMaterial = m;
-        else
-        {
-            LineRenderer src = host != null ? host.GetComponent<LineRenderer>() : null;
-            if (src != null && src.sharedMaterial != null) lr.sharedMaterial = src.sharedMaterial;
-        }
-
-        var life = go.AddComponent<TracerLife>();
-        life.seconds = Mathf.Max(0.04f, duration);
-        life.line = lr;
-        life.baseWidth = w;
-
-        HitSpark(realTo);
     }
 
     /// <summary>命中火花：复用同一个粒子系统，避免每次开火都建对象。</summary>
@@ -204,30 +156,5 @@ public class GunMuzzle : MonoBehaviour
         GunMuzzle fx = host.GetComponent<GunMuzzle>();
         if (fx == null) fx = host.AddComponent<GunMuzzle>();
         return fx;
-    }
-}
-
-// 用真实时间回收弹道线：Time.timeScale = 0（面板弹出）时 Destroy(go, t) 永不触发，
-// 会导致 ShotTracer 无限堆积。顺便在寿命内整体淡出 + 收细。
-public class TracerLife : MonoBehaviour
-{
-    public float seconds = 0.07f;
-    public LineRenderer line;
-    public float baseWidth = 0.032f;
-
-    float t;
-
-    void Update()
-    {
-        t += Time.unscaledDeltaTime;
-        float k = 1f - Mathf.Clamp01(t / Mathf.Max(0.001f, seconds));
-        if (line != null)
-        {
-            line.widthMultiplier = baseWidth * (0.3f + 0.7f * k);
-            Color a = line.startColor; a.a = k; line.startColor = a;
-            Color b = line.endColor; b.a = 0f; line.endColor = b;
-        }
-        if (t >= seconds)
-            Destroy(gameObject);
     }
 }

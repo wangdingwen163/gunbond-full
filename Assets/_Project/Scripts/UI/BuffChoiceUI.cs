@@ -6,6 +6,9 @@ public class BuffChoiceUI : MonoBehaviour
 {
     public static BuffChoiceUI instance;
 
+    /// <summary>【v0.2fg】面板是否开着（焦点仲裁用；比查 panel.activeSelf 更直白）。</summary>
+    public static bool isOpen;
+
     /// <summary>【P4-5d】面板真的在屏上（不只是门闩）。</summary>
     public static bool IsLive
     {
@@ -38,7 +41,12 @@ public class BuffChoiceUI : MonoBehaviour
     Text[] enemyTexts = new Text[3];
     Text[] enemyStacks = new Text[3];  // 【P2-C2】这类敌人已经攒下的强化明细
     BuffOffer[] currentOffers;
+    int offerNo;
+    string lastOfferDump = "";
+    static string Tile(BuffOffer o) { return o.playerTitle + "<" + o.enemyKind + ">"; }
     Text hintText;      // 【P2-C5】刚弹出时显示「稍等…」
+    Text panelTitle;    // 【S2-c】标题（切语言要重写）
+    Text skipLabel;     // 【S2-c】跳过按钮字（带材料数，不能进 ApplyAll 快照）
     Image overlayImg;   // 【P2-C5】刚弹出时呼吸闪烁
 
     [Header("Skip / 跳过（P2-A5-③ · 2026-10-02）")]
@@ -68,6 +76,19 @@ public class BuffChoiceUI : MonoBehaviour
         return lastPressAt > openedAt && ArmedNow();
     }
 
+    /// <summary>【v0.2fb】手柄专用：不该要求「鼠标按过一次」。
+    ///   旧逻辑 CanClick 要求 lastPressAt > openedAt，纯手柄玩家 lastPressAt 永远是 -999，
+    ///   于是 buff 卡的 A 键永远点不动。手柄只用防误触延迟。</summary>
+    bool CanPadClick()
+    {
+        // 【v0.2fc】0.8s 的保护期是为「按住鼠标开火时弹卡」防误触的；
+        //   手柄是 RB 开火、A 确认，不存在同一个键的误触，
+        //   而且这局「卡片 108.4s 弹出、109.2s 就死了」，0.8s 保护期把整个面板寿命吃掉了。
+        return Time.unscaledTime > openedAt + PadArmDelay;
+    }
+
+    const float PadArmDelay = 0.25f;
+
     bool ArmedNow()
     {
         return Time.unscaledTime > openedAt + ArmDelay;
@@ -96,6 +117,10 @@ public class BuffChoiceUI : MonoBehaviour
         else if (Input.GetKeyDown(KeyCode.Space))
             Skip();
 
+        // 【v0.2fg】焦点仲裁：只有本面板在最上层时才吃手柄键
+        if (!PadFocus.Can("buff"))
+            return;
+
         // 【v0.2de】手柄：LB/RB 换选、A 确认、B 跳过
         bool changed = false;
         if (InputHub.PadDown(InputHub.PadLB)) { padSel = (padSel < 0) ? 2 : (padSel + 2) % 3; changed = true; }
@@ -104,7 +129,7 @@ public class BuffChoiceUI : MonoBehaviour
 
         if (padSel >= 0 && InputHub.PadDown(InputHub.PadA))
         {
-            if (CanClick()) { Debug.Log("[BUFF·来源] 手柄 A → " + padSel); Choose(padSel); }
+            if (CanPadClick()) { Debug.Log("[BUFF·来源] 手柄 A → " + padSel); Choose(padSel); }
             else UiSfx.Error();
         }
         if (InputHub.PadDown(InputHub.PadB)) Skip();
@@ -112,8 +137,12 @@ public class BuffChoiceUI : MonoBehaviour
 
     void ApplyPadHighlight()
     {
-        // 【v0.2dn】选中源：鼠标悬停优先，其次手柄
-        int sel = hoverIdx >= 0 ? hoverIdx : padSel;
+        // 【v0.2fg】选中源按「最后使用的设备」决定。
+        //   旧版写死「鼠标悬停优先」，鼎文用鼠标点过卡后光标停在某张上，
+        //   手柄怎么切 LB/RB 都被鼠标压住 → 表现成「手柄控制不了」。
+        int sel = InputHub.UsingGamepad
+            ? (padSel >= 0 ? padSel : hoverIdx)
+            : (hoverIdx >= 0 ? hoverIdx : padSel);
 
         for (int i = 0; i < 3; i++)
         {
@@ -157,7 +186,24 @@ public class BuffChoiceUI : MonoBehaviour
         }
 
         instance = this;
+        L.OnChanged -= OnLangChanged;
+        L.OnChanged += OnLangChanged;
     }
+
+    /// <summary>【S2-c】语言变了：静态标题/提示/按钮重写 + 当前三张卡整套重建（面板是建一次常驻的）。</summary>
+    void OnLangChanged()
+    {
+        if (!built || panel == null) return;
+        if (panelTitle != null) panelTitle.text = L.T("选择一项增益");
+        if (skipLabel != null) skipLabel.text = L.T("跳过（+{0} 材料）", skipMaterialReward);
+        for (int i = 0; i < 3; i++)
+            if (playerTitles[i] != null) playerTitles[i].text = L.T("玩家增益");
+        if (currentOffers != null) ReapplyOffers();
+        if (panel.activeInHierarchy)
+            for (int i = 0; i < 3; i++) FitDesc(i);   // 英文比中文长，行数要重新量
+    }
+
+    bool padSeeded;
 
     void Update()
     {
@@ -179,6 +225,13 @@ public class BuffChoiceUI : MonoBehaviour
 
         if (panel.activeSelf)
         {
+            // 【v0.2fc】面板刚打开：默认选中第 1 张（手柄玩家不用先按 LB 才有焦点）
+            if (!padSeeded)
+            {
+                padSeeded = true;
+                if (padSel < 0) padSel = 0;
+                ApplyPadHighlight();
+            }
             if (Input.GetMouseButtonDown(0))
                 lastPressAt = Time.unscaledTime;
 
@@ -187,8 +240,8 @@ public class BuffChoiceUI : MonoBehaviour
             if (overlayImg != null)
             {
                 float a = armed
-                    ? 0.72f
-                    : Mathf.Lerp(0.58f, 0.94f, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f));
+                    ? 0.84f
+                    : Mathf.Lerp(0.76f, 0.90f, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f));
                 overlayImg.color = new Color(0f, 0f, 0f, a);
             }
             // 锁定期间卡片明显压暗，解锁后恢复 → 一眼能看出「现在能不能点」
@@ -201,16 +254,27 @@ public class BuffChoiceUI : MonoBehaviour
                 cardImgs[i].color = c;
             }
             if (hintText != null)
+                // 【v0.2fm · 鼎文】手柄提示统一走底部提示带，这行只留键鼠路径，不再重复。
                 hintText.text = armed
-                    ? "鼠标点卡片 / 手柄 LB·RB 选择 · A 确认（也可按 1/2/3）"
-                    : "稍等…（防止误触）　　马上就能点了";
+                    ? L.T("鼠标点卡片　·　键盘 1 / 2 / 3 也可以")
+                    : L.T("稍等…（防止误触）　　马上就能点了");
 
             if (armed)
                 HandleKeys();
             return;
         }
 
+        // 面板已关：下次打开重新 seed
+        padSeeded = false;
+
+        // 【v0.2ez】先把到点的延时卡收进队列
+        BuffRuntime.PollDelayedOffers();
+
         if (BuffRuntime.pendingOffers <= 0)
+            return;
+
+        // 【v0.2ez · 方案 1】最小间隔 25s：不到点就继续打，到点再弹
+        if (!BuffRuntime.CanOpenOffer)
             return;
 
         if (OtherMenuOpen())
@@ -225,6 +289,10 @@ public class BuffChoiceUI : MonoBehaviour
 
     bool OtherMenuOpen()
     {
+        // 【B3 同批】关间休整面板开着时不要叠一层增益三选一（鼎文：两个面板同时弹）
+        if (IntermissionUI.IsLive)
+            return true;
+
         if (CoverUI.IsShowing || PauseMenu.isOpen || GunSelectUI.IsShowing)
             return true;
 
@@ -270,7 +338,7 @@ public class BuffChoiceUI : MonoBehaviour
         panel = CreateUI("BuffChoicePanel", canvas, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         var overlay = panel.AddComponent<Image>();
         overlay.sprite = whiteSprite;
-        overlay.color = new Color(0f, 0f, 0f, 0.72f);
+        overlay.color = new Color(0f, 0f, 0f, 0.84f);
         overlay.raycastTarget = true;
         overlayImg = overlay;   // 【P2-C5】给「刚弹出时呼吸闪烁」用
 
@@ -279,10 +347,20 @@ public class BuffChoiceUI : MonoBehaviour
         nestedCanvas.sortingOrder = 200;
         panel.AddComponent<GraphicRaycaster>();
 
-        var title = CreateLabel(panel.transform, "Title", "选择一项增益", 34, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+        var title = CreateLabel(panel.transform, "Title", L.T("选择一项增益"), 36, FontStyle.Bold,
+            new Color(0.97f, 0.93f, 0.84f), TextAnchor.MiddleCenter);
+        panelTitle = title;
         SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -46f), new Vector2(900f, 48f));
 
-        var hint = CreateLabel(panel.transform, "Hint", "玩家增益会永久保留，同时会强化一种敌人", 17, FontStyle.Normal, new Color(0.85f, 0.85f, 0.85f), TextAnchor.MiddleCenter);
+        // 【v0.2fm】标题下金发丝线（与结算/图鉴同一套语言）
+        var tRule = CreateUI("TitleRule", panel.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -74f), new Vector2(180f, 1f));   // 【P4-13】3px → 1px 细线
+        var tRuleImg = tRule.AddComponent<Image>();
+        tRuleImg.sprite = whiteSprite;
+        tRuleImg.color = new Color(1f, 0.80f, 0.38f, 0.75f);
+        tRuleImg.raycastTarget = false;
+
+        var hint = CreateLabel(panel.transform, "Hint", L.T("玩家增益会永久保留，同时会强化一种敌人"), 17, FontStyle.Normal, new Color(0.85f, 0.85f, 0.85f), TextAnchor.MiddleCenter);
         SetRect(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(1200f, 32f));
         hintText = hint;
 
@@ -304,7 +382,12 @@ public class BuffChoiceUI : MonoBehaviour
             btn.onClick.AddListener(() => { if (ClickOk(cards[index])) Choose(index); else UiSfx.Error(); });   // 【P2.5-80】被挡=错误音
         }
 
-        var skip = CreateButton(panel.transform, "跳过（+" + skipMaterialReward + " 材料）", new Vector2(0f, 70f), new Vector2(340f, 64f), new Color(0.25f, 0.25f, 0.28f, 0.95f));
+        // 【v0.2fm · 鼎文】跳过是主按钮（10 料换一次不选）：保持居中、上移到 y=106（占 74~138），
+        //   底部全局提示带（30~74）正好落在它下方。原来 y=70 会压住提示带。
+        var skip = CreateButton(panel.transform, L.T("跳过（+{0} 材料）", skipMaterialReward), new Vector2(0f, 112f), new Vector2(288f, 52f), UITheme.BgButton);   // 【P4-13】缩 20% + 冷蓝灰
+        skipLabel = skip.GetComponentInChildren<Text>();
+        // 【P4-13】圆角必须换 sprite：九宫格 8px（只加 Outline 还是直角）
+        UITheme.Card(skip.GetComponent<Image>(), UITheme.RadiusBtn, UITheme.BgButton);
         skip.gameObject.AddComponent<ClickStamp>();
         GameObject skipGo = skip.gameObject;
         skip.onClick.AddListener(() => { UiSfx.Click(); if (ClickOk(skipGo)) Skip(); else UiSfx.Error(); });   // 【P2.5-80】
@@ -366,7 +449,7 @@ public class BuffChoiceUI : MonoBehaviour
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
 
-        pTitle = CreateLabel(card.transform, "PTitle", "玩家增益", 26, FontStyle.Bold, new Color(0.45f, 0.95f, 0.7f), TextAnchor.MiddleCenter);
+        pTitle = CreateLabel(card.transform, "PTitle", L.T("玩家增益"), 26, FontStyle.Bold, new Color(0.45f, 0.95f, 0.7f), TextAnchor.MiddleCenter);
         AddLayout(pTitle.gameObject, 40);
 
         pDesc = CreateLabel(card.transform, "PDesc", "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperCenter);
@@ -568,7 +651,7 @@ public class BuffChoiceUI : MonoBehaviour
         Color kc, rc;
         Describe(id, out kind, out kc, out emblem, out rarity, out rc);
 
-        if (cardMetas[i] != null) { cardMetas[i].text = kind + " · " + rarity; cardMetas[i].color = rc; }
+        if (cardMetas[i] != null) { cardMetas[i].text = L.T(kind) + " · " + L.T(rarity); cardMetas[i].color = rc; }
         if (cardRibbons[i] != null) cardRibbons[i].color = rc;
         if (cardHalos[i] != null) cardHalos[i].color = new Color(kc.r, kc.g, kc.b, 0.35f);
         if (cardEmblems[i] != null) { cardEmblems[i].sprite = EmblemSprite(emblem); cardEmblems[i].color = kc; }
@@ -927,29 +1010,37 @@ public class BuffChoiceUI : MonoBehaviour
         return text;
     }
 
-    void ShowOffers()
+    /// <summary>【S2-c · 2026-11-25】把三张卡的文案按**当前语言**重铺一遍。
+    ///   为什么不是直接写 o.playerTitle：那句话里嵌着随机数值（「射速 +12%」），
+    ///   翻好的句子无法再查表 —— 所以只存 id + 数值，渲染时现拼（见 BuffRuntime.PlayerDesc）。</summary>
+    void ReapplyOffers()
     {
-        currentOffers = BuffRuntime.RollThreeOffers();
+        if (currentOffers == null) return;
         for (int i = 0; i < 3; i++)
         {
-            if (currentOffers == null || i >= currentOffers.Length)
-                continue;
+            if (i >= currentOffers.Length || playerTitles[i] == null) continue;
 
             var o = currentOffers[i];
-            playerTitles[i].text = o.playerTitle;
-            playerDescs[i].text = o.playerDesc;
-            ApplyCardMeta(i, o.playerId, o.playerDesc);   // 【v0.2dj】徽记/稀有度/大数值
+            int v1 = Mathf.RoundToInt(o.playerValue);
+            int v2 = Mathf.RoundToInt(o.playerValue2);
+            string desc = BuffRuntime.PlayerDesc(o.playerId, v1, v2);
+            playerTitles[i].text = BuffRuntime.PlayerTitle(o.playerId);
+            playerDescs[i].text = desc;
+            ApplyCardMeta(i, o.playerId, desc);   // 【v0.2dj】徽记/稀有度/大数值
+            // 描述行数适配不能在这里做：面板未激活时 preferredHeight 量不准（见 ShowOffers 里的注释）
 
             // 【P2-C2】敌人名 + 强化项 + 当前层数。层数**另起一行** ——
             //   实测「大象 (Elephant) 变强　Lv.27 → Lv.28」= 393px > 卡片可用 336px，
             //   硬塞在同一行会把卡面撑破。
             int nowLayers = BuffRuntime.Get(o.enemyKind).buffLayers;
+            // 【2026-11-27】中文不再夹 Lv.：中文「0 级 → 1 级」，英文保留 Lv.N（鼎文反馈三选一混英文）
             string lv = nowLayers <= 0
-                ? "首次强化（Lv.0 → Lv.1）"
-                : ("Lv." + nowLayers + " → Lv." + (nowLayers + 1));
+                ? (L.IsEN ? "First upgrade (Lv.0 → Lv.1)" : "首次强化（0 级 → 1 级）")
+                : (L.IsEN ? ("Lv." + nowLayers + " → Lv." + (nowLayers + 1))
+                          : (nowLayers + " 级 → " + (nowLayers + 1) + " 级"));
 
             // 【v0.2dj】代价压成一行：图标 + 敌方名，层数另起一行小字
-            enemyNames[i].text = "▲ 敌方：" + o.enemyTitle;
+            enemyNames[i].text = "▲ " + L.T("敌方：") + BuffRuntime.EnemyTitle(o.enemyKind, o.enemyId);
             // 颜色跟场上染色一致；未被强化过时退成橙红，保住“这是代价”的提示
             enemyNames[i].color = nowLayers > 0 ? BuffRuntime.EnemyTint(o.enemyKind)
                                                : new Color(1f, 0.55f, 0.4f);
@@ -957,22 +1048,42 @@ public class BuffChoiceUI : MonoBehaviour
             enemyTexts[i].text = "";   // v2：本次明细不再单列，卡面只留一行代价 + 层数
             enemyStacks[i].text = lv;
         }
+    }
+
+    void ShowOffers()
+    {
+        BuffRuntime.MarkOfferOpened();   // 【v0.2ez】锁住下一个 25s
+        currentOffers = BuffRuntime.RollThreeOffers();
+        // 【v0.2ev · 诊断】每次弹卡都记一条：第几次 / 时间 / 候选三张（增益<代价怪>）
+        //   用途：统计弹卡频率、重复率、是否同一张卡刚选过又出现
+        offerNo++;
+        lastOfferDump = "";
+        if (currentOffers != null)
+            for (int i = 0; i < currentOffers.Length; i++)
+                lastOfferDump += (i > 0 ? " | " : "") + Tile(currentOffers[i]);
+        Debug.Log("[卡] 第 " + offerNo + " 次 弹出 t=" + Time.time.ToString("F1")
+            + " 已发卡=" + BuffRuntime.offersGiven
+            + " 候选=" + lastOfferDump);
+        ReapplyOffers();
 
         panel.transform.SetAsLastSibling();
 
         // 【v0.2dn】先定遮罩色再显示，避免第一帧用旧/淡的 alpha
-        if (overlayImg != null) overlayImg.color = new Color(0f, 0f, 0f, 0.72f);
+        if (overlayImg != null) overlayImg.color = new Color(0f, 0f, 0f, 0.84f);
         hoverIdx = -1;
         panel.SetActive(true);
+        PanelFade.In(panel);   // 【C3】0.15s 淡入 + 上浮 12px
         // 【P2.5-78】适配必须放在「面板激活之后」：面板 inactive 时布局不参与计算，
         //   量到的宽度是 RectTransform 默认的 100 ⇒ preferredHeight 全错（实测框高恒为 100）。
         for (int i = 0; i < 3; i++)
             FitCard(i);
         for (int i = 0; i < 3; i++)
             FitDesc(i);
+        LTexts.ReportOverflow(panel.transform, "BuffChoice");   // 【S2-c】定宽文本体检（GB_FITAUDIT=1）
         ApplyPadHighlight();
         UiSfx.Open();   // 【P2.5-80】
         BuffRuntime.uiOpen = true;
+        isOpen = true;
         PauseHub.Acquire("buff");
         ArmPanel();
         DumpCardGeo("show");
@@ -1033,6 +1144,8 @@ public class BuffChoiceUI : MonoBehaviour
         if (currentOffers == null || index < 0 || index >= currentOffers.Length)
             return;
 
+        Debug.Log("[卡] 第 " + offerNo + " 次 选择 → " + Tile(currentOffers[index])
+            + "（索引 " + index + "）· 候选 " + lastOfferDump);
         BuffRuntime.ApplyOffer(currentOffers[index]);
         SoundLibrary.Play("SFX_Upgrade_Choose");   // 【P2.5-80】
         Close();
@@ -1047,12 +1160,22 @@ public class BuffChoiceUI : MonoBehaviour
         Close();
     }
 
+    /// <summary>【v0.2fm · 取证】只有 GB_UISHOT 截图探针会调，用来在任意时刻把增益卡摆到屏幕上。</summary>
+    public void DebugShowOffers()
+    {
+        ShowOffers();
+    }
+
     public void HideImmediate()
     {
         if (panel != null)
             panel.SetActive(false);
         BuffRuntime.uiOpen = false;
         currentOffers = null;
+        // 【S3·B18】直关面板必须自己还暂停：原来这里不 Release，靠后面别处 ForceResume 兜
+        //   （探针/死亡路径实测留下持有者 "buff"）。
+        isOpen = false;
+        PauseHub.Release("buff");
     }
 
     void Close()
@@ -1068,15 +1191,16 @@ public class BuffChoiceUI : MonoBehaviour
         BuffRuntime.uiOpen = false;
         currentOffers = null;
 
-        if (BuffRuntime.pendingOffers <= 0)
-            PauseHub.Release("buff");
-        else
-            ShowOffers();
+        // 【v0.2ez】还有排队卡时不再立刻连弹：交给 Update 等满 25s 再开
+        isOpen = false;
+        PauseHub.Release("buff");
     }
 
     void OnDestroy()
     {
         if (instance == this)
             instance = null;
+        L.OnChanged -= OnLangChanged;
+        PauseHub.Release("buff");   // 【S3·B18】兜底
     }
 }
